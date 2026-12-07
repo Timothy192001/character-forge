@@ -1,0 +1,9 @@
+{
+  "name": "Maya (runner)",
+  "id": "maya_runner",
+  "outfit": "makehuman",
+  "body": "female",
+  "makehuman": { "gender": 0.0, "age": 0.5, "muscle": 0.6, "weight": 0.42, "height": 0.62, "proportions": 0.75, "cupsize": 0.5,
+                 "skin": "young_african_female", "hair": "ponytail01", "top": "female_sportsuit01", "shoes": "shoes03", "eye_color": "brownlight", "eyebrows": "eyebrow006" },
+  "fighting_style": "air"
+}

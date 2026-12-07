@@ -1,0 +1,30 @@
+{
+  "name": "Earth Samurai (green)",
+  "id": "earth_samurai_v2",
+  "palette": {
+    "lacquer": "#1e5a2c",
+    "trim": "#a87c3c",
+    "cloth": "#2c6a34",
+    "fabric": "#262a24",
+    "leather": "#2a1d17"
+  },
+  "accent": "#7cc24a",
+  "emblem": "mountain",
+  "build": {
+    "arms": 1.0,
+    "shoulders": 1.0,
+    "chest": 1.0,
+    "legs": 1.0,
+    "neck": 1.0,
+    "waist": 1.0
+  },
+  "hair": {
+    "style": "topknot",
+    "color": "#100d0c",
+    "beard": false
+  },
+  "skin": "light",
+  "collar": true,
+  "height": 1.85,
+  "fighting_style": "earth"
+}

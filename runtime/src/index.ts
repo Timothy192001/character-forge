@@ -1,0 +1,12 @@
+// Character Forge runtime: everything a game needs to use a Forge character.
+export { loadCharacter, setDetail, updateDetail, BUILT_HEIGHT, type Character } from './character.ts'
+export { CharacterController, emptyInput, type ControlInput, type ControllerOptions, type ControllerEvents } from './controller.ts'
+export { CharacterAnimator, CUTS, makeAnimState, type AnimState } from './animator.ts'
+export { PlayerInput } from './input.ts'
+export { ThirdPersonCamera } from './camera.ts'
+export { MOVE, FLIGHT, type FlightKind, type FlightProfile, type MoveState } from './move.ts'
+export { GUARD, type GuardResult, type GuardState } from './guard.ts'
+export { COMBOS, COMBO_TUNING, type ComboHit, type ComboState } from './combo.ts'
+export type { FightingStyle, StrikeKind, CharacterMeta } from './types.ts'
+export { Customizer, randomVariant, type Look } from './customize.ts'
+export type { Build } from './shape.ts'

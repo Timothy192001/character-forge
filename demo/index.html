@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <title>Character Forge · Playground</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #111; touch-action: none; }
+      canvas { display: block; }
+      #top { position: fixed; left: 12px; top: 10px; color: #fff; font: 13px/1.5 system-ui, sans-serif; text-shadow: 0 1px 3px #000; z-index: 5; }
+      #top select { font: inherit; margin-left: 6px; }
+      #help { opacity: .85; margin-top: 4px; }
+      #hud { position: fixed; left: 12px; bottom: 10px; color: #fff; font: 600 13px system-ui; text-shadow: 0 1px 3px #000; }
+    </style>
+  </head>
+  <body>
+    <div id="top">
+      <b>Character Forge</b> — character:<select id="picker"></select>
+      <div id="status"></div>
+      <div id="help">Click to capture the mouse · W A S D move · Shift sprint · Space jump (twice = flip, hold in the air = fly) · C dodge · left click / J attack (tap 4× for the combo) · right click / K block (just before a hit = parry)</div>
+    </div>
+    <div id="hud"></div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

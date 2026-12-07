@@ -1,0 +1,66 @@
+{
+  "name": "Water Samurai",
+  "id": "water_samurai",
+  "model": "water_samurai.glb",
+  "animations": "animations.glb",
+  "height": 1.84,
+  "fightingStyle": "water",
+  "skeleton": "Quaternius UAL (65 bones)",
+  "builtFrom": "water_samurai.json",
+  "recipe": {
+    "name": "Water Samurai",
+    "id": "water_samurai",
+    "palette": {
+      "lacquer": "#16305e",
+      "trim": "#a9b2bc",
+      "cloth": "#1c5f6e",
+      "fabric": "#1f2430",
+      "leather": "#1e1a1a"
+    },
+    "accent": null,
+    "emblem": "wave",
+    "build": {
+      "arms": 0.9,
+      "shoulders": 0.9,
+      "chest": 0.95,
+      "legs": 0.95,
+      "neck": 0.9,
+      "waist": 0.96
+    },
+    "hair": {
+      "style": "long",
+      "color": "#15100d",
+      "beard": false
+    },
+    "outfit": "samurai",
+    "head": "ubc",
+    "makehuman": {
+      "gender": 1.0,
+      "age": 0.5,
+      "muscle": 0.6,
+      "weight": 0.5,
+      "height": 0.5,
+      "proportions": 0.6,
+      "cupsize": 0.5,
+      "firmness": 0.5,
+      "skin": "",
+      "hair": "short02",
+      "hair_color": "",
+      "top": "male_casualsuit01",
+      "shoes": "shoes01",
+      "eye_color": "brown",
+      "eyebrows": "eyebrow001"
+    },
+    "body": "male",
+    "skin": "light",
+    "collar": true,
+    "helmet": "none",
+    "crest": "crescent",
+    "mask": "none",
+    "springs": true,
+    "quality": "full",
+    "height": 1.84,
+    "fighting_style": "water"
+  },
+  "lod": "water_samurai.lod.glb"
+}

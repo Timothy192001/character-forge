@@ -1,0 +1,66 @@
+{
+  "name": "Crimson Onna-musha",
+  "id": "crimson_onna_musha",
+  "model": "crimson_onna_musha.glb",
+  "animations": "animations.glb",
+  "height": 1.72,
+  "fightingStyle": "air",
+  "skeleton": "Quaternius UAL (65 bones)",
+  "builtFrom": "crimson_onna_musha.json",
+  "recipe": {
+    "name": "Crimson Onna-musha",
+    "id": "crimson_onna_musha",
+    "palette": {
+      "lacquer": "#5e0d14",
+      "trim": "#c9a45c",
+      "cloth": "#2a2a2e",
+      "fabric": "#1e1e22",
+      "leather": "#3a2418"
+    },
+    "accent": null,
+    "emblem": "flame",
+    "build": {
+      "arms": 0.45,
+      "shoulders": 0.35,
+      "chest": 0.45,
+      "legs": 0.7,
+      "neck": 0.2,
+      "waist": 0.9
+    },
+    "hair": {
+      "style": "long",
+      "color": "#120d0b",
+      "beard": false
+    },
+    "outfit": "samurai",
+    "head": "ubc",
+    "makehuman": {
+      "gender": 1.0,
+      "age": 0.5,
+      "muscle": 0.6,
+      "weight": 0.5,
+      "height": 0.5,
+      "proportions": 0.6,
+      "cupsize": 0.5,
+      "firmness": 0.5,
+      "skin": "",
+      "hair": "short02",
+      "hair_color": "",
+      "top": "male_casualsuit01",
+      "shoes": "shoes01",
+      "eye_color": "brown",
+      "eyebrows": "eyebrow001"
+    },
+    "body": "female",
+    "skin": "light",
+    "collar": true,
+    "helmet": "none",
+    "crest": "crescent",
+    "mask": "none",
+    "springs": true,
+    "quality": "full",
+    "height": 1.72,
+    "fighting_style": "air"
+  },
+  "lod": "crimson_onna_musha.lod.glb"
+}

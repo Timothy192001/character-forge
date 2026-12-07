@@ -1,0 +1,13 @@
+{
+  "name": "Fire Samurai",
+  "id": "fire_samurai",
+  "palette": { "lacquer": "#700e12", "trim": "#a87c3c", "cloth": "#8a1418", "fabric": "#2a2828", "leather": "#2a1d17" },
+  "accent": "#cf5a1e",
+  "emblem": "flame",
+  "build": { "arms": 1.0, "shoulders": 1.0, "chest": 1.0, "legs": 1.0, "neck": 1.0, "waist": 1.0 },
+  "hair": { "style": "topknot", "color": "#100d0c", "beard": false },
+  "skin": "light",
+  "collar": true,
+  "height": 1.85,
+  "fighting_style": "fire"
+}

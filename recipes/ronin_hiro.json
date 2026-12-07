@@ -1,0 +1,11 @@
+{
+  "name": "Ronin Hiro",
+  "id": "ronin_hiro",
+  "head": "makehuman",
+  "makehuman": { "gender": 1.0, "age": 0.62, "muscle": 0.7, "weight": 0.5, "skin": "middleage_asian_male", "hair": "ponytail01", "hair_color": "#141110", "eye_color": "brown", "eyebrows": "eyebrow003" },
+  "palette": { "lacquer": "#1c1c22", "trim": "#9a8a6a", "cloth": "#3a2a22", "fabric": "#22201e", "leather": "#2a1d17" },
+  "emblem": "wind",
+  "build": { "arms": 1.05, "shoulders": 1.0, "chest": 1.0, "legs": 1.0, "neck": 0.9, "waist": 1.0 },
+  "height": 1.82,
+  "fighting_style": "water"
+}

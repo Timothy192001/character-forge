@@ -1,0 +1,12 @@
+{
+  "name": "Water Samurai",
+  "id": "water_samurai",
+  "palette": { "lacquer": "#16305e", "trim": "#a9b2bc", "cloth": "#1c5f6e", "fabric": "#1f2430", "leather": "#1e1a1a" },
+  "emblem": "wave",
+  "build": { "arms": 0.9, "shoulders": 0.9, "chest": 0.95, "legs": 0.95, "neck": 0.9, "waist": 0.96 },
+  "hair": { "style": "long", "color": "#15100d", "beard": false },
+  "skin": "light",
+  "collar": true,
+  "height": 1.84,
+  "fighting_style": "water"
+}

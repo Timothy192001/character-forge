@@ -1,0 +1,8 @@
+{
+  "name": "Kenji (civilian)",
+  "id": "kenji_civilian",
+  "outfit": "makehuman",
+  "makehuman": { "gender": 1.0, "age": 0.52, "muscle": 0.72, "weight": 0.45, "height": 0.55, "proportions": 0.7,
+                 "skin": "young_asian_male", "hair": "short02", "top": "male_casualsuit01", "shoes": "shoes01", "eye_color": "brown", "eyebrows": "eyebrow002", "hair_color": "#151110" },
+  "fighting_style": "fire"
+}

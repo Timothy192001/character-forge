@@ -1,0 +1,13 @@
+{
+  "name": "Crimson Onna-musha",
+  "id": "crimson_onna_musha",
+  "body": "female",
+  "palette": { "lacquer": "#5e0d14", "trim": "#c9a45c", "cloth": "#2a2a2e", "fabric": "#1e1e22", "leather": "#3a2418" },
+  "emblem": "flame",
+  "build": { "arms": 0.45, "shoulders": 0.35, "chest": 0.45, "legs": 0.7, "neck": 0.2, "waist": 0.9 },
+  "hair": { "style": "long", "color": "#120d0b", "beard": false },
+  "skin": "light",
+  "collar": true,
+  "height": 1.72,
+  "fighting_style": "air"
+}

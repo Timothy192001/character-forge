@@ -1,0 +1,12 @@
+{
+  "name": "Air Samurai",
+  "id": "air_samurai",
+  "palette": { "lacquer": "#5a7b8e", "trim": "#d0b878", "cloth": "#d6d0c2", "fabric": "#3a3d44", "leather": "#4a3a2a" },
+  "emblem": "wind",
+  "build": { "arms": 0.8, "shoulders": 0.85, "chest": 0.85, "legs": 0.9, "neck": 0.8, "waist": 0.92 },
+  "hair": { "style": "buns", "color": "#2a1c14", "beard": false },
+  "skin": "light",
+  "collar": false,
+  "height": 1.8,
+  "fighting_style": "air"
+}

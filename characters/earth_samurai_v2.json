@@ -1,0 +1,66 @@
+{
+  "name": "Earth Samurai (green)",
+  "id": "earth_samurai_v2",
+  "model": "earth_samurai_v2.glb",
+  "animations": "animations.glb",
+  "height": 1.85,
+  "fightingStyle": "earth",
+  "skeleton": "Quaternius UAL (65 bones)",
+  "builtFrom": "earth_samurai_v2.json",
+  "recipe": {
+    "name": "Earth Samurai (green)",
+    "id": "earth_samurai_v2",
+    "palette": {
+      "lacquer": "#1e5a2c",
+      "trim": "#a87c3c",
+      "cloth": "#2c6a34",
+      "fabric": "#262a24",
+      "leather": "#2a1d17"
+    },
+    "accent": "#7cc24a",
+    "emblem": "mountain",
+    "build": {
+      "arms": 1.0,
+      "shoulders": 1.0,
+      "chest": 1.0,
+      "legs": 1.0,
+      "neck": 1.0,
+      "waist": 1.0
+    },
+    "hair": {
+      "style": "topknot",
+      "color": "#100d0c",
+      "beard": false
+    },
+    "outfit": "samurai",
+    "head": "ubc",
+    "makehuman": {
+      "gender": 1.0,
+      "age": 0.5,
+      "muscle": 0.6,
+      "weight": 0.5,
+      "height": 0.5,
+      "proportions": 0.6,
+      "cupsize": 0.5,
+      "firmness": 0.5,
+      "skin": "",
+      "hair": "short02",
+      "hair_color": "",
+      "top": "male_casualsuit01",
+      "shoes": "shoes01",
+      "eye_color": "brown",
+      "eyebrows": "eyebrow001"
+    },
+    "body": "male",
+    "skin": "light",
+    "collar": true,
+    "helmet": "none",
+    "crest": "crescent",
+    "mask": "none",
+    "springs": true,
+    "quality": "full",
+    "height": 1.85,
+    "fighting_style": "earth"
+  },
+  "lod": "earth_samurai_v2.lod.glb"
+}

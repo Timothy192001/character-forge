@@ -1,0 +1,69 @@
+{
+  "name": "Maya (runner)",
+  "id": "maya_runner",
+  "model": "maya_runner.glb",
+  "animations": "animations.glb",
+  "height": 1.747,
+  "fightingStyle": "air",
+  "skeleton": "Quaternius UAL (65 bones)",
+  "builtFrom": "maya_runner.json",
+  "recipe": {
+    "name": "Maya (runner)",
+    "id": "maya_runner",
+    "palette": {
+      "lacquer": "#700e12",
+      "trim": "#a87c3c",
+      "cloth": "#8a1418",
+      "fabric": "#2a2828",
+      "leather": "#2a1d17"
+    },
+    "accent": null,
+    "emblem": "flame",
+    "build": {
+      "arms": 1.0,
+      "shoulders": 1.0,
+      "chest": 1.0,
+      "legs": 1.0,
+      "neck": 1.0,
+      "waist": 1.0
+    },
+    "hair": {
+      "style": "topknot",
+      "color": "#100d0c",
+      "beard": false
+    },
+    "outfit": "makehuman",
+    "head": "ubc",
+    "makehuman": {
+      "gender": 0.0,
+      "age": 0.5,
+      "muscle": 0.6,
+      "weight": 0.42,
+      "height": 0.62,
+      "proportions": 0.75,
+      "cupsize": 0.5,
+      "firmness": 0.5,
+      "skin": "young_african_female",
+      "hair": "ponytail01",
+      "hair_color": "",
+      "top": "female_sportsuit01",
+      "shoes": "shoes03",
+      "eye_color": "brownlight",
+      "eyebrows": "eyebrow006"
+    },
+    "body": "female",
+    "skin": "light",
+    "collar": true,
+    "helmet": "none",
+    "crest": "crescent",
+    "mask": "none",
+    "springs": true,
+    "quality": "full",
+    "height": 1.747,
+    "fighting_style": "air"
+  },
+  "lod": "maya_runner.lod.glb",
+  "rig": "makehuman",
+  "hipScale": 1.0059976814102696,
+  "builtHeight": 1.747
+}

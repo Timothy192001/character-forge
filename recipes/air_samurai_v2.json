@@ -1,0 +1,30 @@
+{
+  "name": "Air Samurai (white)",
+  "id": "air_samurai_v2",
+  "palette": {
+    "lacquer": "#e4e1d8",
+    "trim": "#b8a06a",
+    "cloth": "#f2f0ea",
+    "fabric": "#34373e",
+    "leather": "#4a3a2a"
+  },
+  "accent": "#8cc8ee",
+  "emblem": "wind",
+  "build": {
+    "arms": 1.0,
+    "shoulders": 1.0,
+    "chest": 1.0,
+    "legs": 1.0,
+    "neck": 1.0,
+    "waist": 1.0
+  },
+  "hair": {
+    "style": "topknot",
+    "color": "#100d0c",
+    "beard": false
+  },
+  "skin": "light",
+  "collar": true,
+  "height": 1.85,
+  "fighting_style": "air"
+}

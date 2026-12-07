@@ -1,0 +1,7 @@
+node_modules/
+dist/
+builder/__pycache__/
+_to_delete/
+characters/_preview/
+characters/_to_delete/
+.DS_Store
