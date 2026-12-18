@@ -1,5 +1,1 @@
-# Character Design
-
-Dune is a rigged hooded fighter. [Dune.glb](Dune.glb) includes Idle (2.4 s), Walk (1 s), Run (0.6 s) and Jump (0.6 s). Loop the first three and play Jump once. Apply horizontal movement and jump height in the controller.
-
-For the editable rig, decompress [Dune.blend.gz](Dune.blend.gz) with gunzip and open Dune.blend in Blender 4.3. Select the actions in the Action Editor. Keys start at frame 0 at 30 fps.
+# Character Design VI\n\nDune.glb includes Idle, Walk, Run, Jump, StoneCast, TideCast, Brace and Flinch. At 30 fps the stone releases at frame 45 and water at frame 18. Play attack clips once and return to the guard. The Sash and Tail joints accept secondary motion. Projectiles, cloth springs and hit detection run in the separate browser prototype.\n\nDecompress Dune.blend.gz and open Dune.blend in Blender 4.3. Use the Action Editor to switch clips.\n
