@@ -204,10 +204,10 @@ def hair_card(d, n=512):
     rng = np.random.default_rng(12)
     al, lum, hgt = np.zeros((n, n)), np.zeros((n, n)), np.zeros((n, n))
     for i in range(64):
-        x0, end = rng.uniform(.06, .94), rng.uniform(.70, 1.0)
+        x0, end, root = rng.uniform(.06, .94), rng.uniform(.70, 1.0), rng.uniform(0, .20)
         cx = x0 + rng.normal(0, .045) * t + rng.normal(0, .05) * t * t + .006 * np.sin(t * 9 + i)
-        w = .0105 * np.clip(1 - (t / end) ** 3, 0, 1) + 1e-5
-        p = np.clip(1 - ((x - cx) / w) ** 2, 0, 1) * (t < end)
+        w = .0125 * np.clip(1 - (t / end) ** 3, 0, 1) * np.clip((t - root) / .06, 0, 1) + 1e-5
+        p = np.clip(1 - ((x - cx) / w) ** 2, 0, 1) * (t < end) * (t > root)
         s = np.sqrt(p)
         top = s > hgt
         hgt = np.where(top, s, hgt)
@@ -221,7 +221,7 @@ def hair_card(d, n=512):
 def generate(d, force=False):
     os.makedirs(d, exist_ok=True)
     mark = os.path.join(d, '.version')
-    if not force and os.path.exists(mark) and open(mark).read() == '4':
+    if not force and os.path.exists(mark) and open(mark).read() == '5':
         return d
     skin_micro(d)
     cloth(d, 'weave', True, (.0130, .0125, .0132), (.046, .040, .034), 31)
@@ -229,5 +229,5 @@ def generate(d, force=False):
     leather(d)
     iris(d)
     hair_card(d)
-    open(mark, 'w').write('4')
+    open(mark, 'w').write('5')
     return d

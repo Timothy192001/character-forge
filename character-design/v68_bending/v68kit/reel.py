@@ -13,9 +13,9 @@ HEROES = [('HERO 1   Splitstone Wedge', ['E01_Splitstone']),
           ('HERO 3   Water Jet + Tidal Rush', ['W01W04_JetTide_Chain']),
           ('REMAINING MOVES', ['E03_SlabShot', 'S01_EarthBlock', 'S02_MountainSpikes', 'S03_StoneRide', 'S04_Dodge', 'S04_Dodge_Mirror',
                                'W02_IceWall', 'W03_IceSpikes', 'W05_RisingColumn', 'W05_RisingColumnLift', 'R01_BreakFree'])]
-VIEWS = {'S03_StoneRide': (62, 9, 6.6), 'W04_TidalRush': (52, 9, 6.0), 'W01W04_JetTide_Chain': (50, 9, 6.2), 'S02_MountainSpikes': (32, 12, 6.2),
+VIEWS = {'S03_StoneRide': (46, 9, 6.0), 'W04_TidalRush': (52, 9, 6.0), 'W01W04_JetTide_Chain': (50, 9, 6.2), 'S02_MountainSpikes': (32, 12, 6.2),
          'S04_Dodge': (18, 8, 5.4), 'S04_Dodge_Mirror': (-18, 8, 5.4), 'R01_BreakFree': (22, 8, 5.4), 'W05_RisingColumn': (-46, 9, 7.2),
-         'W05_RisingColumnLift': (38, 7, 6.8), 'E03_SlabShot': (50, 8, 5.8), 'E01_Splitstone': (48, 9, 5.6)}
+         'W05_RisingColumnLift': (38, 5, 7.6), 'E03_SlabShot': (50, 8, 5.8), 'E01_Splitstone': (48, 9, 5.6)}
 TITLE_FRAMES, HOLD = 24, 5
 
 
@@ -120,7 +120,7 @@ def render(arm, built, out_dir, engine='CYCLES', quality='draft', res=(960, 540)
             c = np.mean([J[int(np.clip(k, 1, m.frames)) - 1]['pelvis'] for k in range(fr - 14, fr + 15)], 0)
             az, el, d = VIEWS.get(mid, (38, 8, 5.2))
             wide = max((c[2] - 1.02), 0)
-            L.aim(cam, (c[0] * .9, c[1] - .55, 1.02 + wide * .6), az, el, d)
+            L.aim(cam, (c[0] * .9, c[1] - .55, 1.02 + wide * .85), az, el, d)
             for l in bpy.data.objects:
                 if 'reel_home' in l and l.type == 'LIGHT':
                     l.location = Vector(l['reel_home']) + Vector((c[0], c[1], 0))

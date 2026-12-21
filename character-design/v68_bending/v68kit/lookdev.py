@@ -225,6 +225,17 @@ def skin_maps(body, arm, out_dir, size=2048):
     out = lin * (1 - skin[..., None]) + np.clip(c, 0, .75) * skin[..., None]
     rough = .52 - .10 * g(N + [0, .01, .03], [.022, .03, .055]) - .07 * fore - .14 * lips + .05 * beard + .04 * bump
     rough = np.where(skin > .5, rough, .75)
+    both, known = np.dstack([out, rough]), M > 0
+    for _ in range(12):                                                   # bleed past the UV edges, so seams do not show the old paint
+        acc, cnt = np.zeros_like(both), np.zeros((size, size))
+        for ax, st in ((0, 1), (0, -1), (1, 1), (1, -1)):
+            k = np.roll(known, st, ax)
+            acc += np.roll(both, st, ax) * k[..., None]
+            cnt += k
+        new = ~known & (cnt > 0)
+        both[new] = acc[new] / cnt[new][:, None]
+        known = known | new
+    out, rough = both[..., :3], both[..., 3]
     os.makedirs(out_dir, exist_ok=True)
     a = T.png(os.path.join(out_dir, 'LD_skin_color.png'), T.lin_srgb(out)[::-1])
     b = T.png(os.path.join(out_dir, 'LD_skin_orm.png'), np.stack([np.ones_like(rough), rough, np.zeros_like(rough)], -1)[::-1])
@@ -315,12 +326,11 @@ def eye_material(tex):
 
 def hair_materials(tex):
     n = Nodes('LD_HairCard')
-    b = n.principled(**{'Roughness': .38, 'IOR': 1.55, 'Sheen Weight': .15, 'Sheen Roughness': .3})
+    b = n.principled(**{'Roughness': .52, 'IOR': 1.55, 'Specular IOR Level': .32})
     c = n.image(os.path.join(tex, 'hair_card_color.png'), data=False)
     n.link(c.outputs['Color'], b.inputs['Base Color'])
     n.link(c.outputs['Alpha'], b.inputs['Alpha'])
     n.link(n.normal(n.image(os.path.join(tex, 'hair_card_normal.png'))), b.inputs['Normal'])
-    b.inputs['Anisotropic'].default_value = .6
     n2 = Nodes('LD_HairStrand')
     n2.principled(**{'Base Color': (.020, .013, .009, 1), 'Roughness': .42, 'IOR': 1.55})
     n3 = Nodes('LD_HairCap')
@@ -486,18 +496,18 @@ def scalp_hair(body, arm, seed=5):
     tri = np.array([f[:3] for f in surf.faces if len(f) >= 3])
     cen = co[tri].mean(1)
     # hairline: forehead at the front, above the ears at the sides, nape at the back
-    def inside(p):
+    def inside(p, up=0.):
         front = np.clip((J[1] + .02 - p[..., 1]) / .10, 0, 1)
         back = np.clip((p[..., 1] - J[1] - .02) / .07, 0, 1)
         line = top - .088 + .034 * front ** 1.5 - .058 * back
-        return (p[..., 2] > line) & (np.abs(p[..., 0]) < .12)
+        return (p[..., 2] > line + up) & (np.abs(p[..., 0]) < .12)
     ok = inside(cen)
     tri, cen = tri[ok], cen[ok]
     nrm = np.cross(co[tri[:, 1]] - co[tri[:, 0]], co[tri[:, 2]] - co[tri[:, 0]])
     area = np.linalg.norm(nrm, axis=1)
     cdf = np.cumsum(area) / area.sum()
     out = []
-    for lod, (count, width, segs) in enumerate(((1500, .0085, 6), (480, .0150, 4))):
+    for lod, (count, width, segs) in enumerate(((2600, .0062, 6), (480, .0150, 4))):
         st = []
         for i in range(count):
             k = np.searchsorted(cdf, rng.random())
@@ -505,6 +515,8 @@ def scalp_hair(body, arm, seed=5):
             a, b = (1 - a, 1 - b) if a + b > 1 else (a, b)
             v = co[tri[k]]
             p = v[0] + a * (v[1] - v[0]) + b * (v[2] - v[0])
+            if not inside(p, rng.normal(.001, .003)):              # uneven, natural hairline
+                continue
             h = (p[2] - (top - .10)) / .10
             comb = np.array([p[0] * 2.2, .75, -.18 - .55 * np.clip((p[1] - J[1]) / .08, 0, 1.6) + 1.1 * np.clip((J[1] - .02 - p[1]) / .06, 0, 1)]) + rng.normal(0, .16, 3)
             L = rng.uniform(.026, .040) + .016 * np.clip(h, 0, 1)
@@ -521,6 +533,9 @@ def scalp_hair(body, arm, seed=5):
                 q = sp + d * L / (segs - 1)
             st.append((np.array(pts), np.array(sides)))
         out.append(strand_mesh(f'LD_Hair_LOD{lod}', st, width, 'LD_HairCard', arm, card=True))
+    # the cap stops short of the hairline so that only strands form the edge
+    keep = inside(co[tri], .007).all(1)
+    tri, nrm = tri[keep], nrm[keep]
     used = np.unique(tri)
     back = {int(v): i for i, v in enumerate(used)}
     vn = np.zeros_like(co)
@@ -623,6 +638,21 @@ def restore():
             del o['ld_previous_material']
 
 
+def use_export_materials():
+    """Swap every LD_ material for its glTF-safe twin. Returns the ones that have none."""
+    missing = set()
+    for o in bpy.data.objects:
+        for sl in (o.material_slots if o.type == 'MESH' else []):
+            m = sl.material
+            if m and m.name.startswith('LD_') and not m.name.endswith('_Export'):
+                t = bpy.data.materials.get(m.name + '_Export')
+                if t:
+                    sl.material = t
+                else:
+                    missing.add(m.name)
+    return sorted(missing)
+
+
 def apply(arm, out_dir, mapping=None, assign_body=True, hair=True, stand_in=False):
     """Build everything. mapping: {object name: material key} for the real robe, belt, wraps, boots."""
     tex = T.generate(os.path.join(out_dir, 'textures'))
@@ -652,6 +682,10 @@ def apply(arm, out_dir, mapping=None, assign_body=True, hair=True, stand_in=Fals
             raise SystemExit(f'--map {name}={key}: no such object or material key (keys: {", ".join(m)})')
         mat = m[key].copy()
         mat.name = f'{m[key].name}_{name}'
+        twin = bpy.data.materials.get(m[key].name + '_Export')
+        if twin:
+            twin = twin.copy()
+            twin.name, twin.use_fake_user = mat.name + '_Export', True
         fit_scale(mat, o)
         assign(o, mat)
     info = dict(tile_size_m=T.SIZES, skin=dict(method='random walk (skin)', ior=1.40, scale_m=.0036, radius=[1, .37, .185]),

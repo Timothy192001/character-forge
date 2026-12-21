@@ -18,6 +18,7 @@ def main():
     p.add_argument('--map', nargs='*', default=[], metavar='OBJECT=MATERIAL')
     p.add_argument('--hem', nargs='*', default=[], metavar='OBJECT', help='add stitched hem bands along the open edges of these garments')
     p.add_argument('--keep-body-materials', action='store_true', help='make the materials but leave the body and eyes as they are')
+    p.add_argument('--export-materials', action='store_true', help='use the glTF-safe versions of the materials (for a GLB export)')
     p.add_argument('--no-hair', action='store_true')
     p.add_argument('--stills', action='store_true', help='render full body, portrait and detail stills')
     p.add_argument('--res', default='1080x1350')
@@ -38,6 +39,8 @@ def main():
     changed = [k for k, v in contract.fingerprint(arm).items() if before.get(k) != v]
     if changed:
         raise SystemExit('Existing data changed: ' + ', '.join(changed))
+    if a.export_materials:
+        print('glTF materials on; used as they are:', ', '.join(lookdev.use_export_materials()) or 'none')
     L.rig(a.rig)
     res = tuple(int(v) for v in a.res.split('x'))
     s = L.preset(a.engine.upper(), a.quality, res)

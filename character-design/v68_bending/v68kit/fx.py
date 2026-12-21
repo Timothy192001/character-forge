@@ -118,7 +118,7 @@ def slab(size, seed, nx=9, nz=7):
             for k in range(nx):
                 u, z = k / (nx - 1) * 2 - 1, i / (nz - 1)
                 e = 1 - .5 * max(abs(u) ** 6, z ** 8)
-                V.append((u * w / 2 * (1 + r.normal(0, .012)) + r.normal(0, .010) * w, s * d / 2 * e * (1 + r.normal(0, .16)), z * h * top[k]))
+                V.append((u * w / 2 * (1 + r.normal(0, .012)) + r.normal(0, .010) * w, s * d / 2 * e * (1 + r.normal(0, .09)), z * h * top[k]))
     q = nx * nz
     g = lambda s, i, k: s * q + i * nx + k
     for i in range(nz - 1):
@@ -396,12 +396,11 @@ def build(move, joints, offset=0):
         elif k == 'shell':
             r = RNG(170)
             pts = []
-            for j in range(26):
-                a, z = r.uniform(0, 6.283), r.uniform(.04, 1.0)
-                pts.append((a, z))
+            for row in range(6):                                          # overlapping plates, staggered like bricks
+                pts += [((k + .5 * (row % 2) + r.uniform(-.12, .12)) * 6.283 / 7, .10 + row * .165 + r.uniform(-.02, .02)) for k in range(7)]
             base = s.P('pelvis', 1) * [1, 1, 0]
             for j, (a, z) in enumerate(pts):
-                R0 = (.37 - .10 * abs(z - .5)) * r.uniform(.9, 1.15)
+                R0 = (.38 - .10 * abs(z - .5)) * r.uniform(.95, 1.10)
                 p = base + [np.cos(a) * R0, np.sin(a) * R0 * .95, z * 1.42]
                 o = s.add(*rock((r.uniform(.24, .36), .10, r.uniform(.34, .52)), 180 + j, 1), 'ice')
                 R = axis_rot([0, 0, 1], np.degrees(a) + 90) @ axis_rot([0, 1, 0], r.uniform(-14, 14))

@@ -112,8 +112,8 @@ def rig(kind, center=(0, 0, 0)):
         col = collection('LD_Studio')
         lamp(col, 'LD_Key', 'AREA', at(2.3, -2.9, 3.1), aim, 164, 5650, 1.1, 1.4)
         lamp(col, 'LD_Fill', 'AREA', at(-3.4, -2.4, 1.7), aim, 31, 6000, 2.4, 2.4)
-        lamp(col, 'LD_Rim_L', 'AREA', at(2.1, 2.9, 2.7), at(0, 0, 1.3), 260, 7200, .5, 1.8)
-        lamp(col, 'LD_Rim_R', 'AREA', at(-2.5, 2.5, 2.3), at(0, 0, 1.3), 190, 6500, .5, 1.8)
+        lamp(col, 'LD_Rim_L', 'AREA', at(2.1, 2.9, 2.7), at(0, 0, 1.3), 200, 7200, .5, 1.8)
+        lamp(col, 'LD_Rim_R', 'AREA', at(-2.5, 2.5, 2.3), at(0, 0, 1.3), 150, 6500, .5, 1.8)
         ground(col, 'LD_StudioFloor', (.050, .049, .048), .62)
     elif kind == 'daylight':
         col = collection('LD_Daylight')
