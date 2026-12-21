@@ -216,7 +216,7 @@ def outfit(arm, body):
     vest = (z < 1.55) & (z > .93) & (x < .33) & (head < .25) & (arm_w < .93)
     shell(body, arm, 'PROXY_RobeBody', vest, np.full(len(co), .026), 'LD_RobeFabric', W, names)
     boots = z < .33
-    shell(body, arm, 'PROXY_Boots', boots, np.where(z < .012, .0005, .012), 'LD_BootLeather', W, names)
+    shell(body, arm, 'PROXY_Boots', boots, np.where(z < .012, .0005, .015), 'LD_BootLeather', W, names)
     wrap = (x > .50) & (x < .705) & (hand < .5)
     shell(body, arm, 'PROXY_Wraps', wrap, np.full(len(co), .030) - .010 * smoothstep(.5, .7, x), 'LD_WrapLeather', W, names)
     # skirt panels: open front and back below the hips so the legs can move
@@ -254,7 +254,7 @@ def outfit(arm, body):
     rings, ww = [], []
     n = 33
     for i, t in enumerate(np.linspace(0, 1, 13)):
-        th = np.linspace(-1, 1, n) * (np.pi * .76)                       # opening faces -Y
+        th = np.linspace(-1, 1, n) * np.pi * (.76 + .24 * float(1 - smoothstep(.02, .22, t)))                         # opening faces -Y
         # t: 0 = crown, .6 = neck, 1 = mantle edge
         if t < .62:
             u = t / .62
@@ -267,7 +267,7 @@ def outfit(arm, body):
             cx, cy = .118 + .150 * u ** .8, .130 + .075 * u ** .8
             zz, yc = 1.530 - .035 * u - .085 * u ** 3, .030
         fx = 1 + .02 * np.sin(th * 9) * t
-        front = np.clip(np.abs(th) - np.pi * .60, 0, 1)
+        front = np.clip(np.abs(th) - np.pi * .60, 0, 1) * float(smoothstep(.02, .25, t))
         rings.append(np.column_stack([np.sin(th) * cx * fx, yc + np.cos(th) * cy * fx - front * .10, np.full(n, zz) + front * .02]))
         for _ in th:
             w = np.zeros(len(names))
@@ -286,4 +286,9 @@ def outfit(arm, body):
             s.thickness, s.offset = .005, 1
         if o.name == 'PROXY_Boots':
             s = o.modifiers.new('Soften', 'SMOOTH')
-            s.iterations, s.factor = 6, .5
+            s.iterations, s.factor = 14, .5
+    # toes would show through the smoothed boots: hide the covered skin of this stand-in at render time only
+    g = body.vertex_groups.new(name='PROXY_covered')
+    g.add([int(v) for v in np.nonzero(co[:, 2] < .27)[0]], 1., 'REPLACE')
+    k = body.modifiers.new('PROXY_HideUnderBoots', 'MASK')
+    k.vertex_group, k.invert_vertex_group, k.show_viewport = g.name, True, False
