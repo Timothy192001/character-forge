@@ -158,7 +158,7 @@ def jog():
     m = Clip('Jog_Forward', 23, 'Jog', loop=True)
     stride(m, (0, 3.4), hip=(0, 1.015, .026, .15), duty=.34, wide=.065, ahead=.44, yaw=(5, -6), out=.02,
            roll=((0, -8), (.2, 0), (.5, 2), (.78, 24), (1, 56)),
-           swing=((.15, -20, 50, 24), (.45, 14, 92, 12), (.75, 40, 62, 3), (.92, 33, 28, 2)))
+           swing=((.12, -22, 32, 26), (.28, -6, 66, 18), (.45, 14, 92, 12), (.75, 40, 62, 3), (.92, 33, 28, 2)))
     m.grounded = False
     m.k(1, sink=.042, lean=(0, .14), pelvis=(0, 8, 0), chest=(0, 14, 0), look=(0, 9, 1.55), gripL=HALF_OPEN, gripR=HALF_OPEN)
     swing_arms(m, (.20, .345, -.17), (.285, .155, -.35), (.335, -.11, -.335), (.295, .115, -.36), elbow=(30, 36, 46, 36), phase=.31, palm=12)
@@ -171,7 +171,7 @@ def sprint():
     m = Clip('Sprint_Loop', 19, 'Sprint', loop=True)
     stride(m, (0, 6.6), hip=(.03, 1.012, .024, .11), duty=.215, wide=.055, ahead=.42, yaw=(4, -4), out=.02,
            roll=((0, 7), (.3, 2), (.55, 9), (.8, 32), (1, 58)),
-           swing=((.13, -27, 48, 30), (.36, 14, 112, 14), (.66, 74, 88, 4), (.86, 53, 46, 6), (.95, 38, 31, 11)))
+           swing=((.13, -27, 34, 30), (.24, -10, 76, 22), (.40, 22, 112, 14), (.66, 74, 88, 4), (.86, 53, 46, 6), (.95, 38, 31, 11)))
     m.grounded = False                                            # he falls into the run: the push comes from far behind the toes
     m.k(1, sink=.06, lean=(0, .15), pelvis=(0, 16, 0), chest=(0, 30, 0), look=(0, 9, 1.3), gripL=HALF_OPEN, gripR=HALF_OPEN)
     swing_arms(m, (.19, .37, -.03), (.295, .11, -.33), (.335, -.19, -.34), (.305, .07, -.35), elbow=(28, 36, 50, 36), palm=8)

@@ -1,6 +1,8 @@
 """The last touch on a fighter. The clothes are made on a standing figure, so in the deepest moves an inner layer can still come out
 through the one above it: trousers through the seat of a coat, a sleeve through a wider one. This plays every move and sets such
 places back towards the bone, by as much as they come out and only where another layer covers them anyway. What is in sight stays.
+With the legs far apart that is not enough. So, first of all, the parts of trousers and tunic that lie deep under the coat become
+their own mesh (...Lining) of the coat's cloth: what still comes out there for a moment looks like a fold of the coat.
 
   python3 bending/source/fighters/settle.py [stone earth water fire air] [--every 3] [--rounds 3] [--jobs 4]
 
@@ -30,6 +32,9 @@ ABOVE = .10                                                       # what lies fu
 # how far a layer may be set back, in metres; the seat of the trousers further than their legs, which show when a coat flies open
 DEEPEST = dict(Trousers=.012, Tunic=.016, Coat=.010, Hood=.010, Skin=.006)
 SEAT = .038
+INSIDE = .08, .20                                                 # this far from the open edges of the coat an inner layer is its lining:
+                                                                  # behind, and in front, where the coat opens and shows the trousers
+SLEEVE = .035                                                     # the same for the tunic: its sleeves show from the armholes on
 
 
 def met_last(c, core, p, own, near=12):
@@ -59,7 +64,7 @@ class Layers:
         self.who = who = Dressed(name)
         M = standing()[None]
         x, core = moved(who.A, M)[0], moved(who.core, M)[0]
-        self.pairs, self.room = [], np.zeros(len(who.p))
+        self.pairs, self.room, self.inside = [], np.zeros(len(who.p)), np.zeros(len(who.p))
         for inner, outer, free in {(q['inner'], q['outer'], q['free']) for q in who.pairs}:
             if inner not in DEEPEST or inner == 'Skin' and outer not in ('Hood', 'Tunic', 'Coat'):
                 continue
@@ -70,6 +75,8 @@ class Layers:
             far, f = met_last(c, core[i], x[i], own)
             on = (far - 1) * np.linalg.norm(x[i] - core[i], axis=1) > -.001
             self.room[i[on]] = np.maximum(self.room[i[on]], .5 * c.inward[c.same[c.t[f[on]]]].min(1))
+            if outer in ('Coat', 'Hood'):                         # by the nearest place of the cover, so that the lining has no gaps
+                self.inside[i] = np.maximum(self.inside[i], c.beneath(x[i], own, ABOVE))
             self.pairs.append((outer, i[on]))
         limit = np.array([DEEPEST.get(n, 0.) for n in who.of])
         high, back = who.p[:, 1], who.p[:, 2] - rig.REST[rig.INDEX['pelvis'], 2, 3]
@@ -113,6 +120,59 @@ def comes_out(job):
         for P, m in zip(moved(layers.who.A, M), M):
             most = np.maximum(most, layers.out(P, m))
     return most
+
+
+def line(name):
+    """Give trousers and tunic a lining of the coat's cloth where they lie deep under it. Done once per file."""
+    path = os.path.join(HOME, 'fighters', f'{name}.glb')
+    g, layers, at = Glb(path), Layers(name), 0
+    if any(m['name'].endswith('Lining') for m in g.j['meshes']):
+        return
+    coat = next(m for m in g.j['meshes'] if m['name'] == 'Coat')['primitives'][0]
+    cloth, dye = coat['material'], coat['attributes'].get('COLOR_0')
+    data, new = bytearray(g.bin), []
+    holder = next(s['nodes'] for s in g.j['scenes'])
+    for m in g.j['meshes']:
+        for q in m['primitives']:
+            if garment(m['name']) not in INNER + COVERS:
+                continue
+            n = g.j['accessors'][q['attributes']['POSITION']]['count']
+            edge = np.where(layers.who.p[at:at + n, 2] < -.02, *INSIDE) if garment(m['name']) == 'Trousers' else SLEEVE
+            deep, at = layers.inside[at:at + n] > edge, at + n
+            if m['name'] not in ('Trousers', 'Tunic'):
+                continue
+            t = g.array(q['indices']).reshape(-1, 3)
+            under = deep[t].all(1)
+            if not under.any() or under.all():
+                continue
+            ids = []
+            for part in (t[~under], t[under]):
+                data += b'\0' * (-len(data) % 4)
+                g.j['bufferViews'].append(dict(buffer=0, byteOffset=len(data), byteLength=part.size * 2, target=34963))
+                g.j['accessors'].append(dict(bufferView=len(g.j['bufferViews']) - 1, componentType=5123, count=part.size, type='SCALAR'))
+                data += part.astype('<u2').tobytes()
+                ids.append(len(g.j['accessors']) - 1)
+            q['indices'] = ids[0]
+            looks = dict(q['attributes'])
+            looks.pop('COLOR_0', None)
+            if dye is not None:                                   # its points have the tint of the coat, too
+                kind, most = {5121: ('u1', 255), 5123: ('<u2', 65535), 5126: ('<f4', 1)}[g.j['accessors'][dye]['componentType']]
+                tint = np.median(g.array(dye), axis=0) * most     # (g.array gives 0 to 1)
+                tint = (tint if most == 1 else tint.round()).astype(kind)
+                data += b'\0' * (-len(data) % 4)
+                size = tint.nbytes
+                g.j['bufferViews'].append(dict(buffer=0, byteOffset=len(data), byteLength=n * size, target=34962))
+                a = {k: v for k, v in g.j['accessors'][dye].items() if k not in ('byteOffset', 'min', 'max')}
+                g.j['accessors'].append({**a, 'bufferView': len(g.j['bufferViews']) - 1, 'count': n})
+                data += tint.tobytes() * n
+                looks['COLOR_0'] = len(g.j['accessors']) - 1
+            part = {**q, 'attributes': looks, 'indices': ids[1], 'material': cloth}
+            new.append({**m, 'name': m['name'] + 'Lining', 'primitives': [part]})
+    for m in new:
+        g.j['meshes'].append(m)
+        g.j['nodes'].append(dict(name=m['name'], mesh=len(g.j['meshes']) - 1, skin=0))
+        holder.append(len(g.j['nodes']) - 1)
+    write(name, g.j, data, [m['name'] for m in new])
 
 
 def set_back(layers, need):
@@ -170,19 +230,27 @@ def save(name, who, d, same, count):
                 data[start:start + new_.nbytes] = new_.tobytes()
                 if 'min' in acc:
                     acc.update(min=new_.min(0).tolist(), max=new_.max(0).tolist())
-    j = json.dumps(g.j, separators=(',', ':')).encode()
-    j += b' ' * (-len(j) % 4)
+    write(name, g.j, data)
+
+
+def write(name, j, data, parts=()):
+    """The .glb, and its line in the table. parts: names of new meshes."""
+    path = os.path.join(HOME, 'fighters', f'{name}.glb')
     data += b'\0' * (-len(data) % 4)
+    j['buffers'][0]['byteLength'] = len(data)
+    j = json.dumps(j, separators=(',', ':')).encode()
+    j += b' ' * (-len(j) % 4)
     with open(path, 'wb') as f:
         f.write(struct.pack('<4sIIII', b'glTF', 2, 28 + len(j) + len(data), len(j), 0x4E4F534A) + j)
         f.write(struct.pack('<II', len(data), 0x004E4942) + data)
     table = os.path.join(HOME, 'fighters', 'fighters.json')
-    if os.path.exists(table):                                     # it also says how large each file is
+    if os.path.exists(table):                                     # it also says how large each file is, and its parts
         with open(table) as f:
             text = f.read()
         old = json.loads(text)['fighters'][name]
         with open(table, 'w') as f:
-            f.write(text.replace(json.dumps(old), json.dumps({**old, 'bytes': os.path.getsize(path)})))
+            new = {**old, 'parts': [*old.get('parts', []), *parts], 'bytes': os.path.getsize(path)}
+            f.write(text.replace(json.dumps(old), json.dumps(new)))
 
 
 def main():
@@ -195,13 +263,19 @@ def main():
     with open(os.path.join(HOME, 'animation-manifest.json')) as f:
         packs = list(json.load(f)['packs'])
     names = a.fighters or list(FIGHTERS)
+    for n in names:
+        line(n)
+    first = {n: Layers(n) for n in names}
+    spent = {n: np.zeros(len(first[n].room)) for n in names}      # the limits hold for all rounds together
     with ProcessPoolExecutor(a.jobs) as pool:
         for k in range(a.rounds):
             jobs = [(n, pack, a.every, k) for n in names for pack in packs]
             found = list(pool.map(comes_out, jobs))
             for n in names:
                 need, layers = np.max([r for r, job in zip(found, jobs) if job[0] == n], 0), Layers(n)
+                layers.room = np.clip(first[n].room - spent[n], 0, layers.room)
                 d, same, count = set_back(layers, need)
+                spent[n] += np.linalg.norm(d, axis=1)
                 save(n, layers.who, d, same, count)
                 far, of = np.linalg.norm(d, axis=1) * layers.who.size * 1000, layers.who.of
                 most = {str(kind): round(float(far[of == kind].max()), 1) for kind in np.unique(of) if far[of == kind].max() > .5}
