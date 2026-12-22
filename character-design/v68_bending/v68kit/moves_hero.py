@@ -8,31 +8,47 @@ from .moves import ori, Move, PALM_UP, PALM_DOWN, PALM_THRUST, SCOOP, FIST_IN, F
 # HERO 1
 # =====================================================================================================
 def e01():
-    m = Move('E01_Splitstone', 'Splitstone Wedge', 46, 'earth', chapter='Hero 1')
-    m.k(7, bend=50, wt=.40, pelvis=(-32, 7, 0), chest=(-43, 13, -3), gaze=(0, 2.4, .9), shrug=-3,
-        handL=(.09, .25, -.41), handR=(.15, .10, -.42), oriL=SCOOP, oriR=SCOOP, gripL=(.45, .1, .4), gripR=(.5, .1, .4))
-    m.step('L', 7, 12, .175, .43, -4)
-    m.k(12, bend=46, wt=.50, pelvis=(-31, 8, 0), chest=(-43, 14, -3), gaze=(0, 2.0, .6), poleL=(.6, -.3, -1),
-        handL=(.12, .28, -.42), handR=(.17, .10, -.43))
-    m.k(14, gripL=(.4, .1, .35), gripR=(.45, .1, .35))
-    m.k(15.5, handL=(.17, .40, -.24), oriL=ori((0, .95, .3), (-.2, -.2, .95)))
-    m.k(17, bend=37, wt=.60, pelvis=(-11, 6, 0), chest=(-26, 9, 0), handR=(.13, .29, -.31),
-        oriR=ori((0, .95, .2), (-.25, -.1, .95)))
-    m.k(20, bend=32, wt=.64, com=(0, .02), pelvis=(-7, 4, 0), chest=(-12, 4, 2), gaze=(0, 2.6, 1.0),
-        handL=(.07, .43, .00), handR=(-.03, .40, -.13), oriL=ori((.1, .6, .8), (-.25, -.65, .7)),
-        oriR=ori((0, .8, .6), (-.35, -.5, .8)), gripL=OPEN, gripR=OPEN, shrug=3)
-    m.k(24, bend=36, wt=.60, com=(0, .01), pelvis=(-8, 4, 0), chest=(-11, 5, 1), gaze=(0, 3.6, 1.5),
-        handL=(.09, .37, -.02), handR=(.00, .34, -.12), gripL=(.1, .6, .1), gripR=(.1, .6, .1), shrug=1)
-    m.k(28, wt=.22, bend=31)
-    m.step('L', 28, 34, .175, .15, 0)
-    m.k(33, wt=.22, com=(0, 0), bend=25, pelvis=(-17, 4, 0), chest=(-23, 6, 0),
-        handL=(.13, .30, -.17), handR=(-.02, .24, -.22), gaze=(0, 4, 1.62))
+    m = Move('E01_Splitstone', 'Splitstone Wedge', 46, 'earth', chapter='Hero 1').natural()
+    claw, grab = (.36, .45, .12), (.52, .30, .22)
+    heave = ori((.12, .88, .46), (-.2, -.36, .91))
+    # breathe in and sink: the right leg takes the weight, the chest winds up to the right, both hands drop to scoop
+    m.k(3, bend=14.5, breath=.35, wt=.42).k(6.5, breath=1).k(11, breath=.85).k(20, breath=-1).k(25, breath=-.7).k(35, breath=.5).k(41, breath=-.1)
+    m.k(5, wt=.38, com=(0, -.02)).k(8.5, gaze=(0, 1.8, .45)).k(7, bend=53, wt=.36).k(8, wt=0, com=(0, -.05)).k(12.5, wt=.05, bend=50, com=(0, -.05))
+    m.k(7.5, pelvis=(-33, 11, 0)).k(10.5, pelvis=(-34.5, 12, 0)).k(12, pelvis=(-32, 12, 0))
+    m.k(8, chest=(-50, 22, -5)).k(12.5, chest=(-56, 25, -6), gaze=(0, 1.7, .4))
+    m.k(2.8, handL=(.15, .37, -.06), handR=(-.04, .34, -.13))
+    m.k(8, handL=(.09, .30, -.45), oriL=SCOOP, gripL=claw, clavL=(-6, 9), fanL=(-.08, 0, .04, .1), poleL=(.6, -1, -.2))
+    m.k(9.5, handR=(.22, .02, -.46), oriR=SCOOP, gripR=claw, clavR=(-6, -12), fanR=(-.08, 0, .04, .1), poleR=(.45, -1, .1))
+    m.step('L', 8, 12, .19, .47, -4, lift=.03, heel=18, land=1.5)
+    # hips drive first, then the chest, then the left arm, then the right one on a lower, inner path
+    m.k(15, wt=.45, com=(0, 0)).k(17, pelvis=(-10.5, 7, 0), wt=.80, bend=43).k(19.5, pelvis=(-6.5, -1, 0)).k(20, wt=.90, com=(0, .04), bend=26)
+    m.k(18.5, chest=(-15, 8, 1)).k(20.7, chest=(-8, -4, 3), gaze=(0, 2.3, 1.1))
+    m.k(12.5, handL=(.13, .24, -.48), flexL=(28, 0), rideL=0).k(14.5, flexL=(27, 1), rideL=1).k(15, handL=(.14, .25, -.475), oriL=SCOOP)
+    m.k(17, handL=(.17, .43, -.35), clavL=(1, 9)).k(17.2, flexL=(31, 1)).k(18.3, handL=(.10, .525, -.16)).k(18.4, rideL=1)
+    m.k(19.5, handL=(.03, .52, -.015), oriL=heave, gripL=grab).k(19.6, flexL=(60, 1)).k(20.4, rideL=0)
+    m.k(20.8, handL=(.00, .505, .03), clavL=(7, 8), gripL=OPEN, fanL=(0,) * 4, poleL=(.8, -.4, -.9)).k(21.2, flexL=(66, 1))
+    m.k(14, flexR=(26, 0), rideR=0).k(15, handR=(.25, -.04, -.46), flexR=(25, 1), rideR=1).k(16.8, handR=(.25, -.03, -.46), clavR=(-5, -7), oriR=SCOOP)
+    m.k(18.4, handR=(.21, .25, -.455)).k(18.9, flexR=(28, 1)).k(19.9, handR=(.09, .50, -.31)).k(20.2, rideR=1)
+    m.k(21.2, gripR=grab, oriR=ori((.02, .92, .39), (-.22, -.32, .92))).k(21.4, flexR=(58, 1)).k(21.6, handR=(-.05, .53, -.155)).k(22.3, rideR=0)
+    m.k(22.6, clavR=(5, 12)).k(22.8, handR=(-.07, .51, -.115), gripR=OPEN, fanR=(0,) * 4, poleR=(.7, -.4, -.9)).k(23.2, flexR=(66, 1))
+    m.heel('R', (13.5, 0), (17, 9, -27), (20.5, 17, -20), (23.5, 15, -21), (27, 0, -34))
+    # brake on soft elbows, then the hands keep drifting while the chest settles
+    m.k(24, bend=42, pelvis=(-9, 5, 0), wt=.85, com=(0, .02)).k(24.3, handL=(.03, .445, -.045), flexL=(76, 0)).k(24.5, chest=(-12, 7, 1), clavL=(1, 3))
+    m.k(26.8, handR=(-.05, .43, -.18), clavR=(1, 4), flexR=(76, 0)).k(26, gripL=(.12, .55, .1), wt=.72).k(28, gripR=(.16, .5, .15), gaze=(0, 3.4, 1.5))
+    m.k(28, wt=0, com=(0, 0), bend=34, handL=(.08, .39, -.10), oriL=ori((.1, .88, .45), (-.45, -.2, .8)), poleL=(.6, -.35, -1))
+    # draw back over the right foot and gather: arms, chest, hips and feet arrive one after the other
+    m.step('L', 28, 34, .175, .15, 0, lift=.035, heel=12)
+    m.k(29.5, handR=(.01, .36, -.22), oriR=ori((-.05, .88, .45), (-.5, .1, .75)))
+    m.k(33, wt=0, bend=30, pelvis=(-18, 6, 0), handL=(.20, .27, -.24), gripL=(.36, .2, .32), clavL=(-3, -2), oriL=ori((.1, .9, .35), (-.6, .3, -.6)))
+    m.k(34.5, chest=(-31, 9, -2), handR=(.06, .21, -.30), gripR=(.42, .15, .4), clavR=(-3, -5), oriR=ori((0, .9, .4), (-.75, .3, -.4)))
+    m.k(36, wt=.30, gaze=(0, 4, 1.62)).k(39, wt=.6).k(42, wt=.62, handL=(.155, .36, -.085)).k(40, bend=19, pelvis=(-20.5, 4, 0), chest=(-28.5, 5, 0))
+    m.k(43.5, handR=(-.055, .33, -.16))
     m.guard(46)
     m.effect_frame = 20
     m.ev(7, 'LOAD', 'pose', weight_r=.60).ev(12, 'STEP_L_PLANT', 'contact', bone='ball_l')
     m.ev(20, 'EJECT_WEDGE', 'fx', bone='hand_l', target=(0, 1.55, 0), direction=(0, .55, .84), speed=9.0, cam_shake=.5)
     m.ev(24, 'BRAKE', 'pose')
-    m.planted('R', 1, 46).planted('L', 1, 7).planted('L', 12, 28).planted('L', 34, 46)
+    m.planted('R', 1, 46).planted('L', 1, 8).planted('L', 12, 28).planted('L', 34, 46)
     m.fx = [dict(kind='wedge', at=(0, 1.55, 0), on=20, off=40)]
     return m
 
