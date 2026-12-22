@@ -140,10 +140,11 @@ class Clips(unittest.TestCase):
         for name, how in G.POLISHED.items():
             if 'times' in how:
                 continue
-            frames = range(len(G.FADE) + 1, G.MOVES[name][0] - len(G.FADE))
             copy = next(c for c in self.game if c.name == name)
-            a, b = (joints(self.arm, x, frames)[:, 1:] for x in (copy.action, bpy.data.actions[how['clip']]))  # without root
-            self.assertLess(np.abs(a - b).max() * 1000, .05, f'{name}: millimetres')
+            a, b = (joints(self.arm, x, range(1, copy.frames + 1))[:, 1:] for x in (copy.action, bpy.data.actions[how['clip']]))
+            off = np.abs(a - b).max((1, 2)) * 1000                # millimetres on each frame, the root left out
+            self.assertLess(off[len(G.FADE):-len(G.FADE) - 1].max(), .05, name)
+            self.assertLess(np.abs(np.diff(off)).max(), off[0] * 2 / 3, f'{name} snaps into the guard instead of easing')
 
     def test_fitted_clips_come_to_rest(self):
         for c in self.game:
