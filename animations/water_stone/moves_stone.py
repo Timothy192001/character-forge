@@ -108,22 +108,29 @@ def dodge_spin():
     m.grounded = True
     m.flow(drag=16, alive=.6)
     S, T = -.40, -.22
-    m.step('R', 3, 10, (-.47, -.31, -116), lift=.05, heel=14)     # a short step: the body spins right over this foot
+    post = np.array([-.44, -.295])
+    m.step('R', 3, 10, (*post, -116), lift=.05, heel=14)          # a short step: the body spins right over this foot
     m.pivot('L', 2, 14, -104).pivot('R', 15, 28, -350)
     m.step('L', 16, 27, (FOOT_L[0] + S, FOOT_L[1] + T, FOOT_L[2] - 360), lift=.12, heel=24, around=-372, tuck=.19)
+
+    def trail(f):                                                 # the free leg lets the hips go first and keeps its knee
+        k = ease((f - 16) / 8.5) - ease((f - 24.5) / 2.5)         # open, so the thighs pass clear of each other
+        a, (x, y) = np.radians(45 * k), m.foot('L', f)[:2] - post
+        return x * (np.cos(a) - 1) + y * np.sin(a), y * (np.cos(a) - 1) - x * np.sin(a), 0, 55 * k, 0, 0
+    m.add('footL', trail)
     m.step('R', 29, 33, (FOOT_R[0] + S, FOOT_R[1] + T, FOOT_R[2] - 360), lift=.025, heel=8)      # and widens the stance
-    m.whirl(15.5, 31, -360, spot=(.02, .68))
+    m.whirl(16, 30.4, -360, spot=(.02, .68))
     m.k(1, tip_chest=(0, 0), tip_pelvis=(0, 0), aim=(0, 0, 0)).k(3, root=(0, 0, 0, 0, 0, 0))
     m.k(2, weight=1.25).k(13.5, weight=1.25).k(15, weight=.0).k(27, weight=.0)
     m.k(7, aim=(-.52, -.31, 0)).k(11, aim=(-.52, -.31, 40)).k(22, aim=(-.47, -.28, 40)).k(28, aim=(S, T - .05, 0))
     m.k(5, chest=(2, 8, 0), pelvis=(-17, 3, 0), handL=(.34, .36, -.12), handR=(-.10, .36, -.16), tip_chest=(-6, 0))
     m.k(10, heelL=2)
-    m.k(13, tip_chest=(-36, 0), tip_pelvis=(-13, 0))
+    m.k(13, tip_chest=(-38, 0), tip_pelvis=(-13, 0))
     m.k(16, heelL=24, pelvis=(-98, 5, 0), chest=(-90, 8, 0), handL=(.20, .42, -.14), handR=(-.30, .30, -.20))
-    m.k(19, sink=.17, heelR=14, handL=(.06, .36, -.10), handR=(-.21, .30, -.18), tip_pelvis=(-2, 0),
-        poseL='guard', poseR='guard', elbowL=34, elbowR=22, gripL='soft', gripR='soft')
-    m.k(21, tip_chest=(-30, 0))
-    m.k(23, handL=(.06, .36, -.10), handR=(-.22, .30, -.18))
+    m.k(19, sink=.17, heelR=14, handL=(.065, .37, -.10), handR=(-.21, .30, -.18), tip_pelvis=(-2, 0),
+        poseL='guard', poseR='guard', elbowL=46, elbowR=22, gripL='soft', gripR='soft')
+    m.k(21, tip_chest=(-32, 0))
+    m.k(23, handL=(.065, .37, -.10), handR=(-.22, .30, -.18))
     m.k(26, tip_chest=(0, 0), tip_pelvis=(0, 0))
     m.k(28.5, pelvis=(-20, 4, 0), chest=(-30, 9, 0), sink=.11, heelR=8, heelL=0, handL=(.52, .25, -.12), handR=(-.46, .25, -.14))
     m.k(33.5, weight=.55, sink=.03, pelvis=(-19, 2, 0), chest=(-25, 7, 0), heelR=0, root=(S, T, 0, 0, 0, 0), tip_chest=(0, 0),
