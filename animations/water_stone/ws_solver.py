@@ -330,7 +330,7 @@ def solve_move(move, P0, parent):
     for c in (cs[0], cs[-1]):                                     # both ends stand still in the shared guard
         w = move.guard_pressure()
         ctr = [np.array([c['foot' + s][0], -c['foot' + s][1]]) - (rot(Z, c['foot' + s][3]) @ -Y)[:2] * .055 for s in 'LR']
-        ends.append(ctr[0] * w + ctr[1] * (1 - w))
+        ends.append(ctr[0] * w + ctr[1] * (1 - w) + stage([*c['lean'], 0])[:2])
     cop = smooth(cop, .8)
     if not move.platform:
         acc = acc * 0

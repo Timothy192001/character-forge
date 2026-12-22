@@ -2,11 +2,13 @@
 import numpy as np
 
 FPS = 30
+VERSION = 'v02'                                                   # suffix of every action name
 
 # Direction presets in chest space, written for the LEFT hand; the right hand mirrors them.
 # (lat outwards, fwd, up): where the fingers point, and where the palm faces.
 HANDS = {
-    'guard': ((-.10, .62, .78), (-.72, .60, -.30)),
+    'guard': ((.14, .61, .78), (-.81, .53, -.26)),
+    'guard_rear': ((-.06, .58, .81), (-.96, .18, -.20)),
     'push': ((.10, .30, .95), (.05, 1., -.12)),
     'scoop': ((-.25, .95, -.15), (-.10, .20, 1.)),
     'lift': ((.10, .97, .15), (-.15, -.10, 1.)),
@@ -21,11 +23,13 @@ HANDS = {
     'burst': ((.80, .50, .30), (.20, .92, .10)),
 }
 
-FOOT_L, FOOT_R = (.150, .165, 6.), (-.150, -.155, -32.)           # lat, fwd of the ball of the foot, yaw
-GUARD = dict(root=(0, 0, 0, 0, 0, 0), weight=.48, lean=(0., .0), sink=.055, pelvis=(-20., 3., 0.),
-             chest=(-15., 5., 0.), look=(0., 4., 1.55), nod=0.,
-             handL=(.17, .40, -.13), handR=(-.15, .27, -.22), elbowL=24., elbowR=26.,
-             poseL='guard', poseR='guard', curlL=.24, curlR=.30, spreadL=.35, spreadR=.30, heelL=0., heelR=0.)
+# The shared Ready pose: feet shoulder width, left foot 0.30 m ahead, knees 14-20 degrees, elbows 92-99 degrees. It
+# matches the guard of the Earth clips on branch v68-bending-lookdev to within 15 mm, so both sets chain.
+FOOT_L, FOOT_R = (.175, .150, 0.), (-.175, -.150, -34.)           # lat, fwd of the ball of the foot, yaw
+GUARD = dict(root=(0, 0, 0, 0, 0, 0), weight=.50, lean=(.004, -.007), sink=.0117, pelvis=(-20., 1.5, 0.),
+             chest=(-27., 6.4, 0.), look=(0., 4., 1.62), nod=1.1,
+             handL=(.394, .353, -.094), handR=(-.180, .327, -.167), elbowL=28., elbowR=35.,
+             poseL='guard', poseR='guard_rear', curlL=.25, curlR=.27, spreadL=.35, spreadR=.30, heelL=0., heelR=0.)
 # Overlap, in frames: the hips lead, the chest follows, the hands trail, the eyes arrive first.
 LAG = {'chest': .8, 'handL': 1.3, 'handR': 1.3, 'poseL': 1.8, 'poseR': 1.8, 'curlL': 2.0, 'curlR': 2.0,
        'spreadL': 2., 'spreadR': 2., 'elbowL': 1., 'elbowR': 1., 'look': -1.5}
@@ -91,7 +95,7 @@ class Move:
 
     @property
     def action(self):
-        return f'BendWS_{self.code}_{self.name}_v01'
+        return f'BendWS_{self.code}_{self.name}_{VERSION}'
 
     # ---- authoring
     def k(self, f, **ch):

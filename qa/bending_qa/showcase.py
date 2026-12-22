@@ -178,7 +178,7 @@ class Effects:
         self.stone = mat('Stone', (.30, .25, .20), .95)
         self.parts = []
         fn = getattr(self, 'make_' + self.code, None)
-        if fn and not meta['action'].endswith('Mirror_v01'):
+        if fn and not meta['mirrored']:
             fn()
         self.on = bool(self.parts) or self.code == 'W05'
 

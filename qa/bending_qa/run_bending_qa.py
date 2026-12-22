@@ -32,10 +32,10 @@ import ws_rig                                                     # noqa: E402
 
 def collect(arm, only=None, rebuild=False):
     """The actions already in the file, plus any that still have to be built."""
-    moves = [m for m in ws_moves.library() if not only or m.code in only]
+    moves = ws_moves.pick(ws_moves.library(), only)
     have = {} if rebuild else {m.action: bpy.data.actions.get(m.action) for m in moves}
     have = {k: a for k, a in have.items() if a and 'ws_metadata' in a}
-    todo = {m.code for m in moves if m.action not in have}
+    todo = {m.name for m in moves if m.action not in have}
     built = {a.name: a for a, _ in builder.build(arm, todo)} if todo else {}
     out = []
     for m in moves:

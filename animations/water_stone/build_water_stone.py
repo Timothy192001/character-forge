@@ -7,7 +7,7 @@ Without a V68 file, --standin builds the same actions on a matching test body:
   blender -b --factory-startup -P animations/water_stone/build_water_stone.py -- --standin --out WaterStone_standin.blend
 
 Options:  --armature NAME   choose the rig if the file holds several
-          --only W01 S04    build some of the moves
+          --only W01 S04    build some of the moves (codes, or names such as DodgeMirror)
           --metadata DIR    where to write the event / contact JSON (default: metadata/ next to --out)
           --allow-rig-differences   continue although the rig differs from the verified V68 numbers
 The input .blend is never overwritten. Existing actions, NLA, bind pose, weights and shape keys are fingerprinted
@@ -47,6 +47,7 @@ def metadata(move, frames):
         eyes.append([round(float(np.degrees(np.arctan2(d[0], -d[1]))), 2),
                      round(float(np.degrees(np.arctan2(d[2], np.hypot(d[0], d[1])))), 2)])
     return {'action': move.action, 'code': move.code, 'title': move.title, 'purpose': move.purpose, 'fps': 30,
+            'mirrored': move.mirrored,
             'frames': [1, move.frames], 'units': 'world metres, +Z up, -Y forward, left = +X',
             'hero_frames': move.hero, 'events': ev, 'contacts': move.contacts(), 'platform': move.platform,
             'root_travel': r(np.subtract(frames[-1]['platform'][0], frames[0]['platform'][0])),
@@ -58,9 +59,7 @@ def build(arm, only=None, mirrors=True, log=print):
     """Create the actions on arm. Returns [(action, metadata)]."""
     P0 = ws_rig.rest_world(arm)
     out = []
-    for move in ws_moves.library(mirrors):
-        if only and move.code not in only:
-            continue
+    for move in ws_moves.pick(ws_moves.library(mirrors), only):
         frames = ws_solver.solve_move(move, P0, ws_rig.PARENT)
         meta = metadata(move, frames)
         act = ws_rig.write_action(arm, move.action, [(f['D'], f['P']) for f in frames],
