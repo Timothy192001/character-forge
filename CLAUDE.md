@@ -140,6 +140,24 @@ design choices. Read `README.md` for the user-facing picture.
 - `arms_test.py` now multiplies texture by baseColorFactor (it showed tinted leather and skin as white).
 - The Elemental Bastions game now uses `characters/fire_samurai.glb` as its `Fire.glb` (with a meshopt decoder in captain.ts). Checked in the running game: loads, no missing textures, moves, attacks, same render cost.
 
+## Bending library (2026-12-22)
+
+- `bending/` is self-contained: 5 fighters (`fighters/*.glb`), 100 clips + 9 extras (`packs/*.glb`), `animation-manifest.json`,
+  `CLIPS.md`, loader `game/bending-library.ts`, viewer (`npm run bending`), sources, tests. Plain guide: `bending/README.md`.
+- **Rig:** the 65-bone UBC skeleton (`source/skeleton65.json`, `source/rig.py`), files at size 1 (1.80 m), the `Armature` node scales each
+  fighter. Files are glTF axes (+Y up, facing +Z); authoring is (own left, forward, up). Frame 1 = time 0.
+- **Moves:** `source/moves/*.py` write key poses with `source/motion/clip.py` (read `source/moves/GUIDE.md` first); `source/motion/solver.py`
+  turns them into motion (balance over the feet, flight, planted feet, arm clearance). numpy only, no Blender.
+  `python3 bending/source/clips.py show|check|build`. `source/catalog.py` has names, packs, the game's roles and effect words.
+- **Fighters:** `source/fighters/recipes.json` + `build_fighters.py [names]`: MakeHuman body carried onto the rig, own skin / hair / eyes,
+  garments cut and draped by a small cloth solver (`garments_cloth.c`, compiled on first use). Limits: 45,000 triangles, 10 materials, 8 MB.
+- **After changing bodies or clothes:** `python3 bending/source/envelope.py bending/fighters/*.glb` (outer shape the arms keep clear of),
+  then `clips.py build`, `game_file.py`, `python3 bending/tests/run_all.py`. `FORGE_BENDING=<folder>` points checks at another folder.
+- **The game's side** (elemental-bastions): the folder reader `public/models/forge/` with `npm run forge:check` lives on its branch
+  `claude/sharp-hopper-3cft6f`; the older loader reads one `public/models/V68.glb` (`bending/game/V68.glb`). `game_ready/check_in_game.mjs`
+  checks the latter. Keep every `Bend_` clip ending where it started (that loader drops root motion).
+- **Never commit** V68's own file (private, both repositories are public). Fighters here are made only from CC0 parts (`bending/CREDITS.md`).
+
 ## Roadmap
 
 1. More clothing styles (bare / gi, modern soldier, fantasy) as new builder steps.

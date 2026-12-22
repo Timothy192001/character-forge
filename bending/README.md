@@ -1,0 +1,135 @@
+# The bending library
+
+Five realistic fighters and 100 moves for them, ready for a three.js game.
+
+![The five fighters: Stone, Earth, Water, Fire and Air](pictures/fighters.jpg)
+
+- **Five fighters:** Stone (the hooded robe), Earth, Water, Fire and Air. Real cloth and leather surfaces, painted skin,
+  eyes that catch the light.
+- **One skeleton:** all five have the same 65 bones, so every fighter can play every move. A new fighter gets all the moves
+  for free, a new move works on all fighters.
+- **100 moves** in six files, 30 frames a second, plus nine extras. The full list with lengths and frames: [CLIPS.md](CLIPS.md).
+- **One list for the game:** `animation-manifest.json` says for each move how long it is, on which frame the rock or the
+  water starts, when it hits, when the next move may cut in, what it costs.
+
+## Look at it
+
+Double-click **Open Bending Library.command** in the main folder. Your browser opens a page with the fighters on top, the
+moves on the left and a timeline below. Drag to turn, scroll to zoom, use the arrow keys to go frame by frame.
+
+![Some of the moves](pictures/moves.jpg)
+
+## Put it into Elemental Bastions
+
+Double-click **Copy Bending Library to the Game.command** in the main folder. It finds the game's folder next to this one or
+in Downloads (or asks you to drag it in), copies the files to `public/models/forge/` and lets the game check them. What lay
+there before is kept in `_to_delete/`.
+
+**The game has to be able to read that folder.** On 22 December 2026 only its branch `claude/sharp-hopper-3cft6f` can; its
+`main` cannot yet. With that branch in place nothing else has to be changed: each of the 100 moves carries the name of the
+job it does in the game (`role`), and all 100 jobs are filled.
+
+There is also `game/V68.glb`, for the version of the game that loads one file with everything in it: Stone with all moves, also
+under the older names (`Bend_E02_StoneWall_v03` ...). It goes to `public/models/V68.glb`. Don't put it into the `forge`
+folder as well, or the game would load every move twice.
+
+## Use it in another three.js game
+
+Copy `fighters/`, `packs/`, `animation-manifest.json` and `game/bending-library.ts`:
+
+```ts
+import { BendingLibrary } from './bending-library.ts'
+
+const library = await BendingLibrary.load('bending/')       // the folder with the manifest, fighters/ and packs/
+const water = await library.spawn('water')
+scene.add(water.root)
+water.on.fx = (fx) => startEffect(fx.name, water.place(fx))  // your effects, on the right frame at the right place
+water.on.hit = (box, first) => first && strike(water.place(box), box.radius, box.damage)
+await water.cast('Water_Jet_Burst')                          // or by its job in the game: 'water.jet'
+
+// every frame:
+water.update(dt)
+```
+
+It takes care of the travel of a move, blends, stamina, cooldowns, cancel windows and combos. `tests/test_game.ts` shows all of it
+in use.
+
+## What is in the folder
+
+| | |
+| --- | --- |
+| `fighters/` | `stone.glb`, `earth.glb`, `water.glb`, `fire.glb`, `air.glb`, and `fighters.json` with their sizes and parts |
+| `packs/` | the moves without a body: `locomotion`, `defence`, `earth_stone`, `water_ice`, `fire_bending`, `air_bending`, `extras` |
+| `animation-manifest.json` | the list for the game |
+| `CLIPS.md` | the same list, to read |
+| `game/` | `bending-library.ts` (the loader above) and `V68.glb` (all in one file) |
+| `viewer/` | the page that shows it all |
+| `source/` | the programs that make everything |
+| `tests/` | the checks |
+| `CREDITS.md` | what comes from others (all of it free for any use, CC0) |
+
+## The manifest
+
+Frames count from 1, so time in seconds = (frame − 1) / 30. Windows are `[first frame, last frame]`. Places are `[left, up,
+forward]` in metres, seen from the fighter.
+
+| Field | Meaning |
+| --- | --- |
+| `file`, `pack` | where the move is |
+| `role` | its job in Elemental Bastions, for example `earth.wall` |
+| `title` | its name to show |
+| `frames`, `fps`, `duration` | length in frames, frames a second, seconds |
+| `loop` | whether it goes round and round |
+| `root_motion` | how far the move carries the fighter: `left`, `up`, `forward`, `yaw_deg` |
+| `speed` | walks and runs stay on the spot in the file; this is how fast to move them, in metres a second |
+| `fx` | effects: `name`, `frame`, `time`, the `bone` they come from and the `position`. Entries with `cue: true` use the words the game knows for small effects (`dust`, `flame left hand`, `shake` ...) |
+| `hit`, `hitboxes` | when it can hit, and where: the bone or place, how large, how much damage and push |
+| `cancel` | from here on another move may cut in |
+| `combo`, `combo_clip` | when a second press counts, and the move it leads to |
+| `windows` | others, for example `immune` in a dodge |
+| `stamina`, `cooldown` | price (of 100) and seconds until it can be used again |
+| `start_pose`, `end_pose`, `blend_in` | what it starts from and ends in, and how long to blend |
+| `contacts` | the frames in which each foot stands |
+| `rides` | the fighter stands on something that moves along (a slab, a wave) |
+| `aliases` | names the older version of the game uses |
+
+`extra_clips` holds the nine moves beside the 100: four parries, a rising water column, both halves of Tidal Rush in one, and
+the first versions of three moves that the older game asks for.
+
+## What is checked
+
+`python3 bending/tests/run_all.py` runs everything (a few minutes; `--quick` leaves out the slow part). It measures every frame of
+every move on every fighter, on the finished files:
+
+| | Limit |
+| --- | --- |
+| A standing foot slides | at most 20 mm |
+| A foot goes under the floor | at most 5 mm |
+| An arm goes into the body | not at all (3 mm of measuring blur) |
+| Body showing through the robe | at most 10 mm at a clearly visible place |
+| The face | never covered by hood, collar or hair |
+| Loops | end where they begin, no snap |
+| Files | no error in the official glTF check, open in three.js and in Blender |
+
+The last results are in [source/qa/report.md](source/qa/report.md).
+
+## Change something
+
+Ask Claude; these are the ways in:
+
+- **A move:** `source/moves/*.py`, one short function each. `source/moves/GUIDE.md` explains how they are written.
+  `python3 bending/source/clips.py show Fire_Ball` draws it, `... check` measures it, `... build` writes the packs and the manifest.
+- **A fighter:** `source/fighters/recipes.json` (body, face, skin, hair, clothes, colours), then
+  `python3 bending/source/fighters/build_fighters.py water`.
+- **The all-in-one file:** `python3 bending/source/game_file.py`, after either of them.
+
+Needs Python 3 with numpy and Pillow, a C compiler for the cloth, and Node (`npm install` once) for the page and the checks.
+
+## Good to know
+
+- V68's own file and the video of 16 December were not at hand when this was made. Stone is a new body on V68's exact
+  skeleton, dressed after the descriptions of V68 in this project. The moves follow the written list, the earlier moves in
+  `animations/` and the game's own timing table, not the video frame by frame.
+- The robes bend with the body. They are not simulated while the game runs, so a hem swings along with the legs instead of
+  flying on its own.
+- Rocks, water, fire and wind are the game's part. The moves say where and when.

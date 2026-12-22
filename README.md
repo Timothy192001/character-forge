@@ -134,10 +134,20 @@ Bots use the same controller: build a `ControlInput` from your AI instead of `Pl
 `ctl.strike('Kata_Punch')` plays a karate strike (for magic / bending moves).
 `demo/main.ts` is a complete small example.
 
+## The bending library: five fighters, 100 moves
+
+`bending/` holds five realistic fighters (Stone in the hooded robe, Earth, Water, Fire, Air) that share one skeleton, 100 moves
+that work on all of them, and the list a game needs to use them (`animation-manifest.json`).
+
+- **Look at it:** double-click **Open Bending Library.command**.
+- **Put it into Elemental Bastions:** double-click **Copy Bending Library to the Game.command**.
+- **Read more:** [bending/README.md](bending/README.md), and the list of all moves in [bending/CLIPS.md](bending/CLIPS.md).
+
 ## What's inside
 
 | Folder | Contents |
 | --- | --- |
+| `bending/` | The bending library: fighters, moves, manifest, viewer, the programs that make them, checks |
 | `recipes/` | One file per character |
 | `characters/` | Built characters (made by Build Characters) |
 | `builder/` | The Python build steps: `forge.py` runs them in order (hands, arms, torso, head, face, legs, physique, merge, paint, compact) |
@@ -154,7 +164,7 @@ installs them if missing. The game code needs Node (already on this Mac).
 
 All third-party assets are CC0, including MakeHuman's body, targets, skins, hair and clothes (`assets/makehuman`, from the MakeHuman project and the MPFB add-on) (free for any use, no credit required): Quaternius Universal
 Animation Library 1 + 2 and Universal Base Characters (`assets/UAL-License.txt`,
-`assets/ubc/License_Standard.txt`). Everything else was written for this project.
+`assets/ubc/License_Standard.txt`). The bending library's own list is in `bending/CREDITS.md`. Everything else was written for this project.
 
 ## Limits (version 1)
 

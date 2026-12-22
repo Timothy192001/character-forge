@@ -487,7 +487,7 @@ def break_free():
 
 def stamina_recover():
     """Spent: the hands find the thighs, the back rounds, three breaths, each lighter than the last. Then he wipes his chin and stands up."""
-    m = Clip('Stamina_Recover', 98, 'Catches his breath').flow(drag=22, alive=1.)
+    m = Clip('Stamina_Recover', 98, 'Catches breath').flow(drag=22, alive=1.)
     m.step('L', 2, 9, (.25, .12, 14), lift=.03, heel=8).step('R', 5, 13, (-.25, -.10, -30), lift=.03, heel=10)
     m.step('L', 78, 86, m.home('L'), lift=.03, heel=8).step('R', 84, 92, m.home('R'), lift=.03, heel=10)
     m.k(5, sink=.05, chest=(-24, 14, 0), nod=6, shrugL=6, shrugR=6, handL=(.40, .30, -.24), handR=(-.24, .28, -.30))

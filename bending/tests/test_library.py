@@ -13,6 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'source'))
 import rig                                                        # noqa: E402
 import catalog                                                    # noqa: E402
+import manifest                                                   # noqa: E402
 from glb_pack import Glb                                          # noqa: E402
 
 HOME = os.environ.get('FORGE_BENDING', os.path.join(rig.ROOT, 'bending'))
@@ -63,6 +64,10 @@ class Library(unittest.TestCase):
             self.assertEqual(p['bytes'], os.path.getsize(os.path.join(HOME, p['file'])))
             for name in p['clips']:
                 self.assertEqual((self.clips[name]['pack'], self.clips[name]['file']), (k, p['file']))
+
+    def test_the_list_to_read_is_up_to_date(self):
+        with open(os.path.join(HOME, 'CLIPS.md')) as f:
+            self.assertEqual(f.read(), manifest.clip_list(self.m))
 
     def test_each_of_the_100_plays_one_role_of_the_game(self):
         roles = [c['role'] for c in self.m['clips'].values()]

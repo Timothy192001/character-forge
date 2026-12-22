@@ -141,12 +141,34 @@ def build(folder):
     path = os.path.join(folder, 'animation-manifest.json')
     with open(path, 'w') as f:
         f.write(compact(manifest))
+    with open(os.path.join(folder, 'CLIPS.md'), 'w') as f:
+        f.write(clip_list(manifest))
     keep = lambda r: {k: (round(float(v), 2) if isinstance(v, (float, np.floating)) else v) for k, v in r.items() if k not in ('at', 'travel')}
     here = os.path.join(rig.HERE, 'qa') if os.path.realpath(folder) == os.path.realpath(os.path.join(rig.ROOT, 'bending')) else folder
     with open(os.path.join(here, 'clips.json'), 'w') as f:
         json.dump([keep(r) for r in rows], f, indent=0, default=str)
     print(f'animation-manifest.json  {len(manifest["clips"])} clips of 100, {len(manifest["extra_clips"])} extras')
     return done, bad
+
+
+def clip_list(m):
+    """CLIPS.md: the manifest as tables to read."""
+    def row(name, c):
+        r, span = c['root_motion'], lambda w: f'{w[0]}–{w[1]}' if w else ''
+        way = [f'{abs(r[k]):.2f} m {a if r[k] > 0 else b}' for k, a, b in (('forward', 'forward', 'back'), ('left', 'left', 'right')) if abs(r[k]) >= .01]
+        way += [f'{abs(r["yaw_deg"]):.0f}° {"left" if r["yaw_deg"] > 0 else "right"}'] if abs(r['yaw_deg']) >= 1 else []
+        going = f'{np.hypot(c["speed"]["left"], c["speed"]["forward"]):.1f} m/s' if c.get('speed') else ''
+        marks = ', '.join(f'{x["name"]} {x["frame"]}' for x in c['fx'] if not x.get('cue'))
+        return [f'`{name}`', c['title'], f'{c["duration"]:.2f}' + (' loop' if c['loop'] else ''), going or ', '.join(way), marks, span(c.get('hit')), span(c.get('cancel')),
+                f'{span(c["combo"])} → `{c["combo_clip"]}`' if c.get('combo') and c.get('combo_clip') else span(c.get('combo')), f'{c.get("stamina") or 0:g}', f'{c.get("cooldown") or 0:g}']
+    head = ['Clip', 'What it is', 'Seconds', 'Travel', 'Effects (frame)', 'Hits', 'Cancel', 'Next blow', 'Stamina', 'Cooldown']
+    out = ['# All clips', '', 'Made by `clips.py build` from the same data as `animation-manifest.json`. Frames count from 1, 30 a second.',
+           'A minus before the stamina means the move gives some back.', '']
+    for pack, p in m['packs'].items():
+        have = {**m['clips'], **m['extra_clips']}
+        out += [f'## {p["title"]} ({len(p["clips"])})', '', f'`{p["file"]}`', '', '| ' + ' | '.join(head) + ' |', '|' + ' --- |' * len(head)]
+        out += ['| ' + ' | '.join(row(n, have[n])) + ' |' for n in p['clips']] + ['']
+    return '\n'.join(out)
 
 
 def compact(j, depth=3):

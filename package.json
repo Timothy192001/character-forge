@@ -6,6 +6,7 @@
   "scripts": {
     "editor": "vite --host 127.0.0.1 --port 47400 --open /editor/",
     "demo": "vite --host 0.0.0.0 --port 47400 --open /demo/",
+    "bending": "vite --host 127.0.0.1 --port 47400 --open /bending/viewer/",
     "build-pages": "vite build",
     "check": "tsc --noEmit",
     "test": "node --experimental-transform-types --disable-warning=ExperimentalWarning runtime/test/controller.test.ts && node --experimental-transform-types --disable-warning=ExperimentalWarning runtime/test/motion.test.ts"
