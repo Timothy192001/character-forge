@@ -4,6 +4,7 @@ Reads only what a game reads: bending/animation-manifest.json, bending/packs/*.g
 """
 import json
 import os
+import re
 import sys
 import unittest
 
@@ -68,6 +69,14 @@ class Library(unittest.TestCase):
     def test_the_list_to_read_is_up_to_date(self):
         with open(os.path.join(HOME, 'CLIPS.md')) as f:
             self.assertEqual(f.read(), manifest.clip_list(self.m))
+
+    def test_the_guides_name_only_moves_that_exist(self):
+        known = set(self.clips) | {a for c in self.clips.values() for a in c.get('aliases', [])}
+        starts = '|'.join(sorted({n.split('_')[0] for n in known}))
+        for guide in ('README.md', 'source/moves/GUIDE.md', 'game/bending-library.ts', 'source/clips.py'):
+            with open(os.path.join(rig.ROOT, 'bending', guide), encoding='utf-8') as f:
+                named = set(re.findall(rf'\b(?:{starts})_\w+', f.read()))
+            self.assertLessEqual(named, known, guide)
 
     def test_each_of_the_100_plays_one_role_of_the_game(self):
         roles = [c['role'] for c in self.m['clips'].values()]

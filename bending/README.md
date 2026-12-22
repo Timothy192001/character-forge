@@ -30,7 +30,7 @@ there before is kept in `_to_delete/`.
 job it does in the game (`role`), and all 100 jobs are filled.
 
 There is also `game/V68.glb`, for the version of the game that loads one file with everything in it: Stone with all moves, also
-under the older names (`Bend_E02_StoneWall_v03` ...). It goes to `public/models/V68.glb`. Don't put it into the `forge`
+under the older names (`Bend_E02_StoneWall_v01` ...). It goes to `public/models/V68.glb`. Don't put it into the `forge`
 folder as well, or the game would load every move twice.
 
 ## Use it in another three.js game
@@ -119,7 +119,7 @@ The last results are in [source/qa/report.md](source/qa/report.md).
 Ask Claude; these are the ways in:
 
 - **A move:** `source/moves/*.py`, one short function each. `source/moves/GUIDE.md` explains how they are written.
-  `python3 bending/source/clips.py show Fire_Ball` draws it, `... check` measures it, `... build` writes the packs and the manifest.
+  `python3 bending/source/clips.py show Fire_Fireball` draws it, `... check` measures it, `... build` writes the packs and the manifest.
 - **A fighter:** `source/fighters/recipes.json` (body, face, skin, hair, clothes, colours), then
   `python3 bending/source/fighters/build_fighters.py water`.
 - **The all-in-one file:** `python3 bending/source/game_file.py`, after either of them.

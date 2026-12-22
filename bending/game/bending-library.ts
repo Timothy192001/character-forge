@@ -251,28 +251,32 @@ export class Bender {
     return this.inside(this.current?.info.combo) ? this.current!.info.combo_clip : undefined
   }
 
-  /** Start a move if the rules allow it: pays stamina, starts the cooldown. */
+  /** Start a move if the rules allow it: pays stamina, starts the cooldown. False, and nothing paid, if it did not begin. */
   async cast(name: string) {
     const info = this.lib.info(name)
     if (this.stamina < info.stamina || (this.cooling.get(info) ?? 0) > 0) return false
     if (!this.free && (!this.next || this.lib.info(this.next) !== info)) return false
-    this.stamina = Math.min(100, this.stamina - info.stamina)
+    const paid = this.stamina - Math.min(100, this.stamina - info.stamina)
+    this.stamina -= paid
     this.cooling.set(info, info.cooldown)
+    let began = false
     try {
-      await this.play(name)
-    } catch (e) {
-      this.stamina += Math.max(0, info.stamina) // its file did not come: nothing is paid
-      this.cooling.delete(info)
-      throw e
+      began = await this.play(name)
+    } finally {
+      if (!began) {
+        this.stamina = Math.min(100, this.stamina + paid)
+        this.cooling.delete(info)
+      }
     }
-    return true
+    return began
   }
 
-  /** Show a clip, faded in from whatever runs. rate: playback speed; for a gait use `stride`. */
-  async play(name: string, { fade, rate = 1 }: { fade?: number; rate?: number } = {}) {
+  /** Show a clip, faded in from whatever runs. rate: playback speed; for a gait use `stride`. False if something newer was asked for
+      while its pack was still loading. */
+  async play(name: string, { fade, rate = 1 }: { fade?: number; rate?: number } = {}): Promise<boolean> {
     const mine = ++this.ticket
     const ready = await this.lib.ready(name)
-    if (mine !== this.ticket) return // something newer was asked for while the pack was loading
+    if (mine !== this.ticket) return false
     const action = this.mixer.clipAction(ready.clip)
     const from = this.current?.action
     action.reset().setLoop(ready.info.loop ? T.LoopRepeat : T.LoopOnce, Infinity)
@@ -283,6 +287,7 @@ export class Bender {
     this.origin.copy(this.root.matrixWorld)
     this.current = { ...ready, name, time: 0, rate, action }
     this.emit(-1, 0)
+    return true
   }
 
   /** Walk or run at `speed` metres a second: the feet keep up with the ground exactly. */

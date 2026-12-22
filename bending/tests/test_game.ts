@@ -224,6 +224,12 @@ await test('a file that did not come is asked for again, and nothing is paid for
   down = false
   assert.equal(await fighter.cast('Water_Jet_Burst'), true, 'the same move a moment later')
   assert(fighter.stamina < 100 && fighter.current?.name === 'Water_Jet_Burst')
+  // two moves pressed while their files are still on the way: the later one plays, only that one is paid for
+  const other = await shaky.spawn('water')
+  const both = [other.cast('Fire_Fireball'), other.cast('Air_Gale_Push')]
+  assert.deepEqual(await Promise.all(both), [false, true])
+  assert.equal(other.current?.name, 'Air_Gale_Push')
+  assert.equal(other.stamina, 100 - manifest.clips.Air_Gale_Push.stamina, 'stamina after two moves of which one played')
 })
 
 console.log(`${checked} groups of tests passed`)
