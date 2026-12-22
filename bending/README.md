@@ -133,4 +133,6 @@ Needs Python 3 with numpy and Pillow, a C compiler for the cloth, and Node (`npm
   `animations/` and the game's own timing table, not the video frame by frame.
 - The robes bend with the body. They are not simulated while the game runs, so a hem swings along with the legs instead of
   flying on its own.
+- In Blender (File > Import > glTF) a fighter stands upright on Z and looks along −Y, like V68. Each move arrives as an action
+  with its name (Blender adds `_Armature` behind it). Set the scene to 30 frames a second first.
 - Rocks, water, fire and wind are the game's part. The moves say where and when.

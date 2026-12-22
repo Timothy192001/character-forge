@@ -146,27 +146,31 @@ def clear(body, D, P, loop, rounds=5):
                     v = u.copy()
                     v[:, i] += .004
                     J[..., i] = (depths(body, D, P, s, sg, v) + KEEP - r) / .004
-                new = u
-                for _ in range(4):                                # which limits push is only known once the arm has moved
-                    push = r + np.einsum('fki,fi->fk', J, new - u) > 0
-                    K = J * push[..., None]
-                    A, b = still.copy(), (np.einsum('fki,fk->fi', K, np.einsum('fki,fi->fk', J, u) - r) * HARD)[:m].ravel()
-                    H = np.einsum('fki,fkj->fij', K, K)[:m] * HARD
-                    for f in range(m):
-                        A[4*f:4*f+4, 4*f:4*f+4] += H[f]
-                    x = np.linalg.solve(A, b).reshape(m, 4)
-                    new = np.vstack([x, x[:1]]) if loop else x
-                go = new - u
-                go *= np.minimum(1, .08 / np.maximum(np.linalg.norm(go, axis=1), 1e-9))[:, None]
                 was = bad
-                for part in (1., .5, .25, .1):
-                    v = u + go * part
-                    v[:, 3] = np.clip(v[:, 3], -1.2 * CIRCLE, 2.3 * CIRCLE)
-                    r2, bad2 = look(v)
-                    if bad2 < bad:
-                        u, r, bad = v, r2, bad2
+                for care in (0., 4., 40.):                        # if a bold step does not help, a careful one does
+                    new = u
+                    for _ in range(4):                            # which limits push is only known once the arm has moved
+                        push = r + np.einsum('fki,fi->fk', J, new - u) > 0
+                        K = J * push[..., None]
+                        A = still + care * np.diag(np.tile(COST, m))
+                        b = ((np.einsum('fki,fk->fi', K, np.einsum('fki,fi->fk', J, u) - r) * HARD) + care * COST * u)[:m].ravel()
+                        H = np.einsum('fki,fkj->fij', K, K)[:m] * HARD
+                        for f in range(m):
+                            A[4*f:4*f+4, 4*f:4*f+4] += H[f]
+                        x = np.linalg.solve(A, b).reshape(m, 4)
+                        new = np.vstack([x, x[:1]]) if loop else x
+                    go = new - u
+                    go *= np.minimum(1, .08 / np.maximum(np.linalg.norm(go, axis=1), 1e-9))[:, None]
+                    for part in (1., .5, .25, .1):
+                        v = u + go * part
+                        v[:, 3] = np.clip(v[:, 3], -1.2 * CIRCLE, 2.3 * CIRCLE)
+                        r2, bad2 = look(v)
+                        if bad2 < bad:
+                            u, r, bad = v, r2, bad2
+                            break
+                    if bad < was:
                         break
-                if bad > was * .98:
+                if bad > was * .98 and (bad == was or r.max() < KEEP + .001):
                     break
         body.push[s], body.swing[s] = u[:, :3], u[:, 3] / CIRCLE
         worst = max(worst, r[body.c['held' + s.upper()][:, 0] < .5].max(initial=0) - KEEP)

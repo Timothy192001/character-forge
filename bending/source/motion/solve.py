@@ -125,7 +125,7 @@ def solve(clip, passes=4, clean=True, log=None):
     offset = np.tile(P0['pelvis'] * 0 + (0, -.02, .06), (n, 1))
     pz = np.clip(STAND - c['sink'][:, 0], .2, None)
     height = pz + .06
-    goal, calm, last = None, 1., np.inf
+    goal, calm, last, best = None, 1., np.inf, None
     for k in range(4 * passes):                                   # balance, height and pose depend on each other: go round until they agree
         want = track.where(height, offset)
         off = 1. if goal is None else np.abs(want - goal).max()
@@ -146,9 +146,13 @@ def solve(clip, passes=4, clean=True, log=None):
         height = pz + offset[:, 2]
         if k >= passes - 1 and off < .002:
             break
+        if k >= passes and (best is None or off < best[0]):
+            best = off, goal, pz
         if k > 1 and off > .6 * last:                             # it swings to and fro (fast runs do): smaller steps
             calm = max(calm * .6, .2)
         last = off
+    else:
+        _, goal, pz = best                                        # they never quite did: the round that came closest
     goal = track.where(height, offset) if calm == 1 else goal
     deep = 0.
     for k in range(4 if clean else 1):
