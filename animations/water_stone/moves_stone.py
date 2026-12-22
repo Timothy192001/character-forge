@@ -79,6 +79,7 @@ def dodge():
     m.flow(drag=16, wrist=(6.5, .75), alive=.6)
     S, T = -.37, -.20                                             # the front foot pushes the body sideways and back
     m.step('R', 3, 11, (FOOT_R[0] + S, FOOT_R[1] + T, -124), lift=.06, heel=14)
+    m.add('footR', lambda f: (0, 0, .008 * np.sin(np.pi * np.clip((f - 8.5) / 2.5, 0, 1)), 0, 0, 0))    # it comes down steeply
     m.pivot('L', 2, 9, -70)
     m.step('L', 20, 27, (FOOT_L[0] + S, FOOT_L[1] + T, FOOT_L[2]), lift=.05, heel=14)
     m.pivot('R', 19, 28, FOOT_R[2])
@@ -116,7 +117,8 @@ def dodge_spin():
     def trail(f):                                                 # the free leg lets the hips go first and keeps its knee
         k = ease((f - 16) / 8.5) - ease((f - 24.5) / 2.5)         # open, so the thighs pass clear of each other
         a, (x, y) = np.radians(45 * k), m.foot('L', f)[:2] - post
-        return x * (np.cos(a) - 1) + y * np.sin(a), y * (np.cos(a) - 1) - x * np.sin(a), 0, 55 * k, 0, 0
+        up = sum(h * np.sin(np.pi * np.clip((f - f0) / n, 0, 1)) for h, f0, n in ((.008, 16, 3), (.02, 24.5, 2.5)))
+        return x * (np.cos(a) - 1) + y * np.sin(a), y * (np.cos(a) - 1) - x * np.sin(a), up, 55 * k, 0, 0        # up: no skimming
     m.add('footL', trail)
     m.step('R', 29, 33, (FOOT_R[0] + S, FOOT_R[1] + T, FOOT_R[2] - 360), lift=.025, heel=8)      # and widens the stance
     m.whirl(16, 30.4, -360, spot=(.02, .68))
