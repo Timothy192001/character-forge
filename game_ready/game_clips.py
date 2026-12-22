@@ -58,6 +58,7 @@ POLISHED = {
     'Bend_R01_BreakFree_v01': dict(clip='BendWS_S05_BreakFree_v02',
                                    times={1: 1, 16: 19.4, 21: 27, 26: 32.3, 33: 38.7, 54: 66}),
 }
+NAMES = [*MOVES, *(n.replace('Bend_', 'BendGame_') for n in POLISHED), *(m.action for m in ws_moves.library())]    # all it can build
 EASE = 5                                                          # frames to ease in and out of the guard
 
 
