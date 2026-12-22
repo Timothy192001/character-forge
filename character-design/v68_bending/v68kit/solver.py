@@ -7,7 +7,8 @@ rotations from them:
   * pelvis X/Y comes from a real centre-of-mass solve, so shifting weight moves the whole body, and
     reaching out with the arms makes the hips counter-shift;
   * feet are pinned to the ground through the ball of the foot (two-bone leg IK, heel roll, toes flat);
-  * hands use two-bone arm IK with a moving collarbone, forearm twist and soft wrist limits;
+  * hands use two-bone arm IK with a moving collarbone; the elbow, the forearm and the wrist are planned for the whole move
+    at once, inside what a real arm can do: a hand that cannot reach its direction gets help from the elbow;
   * all rotations are world-space "deltas" from the rest pose, so bone roll never matters;
   * moves that ask for it (natural() in moves.py) also get hips that tilt with the real load on each foot, and hands
     that trail and whip like the loose ends they are.
@@ -15,21 +16,31 @@ rotations from them:
 Stage axes used for authoring: (lat, fwd, up) = (+X character's left, -Y, +Z). Angles in degrees:
 yaw + = turn left, pitch + = lean forward, roll + = lean to the character's left.
 """
+import math
 import numpy as np
 from .contract import PARENT, BONES, FINGERS
 
 X, Y, Z = np.eye(3)
 
 
+def length(v):                          # numpy's own versions are made for big arrays and are ~20x slower on one vector
+    return math.sqrt(v.dot(v))
+
+
 def unit(v):
     v = np.asarray(v, float)
-    return v / max(np.linalg.norm(v), 1e-12)
+    return v / max(length(v), 1e-12)
+
+
+def cross(a, b):
+    (a0, a1, a2), (b0, b1, b2) = a.tolist(), b.tolist()
+    return np.array((a1*b2 - a2*b1, a2*b0 - a0*b2, a0*b1 - a1*b0))
 
 
 def axis_rot(axis, deg):
-    x, y, z = unit(axis)
-    a = np.radians(deg)
-    c, s, t = np.cos(a), np.sin(a), 1 - np.cos(a)
+    x, y, z = unit(axis).tolist()
+    a = math.radians(deg)
+    c, s, t = math.cos(a), math.sin(a), 1 - math.cos(a)
     return np.array([[t*x*x+c, t*x*y-s*z, t*x*z+s*y], [t*x*y+s*z, t*y*y+c, t*y*z-s*x], [t*x*z-s*y, t*y*z+s*x, t*z*z+c]])
 
 
@@ -91,7 +102,7 @@ def frame_from(a, b):
     """Orthonormal frame with first axis a, second axis b made perpendicular to a."""
     a = unit(a)
     b = unit(np.asarray(b, float) - a * np.dot(a, b))
-    return np.column_stack([a, b, np.cross(a, b)])
+    return np.array((a, b, cross(a, b))).T
 
 
 # Segment masses (fraction of body weight, after de Leva) as (mass, bone, bone-or-None, fraction along).
@@ -112,8 +123,11 @@ def centre_of_mass(P, head_up=np.array([0, 0, .09])):
 
 
 ELBOW_MIN, KNEE_MIN = 6., 7.          # never fully lock a joint
-TWIST_MID, TWIST_HALF = 78., 92.      # forearm: 0 = palm-down T-pose, + = towards palm up
-WRIST_MAX = 68.
+# What a forearm and a wrist can do, in degrees. 0 = T-pose with the palm down, which is the MIDDLE of the forearm's range
+# (thumb up when the elbow is bent). Slightly inside the limits that the checks use.
+FOREARM = 87.                         # towards palm up or palm down
+WRIST = (70., 74., 34., 22.)          # bend back, bend to the palm, tilt to the little finger, tilt to the thumb
+ELBOW_SWING = np.radians(np.arange(-64, 65, 8.))      # how far the elbow may swing around the line shoulder-hand to help the hand
 HEEL_BACK = .035                      # the heel turns on the floor this far behind the ankle joint (m)
 HIP_DROP = 4.5                        # pelvis tilt with all the weight on one leg (deg)
 SWING_MAX, SWING_GAIN = 15., .30      # loose hand: largest swing (deg), and deg per m/s2 of wrist acceleration
@@ -130,6 +144,15 @@ def spring(want, freq, damping, sub=8):
             x = x + dt * v
         out.append(x)
     return np.array(out)
+
+
+def smooth_path(x, sure, stiff):
+    """Smoothest path near the values x (one per frame). sure: how much each frame counts; the two ends are kept."""
+    n = len(x)
+    w = np.array(sure, float)
+    w[[0, -1]] = 1e5
+    d = np.diff(np.eye(n), 2, axis=0)
+    return np.linalg.solve(np.diag(w) + stiff * d.T @ d, w * x)
 
 
 def between(vals, f):
@@ -152,7 +175,7 @@ class Solver:
                         np.linalg.norm(P[f'hand_{s}'] - P[f'lowerarm_{s}'])) for s in 'lr'}
         self.leg = {s: (np.linalg.norm(P[f'calf_{s}'] - P[f'thigh_{s}']),
                         np.linalg.norm(P[f'foot_{s}'] - P[f'calf_{s}'])) for s in 'lr'}
-        self._pel = self._hip_z = self._swing = self._ride = None
+        self._pel = self._hip_z = self._swing = self._ride = self._plan = self._arms = None
         self._wrist = {}
 
     # -- two-bone IK ----------------------------------------------------------------------------------
@@ -160,22 +183,22 @@ class Solver:
     def two_bone(a, target, pole, l1, l2, min_flex, ease=.96):
         """Joint position between a and target, bending towards pole. Eases in before full extension."""
         v = target - a
-        d = np.linalg.norm(v)
-        mx = np.sqrt(l1*l1 + l2*l2 + 2*l1*l2*np.cos(np.radians(min_flex)))
+        d = length(v)
+        mx = math.sqrt(l1*l1 + l2*l2 + 2*l1*l2*math.cos(math.radians(min_flex)))
         k = ease * mx
-        r = d if d <= k else k + (mx - k) * np.tanh((d - k) / (mx - k))
+        r = d if d <= k else k + (mx - k) * math.tanh((d - k) / (mx - k))
         r = max(r, abs(l1 - l2) + .06)
         u = v / max(d, 1e-9)
-        c = np.clip((l1*l1 + r*r - l2*l2) / (2*l1*r), -1, 1)
+        c = min(max((l1*l1 + r*r - l2*l2) / (2*l1*r), -1), 1)
         p = unit(pole - u * np.dot(pole, u))
-        return a + u * l1 * c + p * l1 * np.sqrt(1 - c*c), a + u * r
+        return a + u * l1 * c + p * l1 * math.sqrt(1 - c*c), a + u * r
 
     def limb(self, D, P, top, mid, end, target, pole, min_flex, hinge0, ease=.96):
         """Solve one limb. hinge0 = rest-pose hinge axis (rotation about it bends the limb)."""
         P0 = self.P0
-        l1, l2 = np.linalg.norm(P0[mid] - P0[top]), np.linalg.norm(P0[end] - P0[mid])
+        l1, l2 = length(P0[mid] - P0[top]), length(P0[end] - P0[mid])
         m, e = self.two_bone(P[top], target, pole, l1, l2, min_flex, ease)
-        n = np.cross(m - P[top], e - m)
+        n = cross(m - P[top], e - m)
         for b, p, q, r0, r1 in ((top, P[top], m, P0[top], P0[mid]), (mid, m, e, P0[mid], P0[end])):
             D[b] = frame_from(q - p, n) @ frame_from(r1 - r0, hinge0).T
         P[mid], P[end] = m, e
@@ -189,13 +212,16 @@ class Solver:
             goal = self.pressure_point(c, c['wt'][0])
         pel = self._pel if self._pel is not None else np.array([goal[0], goal[1], 0.])
         stage = lambda v: np.array([v[0], -v[1], v[2]])
+        self._arms, gain, last = None, np.array([1.2, 1.2]), None                             # hips to move per metre of balance error
         for it in range(14):
             D, P = self._body(c, pel, feet, stage)
             err = goal - centre_of_mass(P)[:2]
-            pel = pel + np.array([err[0], err[1], 0])
-            if np.abs(err).max() < 1e-6:
+            if max(abs(err[0]), abs(err[1])) < 1e-6:
                 break
-        D, P = self._body(c, pel, feet, stage)
+            if last is not None:                                            # learn it from the previous step (secant)
+                gain = np.where(np.abs(last - err) > 1e-7, np.clip(step / np.where(last == err, 1, last - err), .8, 2.), gain)
+            step, last = err * gain, err
+            pel = pel + np.array([step[0], step[1], 0])
         self._pel = pel
         self.fingers(c, D, P)
         return D, P
@@ -290,8 +316,10 @@ class Solver:
     def solve_move(self, move, frames=None):
         """Solve every frame of a move. Yields (frame, controls, D, P)."""
         goal = self.balance(move)
-        self._pel = self._hip_z = self._swing = self._ride = None
+        self._pel = self._hip_z = self._swing = self._ride = self._plan = None
         fs = np.arange(1, move.frames + 1)
+        cs = [self.enliven(move.sample(f), f) for f in fs]
+        self._plan = self.plan_arms(cs)
         cs = [self.enliven(move.sample(f), f) for f in fs]
         first, wrists = self.rough(cs, goal)
         if any(c['auto'].any() for c in cs):                                # now with the real rise and fall of the body
@@ -313,7 +341,7 @@ class Solver:
             self._hip_z = float(np.interp(f, fs, zs))
             D, P = self.solve(c, goal(f))
             yield f, c, D, P
-        self._hip_z = self._swing = self._ride = None
+        self._hip_z = self._swing = self._ride = self._plan = None
 
     # -- automatic life (only for moves that call natural()) ---------------------------------------------
     def enliven(self, c, f):
@@ -330,6 +358,8 @@ class Solver:
                 c['swing' + S] = loose * turn
                 c['curl' + S] = c['curl' + S] + loose * flex * np.array([[.3], [1], [1.05], [1.1], [1.15]])
         for S in 'LR':
+            if self._plan:
+                c['plan' + S] = between(self._plan[S], f)
             if self._ride and c['ride' + S][0]:
                 c['late' + S] = between(self._ride[S], f)
         return c
@@ -411,6 +441,30 @@ class Solver:
         D['neck_01'] = Dc @ rot_part(Dc.T @ Dh, .42)
         P['Head'] = fk('Head')
         D['Head'] = Dh
+        top = P['spine_03']
+        if self._arms is None:                                              # the arms do not care where the hips end up: solve them once
+            self.both_arms(c, D, P, Dc)
+            self._arms = [(b, D[b], P[b] - top) for s in 'lr' for b in (f'clavicle_{s}', f'upperarm_{s}', f'lowerarm_{s}', f'hand_{s}')]
+        for b, d, p in self._arms:
+            D[b], P[b] = d, top + p
+        for s, sg in (('l', 1), ('r', -1)):
+            k = feet[s]
+            toe = axis_rot(Z, k['yaw']) @ np.array([0, -1., 0])
+            b = f'thigh_{s}'
+            P[b] = fk(b)
+            kp = toe + .15 * sg * c['knee'][0] * (Dp @ X)
+            self.limb(D, P, b, f'calf_{s}', f'foot_{s}', k['ankle'], kp, KNEE_MIN, np.array([1., 0, 0]), .997)
+            D[f'foot_{s}'], D[f'ball_{s}'] = k['D'], k['toe']
+            P[f'ball_{s}'] = fk(f'ball_{s}')
+            D[f'ball_leaf_{s}'] = D[f'ball_{s}']
+            P[f'ball_leaf_{s}'] = fk(f'ball_leaf_{s}')
+            P[f'middle_01_{s}'] = fk(f'middle_01_{s}')
+        return D, P
+
+    def both_arms(self, c, D, P, Dc):
+        """Solve both arms. Returns {'L': (elbow swing, forearm turn, wrist bend, wrist tilt), 'R': ...} as asked for."""
+        P0, asked = self.P0, {}
+        fk = lambda b: P[PARENT[b]] + D[PARENT[b]] @ (P0[b] - P0[PARENT[b]])
         for s, sg in (('l', 1), ('r', -1)):
             S = s.upper()
             side = lambda v: Dc @ np.array([sg * v[0], -v[1], v[2]])       # (out, fwd, up) in the chest frame
@@ -430,44 +484,133 @@ class Solver:
                 (l1, l2), v = self.arm[s], aim - P[b]
                 d = np.sqrt(l1*l1 + l2*l2 + 2*l1*l2*np.cos(np.radians(max(flex, ELBOW_MIN + 2))))
                 aim = P[b] + v * (1 - k + k * d / np.linalg.norm(v))
-            self.limb(D, P, b, f'lowerarm_{s}', f'hand_{s}', aim, side(c['pole' + S]), ELBOW_MIN, hinge)
-            self.hand(c, D, s, sg, Dc)
-            k = feet[s]
-            toe = axis_rot(Z, k['yaw']) @ np.array([0, -1., 0])
-            b = f'thigh_{s}'
-            P[b] = fk(b)
-            kp = toe + .15 * sg * c['knee'][0] * (Dp @ X)
-            self.limb(D, P, b, f'calf_{s}', f'foot_{s}', k['ankle'], kp, KNEE_MIN, np.array([1., 0, 0]), .997)
-            D[f'foot_{s}'], D[f'ball_{s}'] = k['D'], k['toe']
-            P[f'ball_{s}'] = fk(f'ball_{s}')
-            D[f'ball_leaf_{s}'] = D[f'ball_{s}']
-            P[f'ball_leaf_{s}'] = fk(f'ball_leaf_{s}')
-            P[f'middle_01_{s}'] = fk(f'middle_01_{s}')
-        return D, P
+            pole, plan = side(c['pole' + S]), c.get('plan' + S)
+            self.limb(D, P, b, f'lowerarm_{s}', f'hand_{s}', aim, pole, ELBOW_MIN, hinge)
+            if plan is None or len(plan) < 4:                               # not planned yet: from this frame alone
+                want = self.hand_wanted(c, s, sg, Dc)
+            swing = self.elbow_help(D, P, s, sg, Dc, want) if plan is None else plan[0]
+            if abs(swing) > .001:
+                pole = axis_rot(P[f'hand_{s}'] - P[b], swing) @ pole
+                self.limb(D, P, b, f'lowerarm_{s}', f'hand_{s}', aim, pole, ELBOW_MIN, hinge)
+            if plan is None or len(plan) < 4:
+                g = np.array([sg, 1, 1.])
+                turns = self.turn_and_bend((D[f'lowerarm_{s}'].T @ want) * np.outer(g, g), *self.wrist_axes(s, sg))
+            else:
+                turns = plan[1:]
+            asked[S] = np.array([swing, *turns])
+            self.hand(c, D, s, sg, turns)
+        return asked
 
-    def hand(self, c, D, s, sg, Dc):
-        """Turn the hand to the wanted finger / palm directions within what a forearm and wrist can do."""
-        q = c['ori' + s.upper()]
-        M = quat_mat(q)                                                     # columns: fingers, palm (out,fwd,up)
+    def plan_arms(self, cs):
+        """Elbow swing, forearm turn and wrist angles for a whole move: {'L': frames x 4, 'R': frames x 4}.
+
+        Halfway between two hand poses the authored directions can ask for things no wrist can do. Those frames count for
+        little here: the arm goes from one possible pose to the next on a smooth path through its own joint angles, so the
+        forearm turns instead of the hand folding sideways, and the heavy elbow never jerks."""
+        def run(plan):
+            rows = []
+            for i, c in enumerate(cs):
+                D, P = {'spine_03': ypr(*c['chest'])}, {'spine_03': np.zeros(3)}
+                rows.append(self.both_arms(dict(c, **{'plan' + S: v[i:i+1] for S, v in plan.items()}), D, P, D['spine_03']))
+            return {S: np.array([r[S] for r in rows]) for S in 'LR'}
+        first = run({})
+        elbow = {S: smooth_path(v[:, 0], np.ones(len(v)), 40.) for S, v in first.items()}
+        out = {}
+        for S, v in run(elbow).items():
+            turn, bend, tilt = v[:, 1:].T
+            past = np.maximum(np.abs(turn) / 92, np.hypot(bend / np.where(bend < 0, WRIST[0], WRIST[1]),
+                                                          tilt / np.where(tilt < 0, WRIST[2], WRIST[3])))
+            sure = np.clip((1.5 - past) / .45, .01, 1)                      # 1 = the arm can do it, near 0 = it cannot
+            out[S] = np.column_stack([elbow[S]] + [smooth_path(x, sure, .6) for x in self.limits(turn, bend, tilt)])
+        return out
+
+    @staticmethod
+    def hand_wanted(c, s, sg, Dc):
+        """The hand rotation that was asked for: finger and palm directions relative to the chest."""
+        M = quat_mat(c['ori' + s.upper()])                                  # columns: fingers, palm (out,fwd,up)
         flip = np.array([sg, -1, 1.])
-        want = Dc @ frame_from(M[:, 0] * flip, M[:, 1] * flip) @ frame_from([sg, 0, 0], [0, 0, -1]).T
+        return Dc @ frame_from(M[:, 0] * flip, M[:, 1] * flip) @ frame_from([sg, 0, 0], [0, 0, -1]).T
+
+    def wrist_axes(self, s, sg):
+        """(forearm direction, bend axis, tilt axis) at rest. The right arm is mirrored: one set of signs for both."""
+        f = unit(self.P0[f'hand_{s}'] - self.P0[f'lowerarm_{s}']) * [sg, 1, 1]
+        b = unit(Y - f * f[1])
+        return f, b, cross(b, f)
+
+    @staticmethod
+    def turn_and_bend(H, f, b, t):
+        """Hand against the straight forearm: (forearm turn, + = palm up; wrist bend, + = to the palm; tilt, + = to the
+        thumb), in degrees. H may be a stack of matrices."""
+        a = np.stack([H[..., 2, 1] - H[..., 1, 2], H[..., 0, 2] - H[..., 2, 0], H[..., 1, 0] - H[..., 0, 1]], -1)
+        tw = 2 * np.arctan2(a @ f, 1 + H[..., 0, 0] + H[..., 1, 1] + H[..., 2, 2])
+        tw = (tw + np.pi) % (2 * np.pi) - np.pi
+        v = H @ f                                                           # where the hand points, seen from the forearm
+        x, y, c, s = v @ b, -(v @ t), np.cos(tw), np.sin(tw)
+        x, y = c * x + s * y, c * y - s * x
+        r = np.sqrt(x * x + y * y)
+        k = np.degrees(np.arctan2(r, v @ f)) / np.maximum(r, 1e-9)
+        return -np.degrees(tw), -y * k, -x * k
+
+    def elbow_help(self, D, P, s, sg, Dc, want):
+        """Degrees to swing the elbow so that the hand direction needs less turn in the forearm and the wrist.
+
+        Every candidate gets a cost (away from the authored elbow, forearm turn, wrist bend, elbow in the ribs); the answer
+        is their weighted average, not the single best one, so it can never jump from one frame to the next."""
+        a, m, h = (P[f'{n}_{s}'] for n in ('upperarm', 'lowerarm', 'hand'))
+        u = unit(h - a)
+        K = np.array([[0, -u[2], u[1]], [u[2], 0, -u[0]], [-u[1], u[0], 0]])
+        F = D[f'lowerarm_{s}'].T
+        sn, cs = np.sin(ELBOW_SWING), 1 - np.cos(ELBOW_SWING)
+        H = F @ want - sn[:, None, None] * (F @ K @ want) + cs[:, None, None] * (F @ K @ K @ want)
+        g = np.array([sg, 1, 1.])
+        turn, bend, tilt = self.turn_and_bend(H * np.outer(g, g), *self.wrist_axes(s, sg))
+        wrist = (bend / np.where(bend < 0, WRIST[0], WRIST[1])) ** 2 + (tilt / np.where(tilt < 0, WRIST[2], WRIST[3])) ** 2
+        r = m - a
+        e = a + r + sn[:, None] * (K @ r) + cs[:, None] * (K @ K @ r) - P['spine_03']
+        e = e @ Dc                                                          # elbow in the chest frame
+        ribs = np.sqrt((e[:, 0] / .235) ** 2 + ((e[:, 1] - .02) / .19) ** 2)
+        cost = (ELBOW_SWING / .8) ** 2 + (turn / 92) ** 6 + 1.5 * np.minimum(wrist, 3) ** 3 + 30 * np.maximum(1 - ribs, 0) ** 2
+        w = np.exp(-(cost - cost.min()) / .12)
+        return float(np.degrees((w * ELBOW_SWING).sum() / w.sum()))
+
+    @staticmethod
+    def limits(turn, bend, tilt):
+        """The same angles, eased to a stop before the ends of what a forearm and a wrist can do. Works on whole arrays."""
+        def ease(x, lim, knee):
+            k = knee * lim
+            return np.where(np.abs(x) <= k, x, np.sign(x) * (k + (lim - k) * np.tanh((np.abs(x) - k) / (lim - k))))
+        r = np.hypot(bend / np.where(bend < 0, WRIST[0], WRIST[1]), tilt / np.where(tilt < 0, WRIST[2], WRIST[3]))
+        k = ease(r, 1, .72) / np.maximum(r, 1e-9)
+        return ease(turn, FOREARM, .85), np.where(r > 1e-9, bend * k, bend), np.where(r > 1e-9, tilt * k, tilt)
+
+    def hand_turn(self, angles, s, sg):
+        """Forearm turn, wrist bend and tilt (degrees) -> rotation of the hand against the straight forearm."""
+        f, b, t = self.wrist_axes(s, sg)
+        turn, bend, tilt = (float(x) for x in self.limits(*angles))
+        w = b * bend + t * tilt
+        n = length(w)
+        H = axis_rot(f, -turn) @ axis_rot(w, n) if n > 1e-9 else axis_rot(f, -turn)
+        # bend and tilt together turn the hand a little more; keep the sum inside the forearm's range as well
+        all_ = math.degrees(math.atan2(b @ H @ t, t @ H @ t))
+        return axis_rot(f, soft_limit(all_, FOREARM + 2.5, .95) - all_) @ H, turn
+
+    def hand(self, c, D, s, sg, angles):
+        """Put the hand on the forearm with the planned angles, plus what a loose wrist adds."""
         fore, S = D[f'lowerarm_{s}'], s.upper()
-        self._wrist[S] = mat_quat(fore.T @ want)
-        if c.get('late' + S) is not None:
-            want = want @ rot_part(want.T @ fore @ quat_mat(c['late' + S]), min(c['ride' + S][0], 1))
-        v = c.get('swing' + S)
-        if v is not None and np.linalg.norm(v) > 1e-9:
-            want = axis_rot(v, np.linalg.norm(v)) @ want
-        ax = sg * unit(self.P0[f'hand_{s}'] - self.P0[f'lowerarm_{s}'])       # rest forearm axis, pointing to +X
-        swing, tw = swing_twist(fore.T @ want, ax)
-        t = -tw                                                             # + = supination on both sides
-        t = (t * 1. - TWIST_MID + 180) % 360 - 180
-        t = TWIST_MID + soft_limit(t, TWIST_HALF, .85)
-        a = angle(swing)
-        if a > 1e-6:
-            swing = rot_part(swing, soft_limit(a, WRIST_MAX) / a)
-        D[f'lowerarm_{s}'] = fore @ axis_rot(ax, -t * .62)
-        D[f'hand_{s}'] = fore @ swing @ axis_rot(ax, -t)
+        g = np.array([sg, 1, 1.])
+        g = np.outer(g, g)                                                  # mirrors a rotation of the right arm to the left
+        H, turn = self.hand_turn(angles, s, sg)
+        self._wrist[S] = mat_quat(H * g)
+        late, v = c.get('late' + S), c.get('swing' + S)
+        if late is not None or v is not None:
+            want = fore @ (H * g)
+            if late is not None:
+                want = want @ rot_part(want.T @ fore @ quat_mat(late), min(c['ride' + S][0], 1))
+            if v is not None and length(v) > 1e-9:
+                want = axis_rot(v, length(v)) @ want
+            H, turn = self.hand_turn(self.turn_and_bend((fore.T @ want) * g, *self.wrist_axes(s, sg)), s, sg)
+        D[f'lowerarm_{s}'] = fore @ (axis_rot(self.wrist_axes(s, sg)[0], -turn * .62) * g)
+        D[f'hand_{s}'] = fore @ (H * g)
 
     def fingers(self, c, D, P):
         P0 = self.P0
@@ -480,12 +623,12 @@ class Solver:
                 P[n[0]] = base + H @ (P0[n[0]] - P0[f'hand_{s}'])
                 d = unit(P0[n[1]] - P0[n[0]])
                 if f == 'thumb':
-                    ax = unit(np.cross(d, unit([-.25 * sg, .9, -.35])))
+                    ax = unit(cross(d, unit([-.25 * sg, .9, -.35])))
                     t0, t1, t2 = np.maximum(curls[0], 0)
                     bend = [t0 * 24 - 8 * (1 - t0), t1 * 34, t2 * 46]
                     R = H @ axis_rot([sg, 0, 0], sg * t0 * 14)
                 else:
-                    ax = unit(np.cross(d, palm))
+                    ax = unit(cross(d, palm))
                     more = 1 + .07 * (i - 2)                                # little finger closes a bit more
                     c0, c1, c2 = curls[i]
                     bend = [c0 * 78 * more, c1 * 96 * more, c2 * 62 * more]
