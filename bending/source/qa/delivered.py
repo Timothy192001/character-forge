@@ -8,7 +8,8 @@ Nothing here looks at the solver: bones, clips and meshes come out of the .glb f
   arm    how deep forearm, hand or fingers are inside the dressed torso, mm                                            limit 3
          (a quick test against the outline of the body first; where that says yes, rays through the real surface of the clothes decide)
   hem    how far cloth goes below the floor, mm (cloth cannot give way in a plain skinned mesh)                        limit 60
-Writes bending/source/qa/report.json and report.md. Exit code 1 if a limit is broken.
+A run over everything writes bending/source/qa/report.json and report.md. Exit code 1 if a limit is broken.
+FORGE_BENDING=folder: another folder with fighters/, packs/ and animation-manifest.json; its report goes into that folder.
 """
 import argparse
 import json
@@ -270,7 +271,7 @@ def main():
     text += ['', f'{len(bad)} runs break a limit.'] + [f"- {r['fighter']} {r['clip']}: " + ', '.join(f"{k} {r[k]:.0f} mm on frame {r['at'][k]}" for k in r['bad']) for r in bad]
     print('\n'.join(text[:60]))
     if not (a.packs or a.clips) and a.fighters == ','.join(FIGHTERS):
-        here = os.path.dirname(os.path.abspath(__file__))
+        here = HOME if 'FORGE_BENDING' in os.environ else os.path.dirname(os.path.abspath(__file__))
         with open(os.path.join(here, 'report.md'), 'w') as f:
             f.write('\n'.join(text) + '\n')
         with open(os.path.join(here, 'report.json'), 'w') as f:

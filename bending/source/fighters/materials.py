@@ -17,8 +17,8 @@ GREY = .62                                                        # mean brightn
 SHADE = .78                                                       # vertex colours of clean, open cloth: leaves room for worn, lighter edges
 LENGTH = .24                                                      # metres along a trim before its picture repeats
 STRIPS = {'collar': .044, 'edge': .040, 'hem': .030, 'belt': .050, 'strap': .042}                                   # widths in metres
-METALS = {'iron': ((.36, .35, .34), .52), 'steel': ((.56, .57, .58), .36), 'brass': ((.72, .52, .24), .40), 'gold': ((.93, .66, .28), .33),
-          'silver': ((.80, .80, .78), .32), 'bronze': ((.50, .33, .19), .46)}
+METALS = {'iron': ((.075, .073, .072), .60), 'steel': ((.56, .57, .58), .36), 'brass': ((.72, .52, .24), .40), 'gold': ((.93, .66, .28), .33),
+          'silver': ((.46, .46, .45), .38), 'bronze': ((.50, .33, .19), .46)}
 
 
 def linear(colour):
@@ -54,9 +54,13 @@ def fabric(tile, colour, sheen=.35, relief=1.):
                     double=True, extensions={'KHR_materials_sheen': {'sheenColorFactor': [round(float(v) * sheen / .35, 4) for v in fuzz], 'sheenRoughnessFactor': .6}})
 
 
+# leather and trims at full strength would shine white where the light comes from behind
+SOFT = {'KHR_materials_specular': {'specularFactor': .5}}
+
+
 def leather(colour, relief=1.):
     return Material(base=(*np.minimum(linear(colour) / GREY / SHADE, 1), 1.), color=picture('leather', 'color'), normal=picture('leather', 'normal'),
-                    orm=picture('leather', 'orm'), normal_scale=relief, double=True)
+                    orm=picture('leather', 'orm'), normal_scale=relief, double=True, extensions=SOFT)
 
 
 def noise(n, scale, seed):
@@ -245,7 +249,8 @@ def trims(look, n=1024):
         metallic[s] = inside * shiny
     orm = np.stack([np.ones((n, n)), rough, metallic], -1)
     top = max(1., float(np.percentile(colour, 99.7)) / .92)
-    return Material(base=(*[min(top / SHADE, 1.)] * 3, 1.), color=image(srgb(colour / max(top, SHADE))), normal=relief_picture(height, .55, slopes), orm=image(orm), metallic=1., double=True)
+    return Material(base=(*[min(top / SHADE, 1.)] * 3, 1.), color=image(srgb(colour / max(top, SHADE))), normal=relief_picture(height, .55, slopes), orm=image(orm), metallic=1., double=True,
+                    extensions=SOFT)
 
 
 def place(piece, tile_of):

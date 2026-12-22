@@ -121,7 +121,8 @@ Ask Claude; these are the ways in:
 - **A move:** `source/moves/*.py`, one short function each. `source/moves/GUIDE.md` explains how they are written.
   `python3 bending/source/clips.py show Fire_Fireball` draws it, `... check` measures it, `... build` writes the packs and the manifest.
 - **A fighter:** `source/fighters/recipes.json` (body, face, skin, hair, clothes, colours), then
-  `python3 bending/source/fighters/build_fighters.py water`.
+  `python3 bending/source/fighters/build_fighters.py water` and `python3 bending/source/fighters/settle.py water`. The second one plays
+  every move and sets trousers and sleeves back where they would come out through the coat.
 - **The all-in-one file:** `python3 bending/source/game_file.py`, after either of them.
 
 Needs Python 3 with numpy and Pillow, a C compiler for the cloth, and Node (`npm install` once) for the page and the checks.

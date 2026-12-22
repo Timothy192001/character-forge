@@ -152,8 +152,9 @@ design choices. Read `README.md` for the user-facing picture.
   `python3 bending/source/clips.py show|check|build`. `source/catalog.py` has names, packs, the game's roles and effect words.
 - **Fighters:** `source/fighters/recipes.json` + `build_fighters.py [names]`: MakeHuman body carried onto the rig, own skin / hair / eyes,
   garments cut and draped by a small cloth solver (`garments_cloth.c`, compiled on first use). Limits: 45,000 triangles, 10 materials, 8 MB.
-- **After changing bodies or clothes:** `python3 bending/source/envelope.py bending/fighters/*.glb` (outer shape the arms keep clear of),
-  then `clips.py build`, `game_file.py`, `source/preview/pictures.py` (the guide's two pictures), `python3 bending/tests/run_all.py`. `FORGE_BENDING=<folder>` points checks at another folder.
+- **After changing bodies or clothes, in this order:** `source/envelope.py bending/fighters/*.glb` (outer shape the arms keep clear of),
+  `source/clips.py build`, `source/fighters/settle.py` (plays all clips, sets inner cloth back where it comes out), `source/game_file.py`,
+  `source/preview/pictures.py` (the guide's two pictures), `tests/run_all.py`. `FORGE_BENDING=<folder>` points checks at another folder.
 - **The game's side** (elemental-bastions): the folder reader `public/models/forge/` with `npm run forge:check` lives on its branch
   `claude/sharp-hopper-3cft6f`; the older loader reads one `public/models/V68.glb` (`bending/game/V68.glb`). `game_ready/check_in_game.mjs`
   checks the latter. Keep every `Bend_` clip ending where it started (that loader drops root motion).

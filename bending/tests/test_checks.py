@@ -176,5 +176,55 @@ class Finished(unittest.TestCase):
         self.assertLess((f.buried(rest, mid[k] + n[k] * .01) > 0).mean(), .1)
 
 
+class Settled(unittest.TestCase):
+    """The last touch on a fighter, source/fighters/settle.py."""
+
+    def test_cloth_that_comes_out_goes_back_in(self):
+        """The seat of the trousers is pushed out through the coat on purpose."""
+        import json
+        import shutil
+        sys.path[:0] = [os.path.join(os.path.dirname(clips.__file__), d) for d in ('qa', 'fighters')]
+        import check_garments
+        import delivered
+        import settle
+        was = delivered.HOME
+        with open(os.path.join(was, 'animation-manifest.json')) as f:
+            pack = json.load(f)['packs']['air']['file']
+        with tempfile.TemporaryDirectory() as home:
+            os.makedirs(os.path.join(home, 'fighters')), os.makedirs(os.path.join(home, 'packs'))
+            for f in ('animation-manifest.json', pack, 'fighters/air.glb'):
+                shutil.copy(os.path.join(was, f), os.path.join(home, f))
+            file = lambda: settle.Glb(os.path.join(home, 'fighters', 'air.glb'))
+            try:
+                check_garments.HOME = delivered.HOME = settle.HOME = home
+                at = settle.Layers('air')
+                seat = (at.room > .02) & (at.who.of == 'Trousers')
+                self.assertGreater(seat.sum(), 60)
+                _, same, count = settle.set_back(at, np.zeros(len(seat)))
+                bone = settle.moved(at.who.core, np.eye(4)[None, None].repeat(65, 1))[0]
+                settle.save('air', at.who, settle.unit(at.who.p - bone) * (.022 * seat)[:, None], same, count)
+                before, bad = settle.Layers('air'), file()
+                need = settle.comes_out(('air', 'air', 30, 0))
+                self.assertGreater((need[seat] > .004).sum(), 20)
+                d, same, count = settle.set_back(before, need)
+                settle.save('air', before.who, d, same, count)
+                again = settle.comes_out(('air', 'air', 30, 1))
+                out = lambda far: np.maximum(far[seat] - settle.SPARE, 0).sum()
+                self.assertLess(out(again), .2 * out(need))
+            finally:
+                check_garments.HOME = delivered.HOME = settle.HOME = was
+            new = file()
+        self.assertLess(np.linalg.norm(d, axis=1).max(), settle.SEAT + 1e-6)
+        for m, k in zip(bad.j['meshes'], new.j['meshes']):
+            for q, r in zip(m['primitives'], k['primitives']):
+                for key, i in {**q['attributes'], 'indices': q['indices']}.items():
+                    i_new = r['indices'] if key == 'indices' else r['attributes'][key]
+                    if key not in ('POSITION', 'NORMAL') or settle.garment(m['name']) not in settle.DEEPEST:
+                        np.testing.assert_array_equal(bad.array(i), new.array(i_new), f"{m['name']} {key}")
+                    elif key == 'POSITION' and m['name'] == 'Skin':
+                        face = bad.array(i)[:, 1] > 1.62
+                        np.testing.assert_array_equal(bad.array(i)[face], new.array(i_new)[face])
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=1)
