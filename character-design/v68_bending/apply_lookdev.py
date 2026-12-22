@@ -54,7 +54,7 @@ def main():
         kitcli.save(a.save, a)
     if a.stills:
         solver, scale = bake.solver_for(arm)
-        guard = moves.e01().compile()
+        guard = moves.library()[0]
         act, J = bake.bake(arm, guard, solver, scale)
         H = J[0]['Head']
         shots = dict(full=('full', (J[0]['pelvis'][0], J[0]['pelvis'][1], 1.00), 30, 4, 5.4), portrait=('portrait', H + [0, -.03, .07], 20, 1, 1.75),

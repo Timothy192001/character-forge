@@ -19,6 +19,7 @@ import kitcli
 def main():
     p = kitcli.parser(__doc__)
     p.add_argument('--no-reel', action='store_true')
+    p.add_argument('--only', nargs='*', metavar='MOVE', help='build and check only these move ids (no reel)')
     p.add_argument('--no-mesh', action='store_true', help='skip the skin-versus-ground check')
     p.add_argument('--lookdev', action='store_true', help='also apply the look-dev materials to the V68 body for the reel (always on for the stand-in)')
     p.add_argument('--map', nargs='*', default=[], metavar='OBJECT=MATERIAL')
@@ -41,7 +42,9 @@ def main():
     meta = os.path.join(a.out, 'metadata')
     before = contract.fingerprint(arm)
     print('Building actions')
-    built = bake.build_all(arm, meta)
+    built = bake.build_all(arm, meta, a.only)
+    if not built:
+        raise SystemExit('No move matches --only.')
     print('Checking')
     rep = qa.run(arm, meta, a.out, not a.no_mesh)
     after = contract.fingerprint(arm)
@@ -50,7 +53,7 @@ def main():
     rep['passed'] = rep['passed'] and not changed
     qa.write(rep, a.out)
     print('QA', 'PASSED' if rep['passed'] else 'FAILED', '-', os.path.join(a.out, 'qa_report.md'))
-    if a.no_reel:
+    if a.no_reel or a.only:
         return 0 if rep['passed'] else 1
     if a.stand_in or a.lookdev or a.map:
         print('Look-dev')

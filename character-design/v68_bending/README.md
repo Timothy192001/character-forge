@@ -76,8 +76,8 @@ blender -b -P tests/test_kit.py
 | Action | Frames | Notes |
 |---|---|---|
 | `E01_Splitstone` | 46 | hero 1 |
-| `E02_StoneWall`, `E04_RockGauntlets` (hook), `_Uppercut`, `_Hammer`, `E02E04_WallGauntlets_Chain` | 41, 58, 58, 58, 98 | hero 2 |
-| `W01_WaterJet`, `W04_TidalRush`, `W01W04_JetTide_Chain` | 46, 51, 96 | hero 3 |
+| `E02_StoneWall`, `E04_RockGauntlets` (hook), `_Uppercut`, `_Hammer`, `E02E04_WallGauntlets_Chain` | 49, 58, 58, 58, 98 | hero 2 |
+| `W01_WaterJet`, `W04_TidalRush`, `W01W04_JetTide_Chain` | 43, 61, 96 | hero 3 |
 | `E03_SlabShot`, `S01_EarthBlock`, `S02_MountainSpikes` | 37, 43, 50 | |
 | `S03_StoneRide` | 73 | feet locked to the moving platform |
 | `S04_Dodge`, `S04_Dodge_Mirror` | 31 | |
