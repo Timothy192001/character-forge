@@ -20,6 +20,8 @@ The life layer: extra articulation. It is optional; a move that uses none of it 
   m.k(20, fanL=(-.1, 0, .1, .2))     extra curl for index, middle, ring and little finger (1 = closed)
   m.k(15, rollL=1).k(22, rollL=-1)   finger order: + little finger first, - index first; size = frames between fingers
   m.k(14, whipL=1.2)                 the elbow opens 1.2 frames after the upper arm swings (whip, not push)
+  m.k(16, flexL=(30, 1))             set the elbow directly: 30 deg bent; 1 = this angle counts, 0 = the hand position decides
+  m.k(15, rideL=1).k(20, rideL=0)    the forearm carries the hand along, then the wrist flicks into the keyed direction
 Everything fades to nothing at the first and last frame, so moves still start and end in the shared guard. It also works in
 mirror() and Chain without extra work.
 """
@@ -42,7 +44,8 @@ CHANNELS = {
     'bend': 1, 'wt': 1, 'com': 2, 'pelvis': 3, 'chest': 3, 'head': 3, 'gaze': 3, 'knee': 1, 'shrug': 1,
     'footL': 5, 'footR': 5, 'handL': 3, 'handR': 3, 'oriL': 4, 'oriR': 4, 'poleL': 3, 'poleR': 3,
     'gripL': 3, 'gripR': 3, 'root': 6,
-    'clavL': 2, 'clavR': 2, 'breath': 1, 'fanL': 4, 'fanR': 4, 'rollL': 1, 'rollR': 1, 'whipL': 1, 'whipR': 1}
+    'clavL': 2, 'clavR': 2, 'breath': 1, 'fanL': 4, 'fanR': 4, 'rollL': 1, 'rollR': 1, 'whipL': 1, 'whipR': 1,
+    'flexL': 2, 'flexR': 2, 'rideL': 1, 'rideR': 1}
 
 GUARD = dict(
     bend=16.5, wt=.50, com=(0, .005), pelvis=(-20, 4, 0), chest=(-27, 5, 0), head=(0, 0, 0), gaze=(0, 4, 1.62),
@@ -51,7 +54,8 @@ GUARD = dict(
     handL=(.16, .35, -.10), handR=(-.05, .32, -.17), oriL=ori(UP_FWD, PALM_IN), oriR=ori((-.05, .60, .80), PALM_IN),
     poleL=(.55, -.25, -1), poleR=(.55, -.25, -1), gripL=(.20, .25, .25), gripR=(.24, .2, .3),
     root=(0, 0, 0, 0, 0, 0),                       # lat, fwd, up, yaw, pitch, roll
-    clavL=(0, 0), clavR=(0, 0), breath=0, fanL=(0,) * 4, fanR=(0,) * 4, rollL=0, rollR=0, whipL=0, whipR=0)
+    clavL=(0, 0), clavR=(0, 0), breath=0, fanL=(0,) * 4, fanR=(0,) * 4, rollL=0, rollR=0, whipL=0, whipR=0,
+    flexL=(90, 0), flexR=(90, 0), rideL=0, rideR=0)
 
 # frequently used hand directions (fingers, palm) in (out, fwd, up)
 PALM_UP = ori((.1, 1, .05), (0, -.05, 1))
@@ -252,7 +256,9 @@ class Move:
     def _living(self, out, f, near, ease, lag):
         """The parts of the life layer that only need the move's own curves (the solver adds the physical ones)."""
         out['auto'] = np.array([self.life['hips'], self.life['wrist']]) * ease(6)
-        if self._breathes:                                                 # in: ribs lift, shoulders rise and open, elbows float out
+        for S in 'LR':
+            out['flex' + S], out['ride' + S] = out['flex' + S] * [1, ease(6)], out['ride' + S] * ease(6)
+        if self._breathes:                                       # in: ribs lift, shoulders rise and open, elbows float out
             b = out['breath'][0]
             out['chest'] = out['chest'] + [0, -2.4 * b, 0]
         for i, S in enumerate('LR'):

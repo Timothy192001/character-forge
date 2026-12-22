@@ -152,7 +152,8 @@ class Solver:
                         np.linalg.norm(P[f'hand_{s}'] - P[f'lowerarm_{s}'])) for s in 'lr'}
         self.leg = {s: (np.linalg.norm(P[f'calf_{s}'] - P[f'thigh_{s}']),
                         np.linalg.norm(P[f'foot_{s}'] - P[f'calf_{s}'])) for s in 'lr'}
-        self._pel = self._hip_z = self._swing = None
+        self._pel = self._hip_z = self._swing = self._ride = None
+        self._wrist = {}
 
     # -- two-bone IK ----------------------------------------------------------------------------------
     @staticmethod
@@ -248,10 +249,14 @@ class Solver:
     def solve_move(self, move, frames=None):
         """Solve every frame of a move. Yields (frame, controls, D, P)."""
         goal = self.balance(move)
-        self._pel = self._hip_z = self._swing = None
+        self._pel = self._hip_z = self._swing = self._ride = None
         fs = np.arange(1, move.frames + 1)
         cs = [self.enliven(move.sample(f), f) for f in fs]
-        first = [self.solve(c, goal(f)) for c, f in zip(cs, fs)]
+        first, wrists = [], {'L': [], 'R': []}
+        for c, f in zip(cs, fs):
+            first.append(self.solve(c, goal(f)))
+            for S in 'LR':
+                wrists[S].append(self._wrist[S])
         z = np.array([P['pelvis'][2] for D, P in first])
         d = np.arange(-6, 7)
         k = np.exp(-.5 * (d / 1.7) ** 2)
@@ -261,12 +266,14 @@ class Solver:
         self._pel = None
         if any(c['auto'][1] for c in cs):
             self._swing = self.hand_swing(first, zs - z)
+        if any(c['rideL'][0] or c['rideR'][0] for c in cs):
+            self._ride = {S: self.late_wrist(w) for S, w in wrists.items()}
         for f in (frames if frames is not None else fs):
             c = self.enliven(move.sample(f), f)
             self._hip_z = float(np.interp(f, fs, zs))
             D, P = self.solve(c, goal(f))
             yield f, c, D, P
-        self._hip_z = self._swing = None
+        self._hip_z = self._swing = self._ride = None
 
     # -- automatic life (only for moves that call natural()) ---------------------------------------------
     def enliven(self, c, f):
@@ -282,7 +289,19 @@ class Solver:
                 loose = wrist * (1 - .6 * np.clip(c['curl' + S][1:].mean(), 0, 1))       # a fist keeps the wrist firm
                 c['swing' + S] = loose * turn
                 c['curl' + S] = c['curl' + S] + loose * flex * np.array([[.3], [1], [1.05], [1.1], [1.15]])
+        for S in 'LR':
+            if self._ride and c['ride' + S][0]:
+                c['late' + S] = between(self._ride[S], f)
         return c
+
+    @staticmethod
+    def late_wrist(q):
+        """Wrist angles that lag about 4 frames behind the authored ones: what a passive wrist does while the arm swings."""
+        q = np.array(q)
+        for i in range(1, len(q)):
+            if np.dot(q[i], q[i-1]) < 0:
+                q[i] = -q[i]
+        return q[0] + spring(q - q[0], 2.6, 1.)
 
     def hand_swing(self, first, lift):
         """How far each hand swings behind (or ahead of) its forearm: a loose mass on a springy wrist."""
@@ -366,7 +385,12 @@ class Solver:
             b = f'upperarm_{s}'
             P[b] = fk(b)
             hinge = np.array([0, 0, 1.]) * -sg                              # rest hinge: bends the forearm forward
-            self.limb(D, P, b, f'lowerarm_{s}', f'hand_{s}', sh0 + side(h), side(c['pole' + S]), ELBOW_MIN, hinge)
+            aim, (flex, k) = sh0 + side(h), c['flex' + S]
+            if k:                                                           # elbow angle given directly
+                (l1, l2), v = self.arm[s], aim - P[b]
+                d = np.sqrt(l1*l1 + l2*l2 + 2*l1*l2*np.cos(np.radians(max(flex, ELBOW_MIN + 2))))
+                aim = P[b] + v * (1 - k + k * d / np.linalg.norm(v))
+            self.limb(D, P, b, f'lowerarm_{s}', f'hand_{s}', aim, side(c['pole' + S]), ELBOW_MIN, hinge)
             self.hand(c, D, s, sg, Dc)
             k = feet[s]
             toe = axis_rot(Z, k['yaw']) @ np.array([0, -1., 0])
@@ -387,10 +411,13 @@ class Solver:
         M = quat_mat(q)                                                     # columns: fingers, palm (out,fwd,up)
         flip = np.array([sg, -1, 1.])
         want = Dc @ frame_from(M[:, 0] * flip, M[:, 1] * flip) @ frame_from([sg, 0, 0], [0, 0, -1]).T
-        v = c.get('swing' + s.upper())
+        fore, S = D[f'lowerarm_{s}'], s.upper()
+        self._wrist[S] = mat_quat(fore.T @ want)
+        if c.get('late' + S) is not None:
+            want = want @ rot_part(want.T @ fore @ quat_mat(c['late' + S]), min(c['ride' + S][0], 1))
+        v = c.get('swing' + S)
         if v is not None and np.linalg.norm(v) > 1e-9:
             want = axis_rot(v, np.linalg.norm(v)) @ want
-        fore = D[f'lowerarm_{s}']
         ax = sg * unit(self.P0[f'hand_{s}'] - self.P0[f'lowerarm_{s}'])       # rest forearm axis, pointing to +X
         swing, tw = swing_twist(fore.T @ want, ax)
         t = -tw                                                             # + = supination on both sides
