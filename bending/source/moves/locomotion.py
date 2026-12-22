@@ -8,6 +8,7 @@ from motion.gait import Foot, gait
 from motion.solver import CALF, FORE, HEEL, OFF, P0, STAGE, THIGH, UPPER
 from motion.take import Take
 from motion.vec import between, two_bone, unit
+from moves.defence import POISED, ROOTED
 from ws_channels import ease, flow_slopes, hermite, pchip
 
 
@@ -160,7 +161,7 @@ def jog():
            roll=((0, -8), (.2, 0), (.5, 2), (.78, 24), (1, 56)),
            swing=((.12, -22, 32, 26), (.28, -6, 66, 18), (.45, 14, 92, 12), (.75, 40, 62, 3), (.92, 33, 28, 2)))
     m.grounded = False
-    m.k(1, sink=.042, lean=(0, .14), pelvis=(0, 8, 0), chest=(0, 14, 0), look=(0, 9, 1.55), gripL=HALF_OPEN, gripR=HALF_OPEN)
+    m.k(1, sink=.042, lean=(0, .14), pelvis=(0, 11, 0), chest=(0, 20, 0), look=(0, 9, 1.5), gripL=HALF_OPEN, gripR=HALF_OPEN)
     swing_arms(m, (.20, .345, -.17), (.285, .155, -.35), (.335, -.11, -.335), (.295, .115, -.36), elbow=(30, 36, 46, 36), phase=.31, palm=12)
     m.wave('pelvis', (7, 0, 0), 1, .95).wave('pelvis', (0, 0, -3.5), 1, .10).wave('chest', (-12, 0, 0), 1, .93).wave('chest', (0, 0, 2), 1, .08)
     m.wave('pelvis', (0, 2, 0), 2, .3).wave('chest', (0, 1.8, 0), 2, .2)
@@ -173,9 +174,9 @@ def sprint():
            roll=((0, 7), (.3, 2), (.55, 9), (.8, 32), (1, 58)),
            swing=((.13, -27, 34, 30), (.24, -10, 76, 22), (.40, 22, 112, 14), (.66, 74, 88, 4), (.86, 53, 46, 6), (.95, 38, 31, 11)))
     m.grounded = False                                            # he falls into the run: the push comes from far behind the toes
-    m.k(1, sink=.06, lean=(0, .15), pelvis=(0, 16, 0), chest=(0, 30, 0), look=(0, 9, 1.3), gripL=HALF_OPEN, gripR=HALF_OPEN)
-    swing_arms(m, (.19, .37, -.03), (.295, .11, -.33), (.335, -.19, -.34), (.305, .07, -.35), elbow=(28, 36, 50, 36), palm=8)
-    m.wave('pelvis', (10, 2, 3), 1, 0.).wave('chest', (-17, 0, -4), 1, -.02).wave('chest', (0, 1.5, 0), 2, .3)
+    m.k(1, sink=.075, lean=(0, .17), pelvis=(0, 21, 0), chest=(0, 39, 0), look=(0, 9, 1.2), gripL=HALF_OPEN, gripR=HALF_OPEN)
+    swing_arms(m, (.19, .385, .0), (.325, .11, -.33), (.345, -.235, -.32), (.335, .07, -.35), elbow=(28, 38, 54, 38), palm=8)
+    m.wave('pelvis', (11, 2, 3), 1, 0.).wave('chest', (-19, 0, -4), 1, -.02).wave('chest', (0, 1.5, 0), 2, .3)
     return m
 
 
@@ -247,7 +248,7 @@ def breath(u):
 
 
 def idle(name, frames, title, breaths=1, deep=1., late=.0, **stance):
-    """A combat stance to fall back to. The feet stand where they stand in the guard, so that the game can fade between any two of them.
+    """A combat stance to fall back to: wide, knees bent, the weight low. Give it `feet` to stand wider than the shared guard.
     The chest opens with every breath (deep: how much), the shoulders and hands ride on it a moment later, the head stays where it was."""
     m = Clip(name, frames, title, loop=True, start=stance)
     m.blend = .2
@@ -262,7 +263,7 @@ def idle(name, frames, title, breaths=1, deep=1., late=.0, **stance):
 def idle_earth():
     """Sits low over both feet like a boulder. The open hands lie on the air over the ground, rise with the breath and press it down
     again; once in the loop the weight grinds from one foot to the other."""
-    m = idle('Idle_Earth', 103, 'Earth idle', 1, 1.5, sink=.175, weight=.5, lean=(0, .005), pelvis=(-19, 6, 0), chest=(-22, 13, 0), look=(0, 5, 1.45), nod=0,
+    m = idle('Idle_Earth', 103, 'Earth idle', 1, 1.5, feet=ROOTED, sink=.235, weight=.5, lean=(0, .005), pelvis=(-19, 6, 0), chest=(-22, 13, 0), look=(0, 5, 1.45), nod=0,
              handL=(.45, .30, -.31), handR=(-.36, .25, -.36), elbowL=48, elbowR=54, gripL='splay', gripR='splay',
              poseL=((-.12, .93, .22), (.05, .20, -.97)), poseR=((-.05, .95, .18), (.05, .16, -.98)))
     m.flow(drag=16, alive=.6)
@@ -274,7 +275,7 @@ def idle_earth():
 
 def idle_stone():
     """A heavyweight behind his fists: chin down, forearms up, the shoulders roll slowly from side to side and the lead fist measures."""
-    m = idle('Idle_Stone', 91, 'Stone idle', 2, .75, sink=.105, weight=.5, pelvis=(-20, 4, 0), chest=(-26, 14, 0), look=(0, 4.5, 1.5), nod=3,
+    m = idle('Idle_Stone', 91, 'Stone idle', 2, .75, feet=ROOTED, sink=.190, weight=.5, pelvis=(-20, 4, 0), chest=(-26, 14, 0), look=(0, 4.5, 1.5), nod=3,
              handL=(.27, .345, .035), handR=(-.135, .245, .005), elbowL=24, elbowR=24, gripL='fist', gripR='fist',
              poseL=((-.10, .42, .90), (-.80, .45, -.30)), poseR=((.02, .36, .93), (-.86, .34, -.30)))
     m.flow(drag=11, alive=.6)
@@ -286,7 +287,7 @@ def idle_stone():
 
 def idle_water():
     """Never still: the weight pours from foot to foot, and the two hands, one high and one low, follow it round in slow circles."""
-    m = idle('Idle_Water', 103, 'Water idle', 1, 1.1, sink=.095, weight=.45, pelvis=(-22, 3, 0), chest=(-28, 6, 0), look=(0, 5, 1.55),
+    m = idle('Idle_Water', 103, 'Water idle', 1, 1.1, feet=POISED, sink=.140, weight=.45, pelvis=(-22, 3, 0), chest=(-28, 6, 0), look=(0, 5, 1.55),
              handL=(.36, .42, .10), handR=(-.21, .33, -.27), elbowL=44, elbowR=40, gripL='water', gripR='water',
              poseL=((-.18, .62, .76), (-.25, .72, -.64)), poseR=((-.42, .90, .05), (-.08, .10, .99)))
     m.flow(drag=26, alive=.7)
@@ -300,7 +301,7 @@ def idle_water():
 
 def idle_fire():
     """Coiled on the balls of the feet: small quick bounces, no two alike, tight fists, and now and then the lead hand feints."""
-    m = idle('Idle_Fire', 73, 'Fire idle', 2, .55, sink=.085, weight=.47, lean=(0, .02), pelvis=(-24, 4, 0), chest=(-33, 11, 0), look=(0, 4.5, 1.58), nod=1,
+    m = idle('Idle_Fire', 73, 'Fire idle', 2, .55, feet=POISED, sink=.130, weight=.47, lean=(0, .02), pelvis=(-24, 4, 0), chest=(-33, 11, 0), look=(0, 4.5, 1.58), nod=1,
              handL=(.33, .385, .015), handR=(-.115, .245, .015), elbowL=28, elbowR=22, gripL='fist', gripR='fist',
              poseL=((-.12, .62, .77), (-.90, .25, -.36)), poseR=((.0, .52, .85), (-.94, .16, -.28)))
     m.flow(drag=13, alive=.8)
@@ -325,6 +326,31 @@ def idle_air():
     m.wave('handL', (.020, .012, .030), 1, -.20).wave('handR', (.026, .012, -.026), 1, -.26).wave('heelL', 6, 1, .3).wave('elbowL', 6, 1, .1).wave('elbowR', 7, 1, .5)
     m.wave('curlL', .06, 1, .1).wave('curlR', .06, 1, .6)
     return m
+
+
+# ------------------------------------------------------------------------------------------------------------ before the fight
+def match_intro():
+    """Waits on one knee with the right fist planted in the dirt and the head down. He breathes, looks up at the other one, drives up off the
+    fist into a wide low stance, lets the hands circle in front of him and settles into the guard."""
+    fist = ((.05, .30, -.95), (.10, -.95, -.30))
+    m = Clip('Match_Intro', 100, 'Rises from one knee', start=dict(feet=((.22, .34, 12), (-.19, -.46, -6)), sink=.55, weight=.60, lean=(0, .06), pelvis=(-4, 54, -8), chest=(6, 97, -20), look=(-.1, 1.2, .1), nod=10,
+             heelL=0, heelR=60, handL=(.33, .32, -.34), handR=(-.24, .36, -.44), elbowL=62, elbowR=30, gripL='soft', gripR='fist', poseL='down', poseR=fist))
+    m.starts, m.blend = None, .2
+    m.flow(drag=16, alive=.6)
+    m.hold('R', -9, 44, (-.30, .40, .138), point=(0, .10, -1), palm=(0, -1, -.10), into=1, out=7)
+    m.k(14, chest=(6, 94.5, -20), shrugL=5, shrugR=4).k(27, chest=(6, 97, -20), shrugL=0, shrugR=0, look=(-.1, 1.2, .1), nod=10)
+    m.k(38, look=(0, 5, 1.5), nod=0, chest=(5, 95, -20), pelvis=(-4, 54, -8), sink=.55, weight=.60, heelR=60, handL=(.33, .32, -.34), poseL='down')       # the eyes first, nothing else moves yet
+    m.k(44, sink=.54, weight=.68, lean=(0, .06), chest=(3, 84, -16), pelvis=(-6, 46, -5), gripL='fist')
+    m.step('R', 47, 56, (-.36, -.22, -46), lift=.05, heel=20).step('L', 57, 63, (.33, .20, 12), lift=.05, heel=6, stamp=True)
+    m.k(52, sink=.42, weight=.8, heelR=40, chest=(-24, 32, 0), pelvis=(-16, 16, 0), handL=(.32, .30, -.32), handR=(-.27, .30, -.36), elbowL=44, elbowR=42)
+    m.k(58, sink=.30, weight=.42, heelR=0, chest=(-26, 14, 0), pelvis=(-20, 6, 0), handL=(.12, .36, -.20), handR=(-.10, .34, -.12), elbowL=50, elbowR=52, poseL='fist', poseR='fist')
+    m.k(65, sink=.31, weight=.5, chest=(-20, 7, 0), pelvis=(-17, 4, 0), look=(0, 5, 1.5), handL=(.42, .34, .06), handR=(-.36, .28, -.02), elbowL=52, elbowR=54, gripL='claw', gripR='fist',
+        poseL='push', poseR='fist')
+    m.k(74, sink=.29, chest=(-24, 9, 0), pelvis=(-19, 4, 0), handL=(.38, .38, -.04), handR=(-.21, .29, -.14), elbowL=34, elbowR=38)
+    m.k(82, sink=.22, weight=.5, handL=(.39, .36, -.08), handR=(-.19, .32, -.16), gripL='soft', gripR='soft', poseL='guard', poseR='guard_rear')
+    m.step('L', 80, 87, HOME['L'], lift=.03, heel=8).step('R', 86, 94, HOME['R'], lift=.03, heel=10)
+    m.jolt(63, .9).event(30, 'look').event(47, 'rise', hand='r').event(63, 'stamp', foot='l').cancel(66, 100).cost(0, 0)
+    return m.guard(100)
 
 
 # ------------------------------------------------------------------------------------------------------------ in the air
@@ -352,12 +378,13 @@ def jump():
     arrive(m, 20, 'Jump_Apex', 1)
     m.k(4, sink=.10, weight=.5, lean=(0, .01), pelvis=(-14, 10, 0), chest=(-19, 20, 0), look=(0, 3.6, 1.45), handL=(.42, .10, -.46), handR=(-.37, .06, -.47),
         elbowL=60, elbowR=62, **HANGING)
-    m.k(8.5, sink=.38, lean=(0, .03), pelvis=(-8, 28, 0), chest=(-9, 48, 0), look=(0, 4, 1.30), handL=(.38, -.33, -.34), handR=(-.38, -.34, -.31), elbowL=118, elbowR=120,
+    m.k(8.5, sink=.44, lean=(0, .03), pelvis=(-8, 30, 0), chest=(-9, 52, 0), look=(0, 4, 1.30), handL=(.38, -.33, -.34), handR=(-.38, -.34, -.31), elbowL=118, elbowR=120,
         poseL=((.1, -.7, -.7), (-.75, .4, -.5)), poseR=((.1, -.7, -.7), (-.75, .4, -.5)), gripL='balance', gripR='balance', heelL=0, heelR=10)
     m.k(10.8, handL=(.36, .08, -.50), handR=(-.35, .04, -.51), elbowL=72, elbowR=74, **HANGING)
     m.k(13, handL=(.36, .50, -.03), handR=(-.34, .46, .06), elbowL=36, elbowR=44, poseL=((-.05, .97, .2), (-.5, .15, -.85)), poseR=((-.05, .93, .35), (-.5, .3, -.8)))
     m.k(14, sink=-.05, heelL=54, heelR=54, pelvis=(-6, 2, 0), chest=(-6, 0, 0), look=(0, 5, 1.75))
-    m.air(14, None, speed=3.6).free('L', 14, None).free('R', 14, None)
+    m.air(14, None, gravity=.8, speed=4.3)                         # high, and a little lighter than life: he hangs
+    m.free('L', 14, None).free('R', 14, None)
     m.k(16.5, legL=(.06, .06, -.84), legR=(.04, -.10, -.86), flexL=48, flexR=52, handL=(.54, .42, .02), handR=(-.48, .26, .30))
     m.event(14, 'leap', foot='r').cancel(15, 20).cost(4, .1)
     return m
@@ -372,14 +399,18 @@ def touching(name, frames, title, speed=0., **start):
 
 
 def land():
-    """The balls of the feet touch, then knees, hips and arms swallow the fall, and he rises."""
-    m = touching('Land_Soft', 27, 'Soft landing', sink=.03, weight=.5, heelL=26, heelR=32, pelvis=(-10, 7, 0), chest=(-12, 14, 0), handL=(.55, .28, .10), handR=(-.58, .13, .20))
-    m.k(2, sink=.13).k(3, sink=.22).k(5, sink=.36, heelL=0, heelR=18)
-    m.k(8, sink=.45, lean=(0, .02), pelvis=(-13, 28, 0), chest=(-17, 46, 0), look=(0, 3.4, 1.25), handL=(.44, .10, -.47), handR=(-.40, .04, -.48), elbowL=62, elbowR=66,
+    """Comes down heavy: the balls of the feet touch, then knees, hips and arms swallow the fall into a wide deep crouch. The weight sits there
+    for a moment before the legs lift it again."""
+    wide = ((.25, .16, 8), (-.25, -.16, -38))
+    m = touching('Land_Soft', 32, 'Weighted landing', feet=wide, sink=.03, weight=.5, heelL=26, heelR=32, pelvis=(-10, 7, 0), chest=(-12, 14, 0), handL=(.55, .28, .10), handR=(-.58, .13, .20))
+    m.k(2, sink=.14).k(3, sink=.25).k(5, sink=.43, heelL=0, heelR=20)
+    m.k(8, sink=.56, lean=(0, .02), pelvis=(-13, 30, 0), chest=(-19, 52, 0), look=(0, 3.4, 1.2), handL=(.46, .12, -.42), handR=(-.42, .12, -.45), elbowL=66, elbowR=66,
         **HANGING, gripL='balance', gripR='balance')
-    m.k(17, sink=.17, heelR=0, pelvis=(-18, 12, 0), chest=(-24, 20, 0), handL=(.42, .28, -.30), handR=(-.26, .22, -.36), elbowL=36, elbowR=44, look=(0, 4, 1.55))
-    m.event(1, 'land', foot='r').cancel(9, 27).cost(0, 0)
-    return m.guard(27)
+    m.k(12, sink=.53, heelR=12, chest=(-20, 49, 0), look=(0, 3.6, 1.3))
+    m.step('R', 18, 24, HOME['R'], lift=.03, heel=10).step('L', 22, 28, HOME['L'], lift=.03, heel=8)
+    m.k(20, sink=.24, heelR=0, pelvis=(-18, 13, 0), chest=(-24, 22, 0), handL=(.43, .28, -.28), handR=(-.27, .24, -.34), elbowL=36, elbowR=44, look=(0, 4, 1.55))
+    m.event(1, 'land', foot='r').jolt(5, .6).cancel(11, 32).cost(0, 0)
+    return m.guard(32)
 
 
 def roll():
@@ -464,11 +495,11 @@ def sprint_start():
     m.step('L', 4, 11, (.10, .44, 2), lift=.07, heel=20)
     m.free('R', 11.5, 19, (-.07, 1.70, -6), out=2, into=2.5).free('R', 22.5, None, out=2).free('L', 16, 28, to['L'], out=2.5, into=2).air(16, 19).air(23, 28)
     m.k(4, sink=.12, heelR=18, pelvis=(-18, 16, 0), chest=(-18, 26, 0), look=(0, 5, 1.35))
-    m.k(8, sink=.20, heelR=50, pelvis=(-12, 27, 0), chest=(6, 46, 0), **arm('L', *BACK), **arm('R', *FORWARD), gripL=HALF_OPEN, gripR=HALF_OPEN)
+    m.k(8, sink=.20, heelR=50, pelvis=(-12, 30, 0), chest=(6, 52, 0), **arm('L', *BACK), **arm('R', *FORWARD), gripL=HALF_OPEN, gripR=HALF_OPEN)
     m.k(11.5, **arm('L', (.33, .10, -.30), 42), **arm('R', (.32, .10, -.30), 42)).k(12, sink=.10, heelR=58, heelL=2).k(13, heelL=8)
-    m.k(15, pelvis=(10, 26, 0), chest=(-20, 45, 0), **arm('L', *FORWARD), **arm('R', *BACK))
+    m.k(15, pelvis=(10, 29, 0), chest=(-20, 51, 0), **arm('L', *FORWARD), **arm('R', *BACK))
     m.k(16, sink=.09, heelL=58).k(19, sink=.12, heelR=0, **arm('L', (.33, .10, -.30), 42), **arm('R', (.32, .10, -.30), 42)).k(21, sink=.14, heelR=12)
-    m.k(23, sink=.09, heelR=58, pelvis=(-10, 19, 0), chest=(18, 38, 0), **arm('L', *BACK), **arm('R', *FORWARD)).k(26, **arm('L', (.35, -.02, -.34), 44))
+    m.k(23, sink=.09, heelR=58, pelvis=(-10, 24, 0), chest=(18, 45, 0), **arm('L', *BACK), **arm('R', *FORWARD)).k(26, **arm('L', (.35, -.02, -.34), 44))
     for f, thigh, knee, flex in ((12.4, -30, 24, 44), (13.4, -16, 54, 34), (15, 26, 100, 14), (16.6, 70, 92, 6), (18.2, 48, 40, 6), (23.4, -34, 20, 46), (24.8, -24, 50, 32), (26.4, -4, 90, 18)):
         m.k(f, **sided('R', leg(thigh, knee, flex, 26)))
     for f, thigh, knee, flex in ((17.6, -26, 56, 32), (20, 14, 110, 14), (23.4, 73, 88, 4), (26, 53, 46, 6), (27.2, 38, 31, 11)):
@@ -525,7 +556,7 @@ def pivot_180():
                       ((4, 62, 8, 2), (8, 118, 48, 26), (13, 168, 104, 78), (18, 184, 152, 132), (24, 180, 184, 180)))
 
 
-CLIPS = dict(Idle_Earth=idle_earth, Idle_Stone=idle_stone, Idle_Water=idle_water, Idle_Fire=idle_fire, Idle_Air=idle_air,
+CLIPS = dict(Match_Intro=match_intro, Idle_Earth=idle_earth, Idle_Stone=idle_stone, Idle_Water=idle_water, Idle_Fire=idle_fire, Idle_Air=idle_air,
              Walk_Forward=walk, Walk_Back=walk_back, Walk_Left=walk_left, Walk_Right=walk_right, Jog_Forward=jog, Jog_Back=jog_back, Jog_Left=jog_left, Jog_Right=jog_right,
              Sprint_Loop=sprint, Jump_Apex=apex, Jump_Start=jump, Land_Soft=land, Land_Roll=roll, Sprint_Start=sprint_start, Sprint_Stop=sprint_stop,
              Pivot_90=pivot_90, Pivot_180=pivot_180)
