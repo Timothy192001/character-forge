@@ -60,6 +60,14 @@ def open_character(a):
     return arm
 
 
+def named(name):
+    """The object that the user named on the command line."""
+    if name not in bpy.data.objects:
+        meshes = ', '.join(o.name for o in bpy.data.objects if o.type == 'MESH')
+        raise ws_rig.RigError(f'The file has no object called "{name}". It has these meshes: {meshes}')
+    return bpy.data.objects[name]
+
+
 class Stage:
     """A scene of its own with nothing but the armature in it, so that clips play fast and the user's scene stays as it is."""
 
@@ -229,11 +237,14 @@ def main():
         raise ws_rig.RigError('--out must end in .glb')
     start = time.time()
     arm = open_character(a)
+    body = named(a.body) if a.body else None
+    garments = [named(n) for n in a.garments] if a.garments else None
     before = ws_rig.fingerprint(arm)
-    meshes = game_look.dress(arm, a.body, a.garments, a.texture)
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp, Aside([] if a.clips_from_file else game_clips.NAMES) as aside:
         clips = game_clips.collect(arm)
+        # after the clips: their poses tell it which cloth and skin can ever be seen
+        meshes = game_look.dress(arm, body, garments, a.texture)
         raw = os.path.join(tmp, 'model.glb')
         export_model(arm, meshes, raw)
         with Stage(arm) as stage:

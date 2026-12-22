@@ -34,8 +34,8 @@ fi
 OUT=game_ready/$NAME.glb
 LOG=game_ready/log.txt
 echo
-echo "Working. This takes some minutes."
-{ "$APP" -b "$@" --out "$OUT" 2>&1; echo $? > "$LOG.code"; } | tee "$LOG" | grep --line-buffered -E '^(\[game\]|Moves|ERROR|The rig| +- |[0-9]+ clips)'
+echo "Working. This takes about five minutes."
+{ "$APP" -b "$@" --out "$OUT" 2>&1; echo $? > "$LOG.code"; } | tee "$LOG" | grep --line-buffered -E '^(\[(game|look)\]|Moves|ERROR|The rig| +- |[0-9]+ clips)'
 CODE=$(cat "$LOG.code"); rm -f "$LOG.code"
 [ "$CODE" = 0 ] || stop "It could not finish. Everything it said is in $LOG"
 
