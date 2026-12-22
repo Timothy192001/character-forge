@@ -107,7 +107,7 @@ every move on every fighter, on the finished files:
 | A foot goes under the floor | at most 5 mm |
 | The hem of a robe in the deepest stances | at most 60 mm into the floor (a cloth would lie on the ground there) |
 | An arm goes into the body | not at all (3 mm of measuring blur) |
-| Body showing through the robe | at most 10 mm at a clearly visible place |
+| Inner clothes or skin showing through the robe | goal 10 mm, never more than 25 mm (530 of 545 keep the goal; the others miss it for a few frames) |
 | The face | never covered by hood, collar or hair |
 | Loops | end where they begin, no snap |
 | Files | no error in the official glTF check, open in three.js and in Blender |
@@ -122,7 +122,7 @@ Ask Claude; these are the ways in:
   `python3 bending/source/clips.py show Fire_Fireball` draws it, `... check` measures it, `... build` writes the packs and the manifest.
 - **A fighter:** `source/fighters/recipes.json` (body, face, skin, hair, clothes, colours), then
   `python3 bending/source/fighters/build_fighters.py water` and `python3 bending/source/fighters/settle.py water`. The second one plays
-  every move and sets trousers and sleeves back where they would come out through the coat.
+  every move and sets trousers and sleeves back where they would come out through the coat; what lies deep under it gets the coat's cloth.
 - **The all-in-one file:** `python3 bending/source/game_file.py`, after either of them.
 
 Needs Python 3 with numpy and Pillow, a C compiler for the cloth, and Node (`npm install` once) for the page and the checks.

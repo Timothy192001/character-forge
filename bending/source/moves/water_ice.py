@@ -373,7 +373,7 @@ def ice_frost_nova():
     """Opens wide, wraps the cold in with half a turn and coils down over it, then leaps out of the turn and slams both palms on the ground."""
     m, S, T, W = water('Ice_Frost_Nova', 52, 'Frost nova'), .22, .20, (0, 0, -1)
     m.step('R', 3, 10.5, (.37, .30, 150), lift=.07, heel=14, around=215, tuck=.33).pivot('L', 3, 12, 128)
-    m.leap(19.5, 32.6, L=(.27 + S, .16 + T, 376), R=(-.25 + S, -.12 + T, 312), dip=6, crouch=.43, up=-.02, land=.27, give=3.6, absorb=.55, heel=48)
+    m.leap(19.5, 32.6, L=(.25 + S, .24 + T, 374), R=(-.20 + S, -.26 + T, 326), dip=6, crouch=.43, up=-.02, land=.31, give=3.4, absorb=.64, heel=48)
     m.step('L', 42, 48, m.home('L', (S, T), 360), lift=.04, heel=12).step('R', 46, 51.5, m.home('R', (S, T), 360), lift=.03, heel=10)
     m.k(1, aim=(0, 0, 0)).k(3.6, aim=(.03, .0, 250)).k(8, aim=(.15, .11, 500)).k(12, aim=(.26, .21, 600)).k(16.5, aim=(.27, .22, 600)).k(19.5, aim=(.25, .20, 300)).k(21, aim=(.25, .20, 0))
     m.k(3, sink=.03, weight=.85, pelvis=(-26, 0, 0), chest=(-42, -7, -2), look=(0, 4, 1.5), handL=(.60, .22, .08), handR=(-.56, .14, .10), elbowL=60, elbowR=66,
@@ -388,10 +388,11 @@ def ice_frost_nova():
     m.k(27, pelvis=(298, -4, 0)).k(30, chest=(322, 0, 0), handL=(.27, .10, .47), handR=(-.29, .06, .47)).k(32.6, pelvis=(338, 26, 0), headown=0, look=(S, 2.4, .4))
     for f, r in ((22.5, 0), (27, 1), (30.5, 2)):                  # knees come up under him, so that he lands already folded
         m.k(f, legL=(.10, .10 + .08 * r, -.68 + .06 * r), legR=(.10, -.12 + .12 * r, -.64 + .04 * r), kneeL=20 + 6 * r, kneeR=20 + 6 * r, flexL=36 - 8 * r, flexR=40 - 8 * r)
-    m.k(33, chest=(336, 46, 0), handL=(.22, .52, .06), handR=(-.20, .52, .04), poseL=((.10, .80, .55), (.0, .60, -.80)), poseR=((.10, .80, .55), (.0, .60, -.80)))
-    m.k(35.6, weight=.52, pelvis=(341, 56, 0), chest=(337, 99, 0), handL=(.18, .42, -.38), handR=(-.16, .42, -.40), heelL=40, heelR=52)
-    m.hold('L', 35.4, 41, (.17 + S, .55 + T, .106), point=(.30, 1, 0), palm=W, into=2.6, out=6).hold('R', 35.8, 40, (-.17 + S, .48 + T, .095), point=(-.35, 1, 0), palm=W, into=2.6, out=6)
-    m.jolt(36, .9).k(40, weight=.5, sink=.55, pelvis=(340, 56, 0), chest=(336, 98, 0), look=(S, 3.5, .8), heelL=30, heelR=44)
+    m.k(33, chest=(336, 42, 0), handL=(.22, .52, .06), handR=(-.20, .52, .04), poseL=((.10, .80, .55), (.0, .60, -.80)), poseR=((.10, .80, .55), (.0, .60, -.80)))
+    m.k(35.4, gripL='splay', gripR='splay', weight=.60, pelvis=(341, 46, 0), chest=(337, 90, 0), handL=(.18, .42, -.38), handR=(-.16, .42, -.40)).k(35.6, heelL=12, heelR=54)
+    m.hold('L', 35.4, 39.5, (.19 + S, .50 + T, .137), point=(.30, 1, -.6), palm=W, into=2.6, out=5).hold('R', 35.8, 39, (-.15 + S, .44 + T, .136), point=(-.35, 1, -.6), palm=W, into=2.6, out=5)
+    m.jolt(36, .9).k(40, weight=.58, sink=.61, pelvis=(340, 42, 0), chest=(336, 82, 0), look=(S, 3.5, .8), heelL=10, heelR=50)
+    m.k(42.5, handL=(.38, .50, -.30), handR=(-.34, .48, -.32), elbowL=46, elbowR=52)
     m.k(46, sink=.17, pelvis=(338, 9, 0), chest=(334, 20, 0), look=(S, 4, 1.5), handL=(.40, .38, -.26), handR=(-.31, .35, -.27), elbowL=38, elbowR=44,
         gripL='soft', gripR='soft', poseL='down', poseR='down', heelL=0, heelR=0)
     m.event(6, 'gather', at=(0, 0, 1.1)).event(36, 'nova', at=(S, .4 + T, .05)).hit(36, 40, (S, .2 + T, .4), 3.2, damage=20, push=1.5, label='frost ring')

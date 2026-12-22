@@ -90,6 +90,7 @@ def spin_kick():
     m.k(23, pelvis=(-280, 0, 0), chest=(-292, 0, 0), tip_pelvis=(0, -44), tip_chest=(0, -62), legR=(.90, -.02, -.20), legL=(.06, .24, -.58),
         handL=(.52, .16, .04), elbowL=70)
     m.k(24.5, handR=(-.60, -.06, -.28), elbowR=45)
+    m.k(19, nod=0).k(22, nod=-10).k(26, nod=0)                    # chin up, so that no hood covers the eyes
     m.k(26, pelvis=(-318, 0, 0), chest=(-322, 2, 0), legR=(.66, -.50, -.30), legL=(.05, .18, -.72))
     m.k(32, sink=.06, pelvis=(-366, 6, 0), chest=(-372, 14, 0), tip_pelvis=(0, 0), tip_chest=(0, 0), legR=(.24, -.42, -.70), legL=(.02, .10, -.89),
         flexR=15, flexL=20, heelL=20, handL=(.42, .32, -.08), handR=(-.46, .06, -.20), elbowL=36, elbowR=40)

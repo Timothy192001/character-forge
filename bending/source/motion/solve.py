@@ -113,7 +113,7 @@ def root_path(clip, P, body):
     return out
 
 
-def solve(clip, passes=4, clean=True, log=None):
+def solve(clip, passes=4, clean=True, log=None, rounds=5):
     """All frames of a clip. log: a function that gets one line about what the solver had to correct."""
     body = Body(clip)
     n, c = clip.frames, body.c
@@ -133,7 +133,7 @@ def solve(clip, passes=4, clean=True, log=None):
         D, P = body.balance(goal, pz)
         if clean:
             for _ in range(2 if 0 < k < passes else 1):
-                clear(body, D, P, clip.loop), lift_feet(body, D, P, clip.loop)
+                clear(body, D, P, clip.loop, rounds), lift_feet(body, D, P, clip.loop)
                 D, P = body.balance(goal, pz)
         offset = centre(P) - P['pelvis']
         floor = np.zeros(n)
@@ -158,8 +158,10 @@ def solve(clip, passes=4, clean=True, log=None):
     for k in range(4 if clean else 1):
         D, P = body.balance(goal, pz)
         if clean:
-            deep = clear(body, D, P, clip.loop, rounds=5 if k < 2 else 12)
+            deep = clear(body, D, P, clip.loop, rounds=rounds if k < 2 else max(rounds, 12))
             lift_feet(body, D, P, clip.loop)
+    if deep > .012 and rounds < 25:                               # an arm is stuck, such as hands behind the back: again, thoroughly
+        return solve(clip, passes, clean, log, rounds=25)
     D, P = body.balance(goal, pz)
     body.com = centre(P)
     gaze = body.gaze

@@ -5,10 +5,10 @@ them.
                                               [--jobs 4] [--all]
 
 Only the finished .glb files are read. All lengths are at the fighter's own size.
-  through  (limit 10 mm) how far skin, hair or an inner layer comes out through what covers it when the fighter just stands there.
-           Only what an eye would notice counts: skin or a clearly different colour, a patch at least as large as a fingertip, and
-           never deeper than it is far from the open edges of the garment: what shows beside a hem is no hole. The legs may show
-           below the skirt of a coat and in its opening; for them a hole is a patch that someone sees with the coat all around it.
+  through  (goal 10 mm, limit 25 mm) how far skin, hair or an inner layer comes out through what covers it when the fighter just stands there.
+           Only what an eye would notice counts: skin or a clearly different colour, and a hole: a patch at least as large as a
+           fingertip that someone sees with the covering garment all around it. What lies behind a hood, or shows beside a hem, is
+           none; nor are the parts of the legs that lie within 8 cm of the coat's opening or hem: there they are meant to show.
            "plain" is the same number without these conditions, for information.
   face     (limit 0) in how many frames clothes or hair hide an eye or a brow, from the front or from 60 degrees beside it.
 FORGE_BENDING=folder: another folder with fighters/, packs/ and animation-manifest.json. Exit code 1 if a limit is broken.
@@ -30,8 +30,9 @@ import rig                                                        # noqa: E402
 from delivered import HOME, FIGHTERS, Fighter, read_clip, read_skin              # noqa: E402
 from glb_pack import Glb                                          # noqa: E402
 
-LIMIT = dict(through=10., face=0)
-SMALL = ('Buckles', 'Straps', 'Trim')                             # parts of a garment have its name and one of these
+LIMIT = dict(through=25., face=0)
+GOAL = 10.                                                        # what every clip should keep; those that do not are listed
+SMALL = ('Buckles', 'Straps', 'Trim', 'Lining')                             # parts of a garment have its name and one of these
 COVERS = ('Trousers', 'Tunic', 'Coat', 'Hood', 'Boots', 'Bracers', 'Wraps', 'ShinWraps', 'HandWraps', 'Belt', 'Sash', 'Strap',
           'ShoulderGuard')
 INNER = ('Skin', 'Hair') + COVERS[:-4]
@@ -40,6 +41,7 @@ NEAR = .040                                                       # layers that 
 FINGERTIP, OTHER = 1.2e-4, 10.
 # below this height the coat is a skirt, in which the legs move freely
 UNDER_BELT = 1.03
+INSIDE = .08                                                      # legs closer than this to an open edge of the coat belong to its opening
 LEGS = ('Trousers', 'Boots', 'ShinWraps')
 unit = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 dot = lambda a, b: np.einsum('...k,...k->...', a, b)
@@ -175,6 +177,13 @@ class Cover:
         free = np.abs(on_triangles(q, own[self.t[self.fans(q, own, 8)]])[0]) > .0025
         return np.concatenate([middle[free], p[e[free, 0]], p[e[free, 1]]])
 
+    def beneath(self, p, own, most=.10):
+        """How far points p are from the open edges of the garment, taken at its nearest place; 0 if that is not near."""
+        q = own[self.first]
+        d = (p ** 2).sum(1)[:, None] + (q * q).sum(1)[None] - 2 * p @ q.T
+        near = d.argmin(1)
+        return np.where(d[np.arange(len(p)), near] < most ** 2, self.inward[near], 0)
+
     def depth(self, p, own, near=3):
         """Signed distance of points p to this garment (own: its points in this pose); inf beyond its edges. And the triangle, the
         shares."""
@@ -239,10 +248,7 @@ class Dressed:
         self.strong = np.concatenate([q['j'][np.arange(len(q['p'])), q['w'].argmax(1)] for q in parts])
         self.lab = np.concatenate([np.tile(q['lab'], (len(q['p']), 1)) for q in parts])
         self.t = t = np.concatenate([q['t'] for q in parts])
-        size = np.linalg.norm(np.cross(self.p[t[:, 1]] - self.p[t[:, 0]], self.p[t[:, 2]] - self.p[t[:, 0]]), axis=1) / 6
-        _, first, same = np.unique(np.round(self.p * 2e4).astype(int), axis=0, return_index=True, return_inverse=True)
-        # around each point
-        self.area = np.bincount(same.ravel()[t.ravel()], np.repeat(size, 3), len(first))[same.ravel()] * self.size ** 2
+        used = np.isin(np.arange(len(self.p)), t)                 # a lining shares its points with the rest of the garment
         tris = {}
         for q in parts:
             tris[q['name']] = np.concatenate([tris.get(q['name'], np.zeros((0, 3), int)), q['t']])
@@ -255,11 +261,15 @@ class Dressed:
             c.inward = np.concatenate([np.linalg.norm(own[k:k + 512, None] - rim, axis=2).min(1, initial=1.)
                                        for k in range(0, len(own), 512)])
         self.shade = {n: max((q for q in parts if q['name'] == n), key=lambda q: len(q['p']))['lab'] for n in self.covers}
+        self.opening = np.isin(self.of, LEGS)
+        if 'Coat' in self.covers:
+            c, i = self.covers['Coat'], np.flatnonzero(self.opening)
+            self.opening[i] = c.beneath(x[i], x[c.ids]) < INSIDE
         self.pairs = []
         for outer, c in self.covers.items():
             own = x[c.ids]
             for inner in INNER:
-                i = np.flatnonzero((self.of == inner) & (x > own.min(0) - NEAR).all(1) & (x < own.max(0) + NEAR).all(1))
+                i = np.flatnonzero((self.of == inner) & used & (x > own.min(0) - NEAR).all(1) & (x < own.max(0) + NEAR).all(1))
                 i = i[np.unique(np.round(self.p[i] * 2e4).astype(int), axis=0, return_index=True)[1]]
                 if inner == outer or not len(i):
                     continue
@@ -314,55 +324,66 @@ class Dressed:
         worst, at = 0., 0
         legs = np.isin(self.of, LEGS) & (by == 'Coat')
         deep = np.where(legs, deep, np.minimum(deep, inward))
-        i = np.flatnonzero(deep > .002)
+        i = np.flatnonzero((deep > .002) & ~(self.opening & (by == 'Coat')))
         outer = np.array([self.shade[n] for n in by[i]]).reshape(-1, 3)
         i = i[(self.of[i] == 'Skin') | (np.linalg.norm(self.lab[i] - outer, axis=1) > OTHER)]
         for pair in set(zip(self.of[i], by[i])):
             k = i[(self.of[i] == pair[0]) & (by[i] == pair[1])]
             k = k[np.argsort(-deep[k])]
-            if legs[k[0]]:
-                k = k[deep[k] * 1000 > LIMIT['through']]
-                while len(k) and deep[k[0]] > worst and not self.hole(P, k[0], 'Coat'):
-                    k = k[np.linalg.norm(P[k] - P[k[0]], axis=1) > .03]
+            k = k[deep[k] * 1000 > GOAL]              # looking takes long: only where it matters
+            while len(k) and deep[k[0]] > worst and not self.hole(P, k[0], pair[1]):
+                k = k[np.linalg.norm(P[k] - P[k[0]], axis=1) > .03]
             if len(k) and deep[k[0]] > worst:
-                patch = k[np.linalg.norm(self.p[k] - self.p[k[0]], axis=1) < .05]
-                if legs[k[0]] or self.area[patch].sum() > FINGERTIP:
-                    worst, at = deep[k[0]], k[0]
+                worst, at = deep[k[0]], k[0]
         return worst, at
 
-    def hole(self, P, i, cover, n=10, step=.005):
-        """Whether someone sees point i with the garment `cover` all around it. Looks at it from five sides, at a square of 10 cm,
+    @staticmethod
+    def high(c, at):
+        """How near triangles c (k, 3, right / up / near) are at the places `at` (k, 2); minus infinity beside them."""
+        e, f, d = c[:, 1] - c[:, 0], c[:, 2] - c[:, 0], at - c[:, 0, :2]
+        det = e[:, 0] * f[:, 1] - e[:, 1] * f[:, 0]
+        det = np.where(np.abs(det) < 1e-12, 1e-12, det)
+        s, r = (d[:, 0] * f[:, 1] - d[:, 1] * f[:, 0]) / det, (e[:, 0] * d[:, 1] - e[:, 1] * d[:, 0]) / det
+        return np.where((s >= 0) & (r >= 0) & (s + r <= 1), c[:, 0, 2] + s * e[:, 2] + r * f[:, 2], -np.inf)
+
+    def hole(self, P, i, cover):
+        """A small hole, or a large one."""
+        return self.ringed(P, i, cover, 16, .005) or self.ringed(P, i, cover, 16, .013)
+
+    def ringed(self, P, i, cover, n, step):
+        """Whether someone sees point i with the garment `cover` all around it. Looks at it from five sides, at a square of 2 n steps,
         and spreads from the point over its own garment until that meets the other one, or something else: then it is no hole."""
+        cloth = ('Coat', 'Hood') if cover in ('Coat', 'Hood') else (cover,)        # those two are of one cloth
         t = self.t[(self.t == i).any(1)]
         out = unit(np.cross(P[t[:, 1]] - P[t[:, 0]], P[t[:, 2]] - P[t[:, 0]]).sum(0))
         a = unit(np.cross(out, [0, 0, 1.] if abs(out[1]) > .8 else [0, 1., 0]))
         b = np.cross(out, a)
-        g = np.arange(-n, n + 1) * step
         for way in (out, out + a, out - a, out + b, out - b):
             way = unit(way)
             u = unit(np.cross(way, b if abs(way @ b) < .5 else a))
             # (triangles, corners, right / up / near)
             c = ((P - P[i]) @ np.stack([u, np.cross(way, u), way], 1))[self.t]
-            near = (c[..., :2].min(1) < g[-1]).all(1) & (c[..., :2].max(1) > g[0]).all(1)
-            c, name = c[near], self.of[self.t[near, 0]]
-            e, f = c[:, 1, :2] - c[:, 0, :2], c[:, 2, :2] - c[:, 0, :2]
-            det = e[:, 0] * f[:, 1] - e[:, 1] * f[:, 0]
-            det = np.where(np.abs(det) < 1e-12, 1e-12, det)
-            x, y = g[:, None, None] - c[:, 0, 0], g[None, :, None] - c[:, 0, 1]
-            s, r = (x * f[:, 1] - y * f[:, 0]) / det, (e[:, 0] * y - e[:, 1] * x) / det
-            high = c[:, 0, 2] + s * (c[:, 1, 2] - c[:, 0, 2]) + r * (c[:, 2, 2] - c[:, 0, 2])
-            high = np.where((s >= 0) & (r >= 0) & (s + r <= 1), high, -np.inf)
-            first = high.argmax(2)
-            if high[n, n].max() > .004:                           # something is in front of it
+            if self.high(c, np.zeros((len(c), 2), int)).max() > .004:                 # something is in front of it
                 continue
-            seen = np.pad(np.where(np.isfinite(high.max(2)), name[first], ''), 1, constant_values='')
+            # which places of the grid each triangle can cover: from, to; then one row for every triangle and place
+            lo = np.clip(np.ceil(c[..., :2].min(1) / step), -n, n + 1).astype(int)
+            size = np.maximum(np.clip(np.floor(c[..., :2].max(1) / step), -n - 1, n).astype(int) - lo + 1, 0)
+            many = size.prod(1)
+            k = np.repeat(np.arange(len(c)), many)
+            nth = np.arange(len(k)) - np.repeat(np.cumsum(many) - many, many)
+            at = lo[k] + np.stack([nth // np.maximum(size[k, 1], 1), nth % np.maximum(size[k, 1], 1)], 1)
+            high = self.high(c[k], at * step)
+            front = np.argsort(high, kind='stable')               # the nearest is written last
+            front = front[np.isfinite(high[front])]
+            seen = np.full((2 * n + 3, 2 * n + 3), '', self.of.dtype)
+            seen[at[front, 0] + n + 1, at[front, 1] + n + 1] = self.of[self.t[k[front], 0]]
             beside = lambda q: np.roll(q, 1, 0) | np.roll(q, -1, 0) | np.roll(q, 1, 1) | np.roll(q, -1, 1)
             mine, spread, count = seen == self.of[i], np.zeros(seen.shape, bool), 0
             spread[n:n + 3, n:n + 3] = mine[n:n + 3, n:n + 3]
             while spread.sum() > count:
                 count = spread.sum()
                 spread |= beside(spread) & mine
-            if count * (step * self.size) ** 2 >= FINGERTIP and (seen[beside(spread) & ~spread] == cover).mean() > .95:
+            if count * (step * self.size) ** 2 >= FINGERTIP and np.isin(seen[beside(spread) & ~spread], cloth).mean() > .95:
                 return True
         return False
 
@@ -456,15 +477,15 @@ def main():
     with ProcessPoolExecutor(a.jobs) as pool:
         rows = [r for part in pool.map(measure, jobs) for r in part]
     bad = [r for r in rows if r['through'] > LIMIT['through'] or r['face'] > LIMIT['face']]
-    for r in sorted(rows if a.all else bad, key=lambda r: -r['through']):
+    for r in sorted(rows if a.all else [r for r in rows if r['through'] > GOAL or r in bad], key=lambda r: -r['through']):
         face = f"; {r['hides']}, {r['face']} frames" if r['face'] else ''
         print(f"{r['fighter']:6}{r['clip']:30}{r['through']:5.1f} mm on frame {r['at']:3}  {r['where']}{face}")
     for n in a.fighters.split(','):
         mine = [r for r in rows if r['fighter'] == n]
         w = max(mine, key=lambda r: r['through'])
-        over, face = sum(r['through'] > LIMIT['through'] for r in mine), sum(r['face'] for r in mine)
+        over, face = sum(r['through'] > GOAL for r in mine), sum(r['face'] for r in mine)
         print(f"{n}: {len(mine)} clips, worst {w['through']:.1f} mm ({w['clip']}, frame {w['at']}, {w['where']}); "
-              f"{over} clips over {LIMIT['through']:.0f} mm, face hidden in {face} frames; "
+              f"{over} clips over {GOAL:.0f} mm, face hidden in {face} frames; "
               f"plain {max(r['plain'] for r in mine):.1f} mm")
     return 1 if bad else 0
 

@@ -21,6 +21,9 @@ from motion.solve import refresh                                  # noqa: E402
 from motion.vec import Z, rot                                     # noqa: E402
 
 
+HOME = os.environ.get('FORGE_BENDING', os.path.join(rig.ROOT, 'bending'))    # the finished files
+
+
 def broken(s, **change):
     """A copy of a solved clip with changed tracks."""
     out = copy.copy(s)
@@ -160,7 +163,7 @@ class Finished(unittest.TestCase):
     def test_how_deep_a_point_is(self):
         """The exact test on a finished fighter: points at known depths under the surface of the clothes, and outside of it."""
         import delivered
-        delivered.HOME = os.environ.get('FORGE_BENDING', os.path.join(rig.ROOT, 'bending'))
+        delivered.HOME = HOME
         f, rest = delivered.Fighter('stone'), np.tile(np.eye(4), (65, 1, 1))
         a, b, c = (f.pose(f.torso, rest[None])[0].astype(float)[f.torso_tri[:, i]] for i in range(3))
         n, mid = np.cross(b - a, c - a), (a + b + c) / 3
@@ -187,7 +190,7 @@ class Settled(unittest.TestCase):
         import check_garments
         import delivered
         import settle
-        was = delivered.HOME
+        was = HOME
         with open(os.path.join(was, 'animation-manifest.json')) as f:
             pack = json.load(f)['packs']['air']['file']
         with tempfile.TemporaryDirectory() as home:
@@ -197,24 +200,40 @@ class Settled(unittest.TestCase):
             file = lambda: settle.Glb(os.path.join(home, 'fighters', 'air.glb'))
             try:
                 check_garments.HOME = delivered.HOME = settle.HOME = home
+                settle.line('air')
+                g = file()
+                new, coat = ({m['name']: m['primitives'][0] for m in g.j['meshes']}[n] for n in ('TrousersLining', 'Coat'))
+                self.assertEqual(new['material'], coat['material'])
+                tint, dye = (g.array(q['attributes']['COLOR_0']) for q in (new, coat))
+                np.testing.assert_allclose(tint, np.tile(np.median(dye, axis=0), (len(tint), 1)), atol=.005)
                 at = settle.Layers('air')
                 seat = (at.room > .02) & (at.who.of == 'Trousers')
                 self.assertGreater(seat.sum(), 60)
                 _, same, count = settle.set_back(at, np.zeros(len(seat)))
                 bone = settle.moved(at.who.core, np.eye(4)[None, None].repeat(65, 1))[0]
-                settle.save('air', at.who, settle.unit(at.who.p - bone) * (.022 * seat)[:, None], same, count)
-                before, bad = settle.Layers('air'), file()
+                settle.save('air', at.who, settle.unit(at.who.p - bone) * (.042 * seat)[:, None], same, count)
+                bad = file()
+                who = check_garments.Dressed('air')
+                P, M = check_garments.moved(who.A, np.eye(4)[None, None].repeat(65, 1))[0], np.eye(4)[None].repeat(65, 0)
+                deep = seat & (at.inside > settle.INSIDE[0] + .07) & (who.p[:, 2] < -.05)
+                P[deep] += settle.unit(who.p - bone)[deep] * .05  # far outside
+                self.assertLess(who.noticed(P, *who.through(P, M))[0], .01)               # the lining has the colour of the coat
+                who.lab[who.of == 'Trousers'] += [60, 0, 0]       # without it, the check has to see the hole
+                self.assertGreater(who.noticed(P, *who.through(P, M))[0], .01)
                 need = settle.comes_out(('air', 'air', 30, 0))
                 self.assertGreater((need[seat] > .004).sum(), 20)
-                d, same, count = settle.set_back(before, need)
-                settle.save('air', before.who, d, same, count)
-                again = settle.comes_out(('air', 'air', 30, 1))
+                again, longest = need, 0
+                for k in range(3):                                # as many rounds as the real run
+                    now = settle.Layers('air')
+                    d, same, count = settle.set_back(now, again)
+                    settle.save('air', now.who, d, same, count)
+                    again, longest = settle.comes_out(('air', 'air', 30, k + 1)), max(longest, np.linalg.norm(d, axis=1).max())
                 out = lambda far: np.maximum(far[seat] - settle.SPARE, 0).sum()
                 self.assertLess(out(again), .2 * out(need))
             finally:
                 check_garments.HOME = delivered.HOME = settle.HOME = was
             new = file()
-        self.assertLess(np.linalg.norm(d, axis=1).max(), settle.SEAT + 1e-6)
+        self.assertLess(longest, settle.SEAT + 1e-6)
         for m, k in zip(bad.j['meshes'], new.j['meshes']):
             for q, r in zip(m['primitives'], k['primitives']):
                 for key, i in {**q['attributes'], 'indices': q['indices']}.items():
