@@ -41,9 +41,11 @@ def water_jet_burst():
         poseL=PALM, poseR=PALM, gripL='splay', gripR='splay')
     m.k(22.5, weight=1., chest=(10, 17, 0), handL=(.14, .515, .12), handR=(-.13, .515, .09))
     m.k(27.5, weight=1., sink=.22, pelvis=(9, 11, 1), chest=(13, 25, 0), heelR=36, handL=(.14, .555, .15), handR=(-.12, .555, .12))
-    m.k(29.6, weight=1.).k(32, weight=.1, sink=.15, pelvis=(-3, 5, 0), chest=(0, 12, 0), heelR=8, handL=(.28, .45, -.08), handR=(-.24, .43, -.12),
-                              poseL='down', poseR='down', gripL='soft', gripR='soft', elbowL=32, elbowR=36)
-    m.k(37, sink=.06, pelvis=(-15, 2, 0), chest=(-19, 7, 0), heelR=0, handL=(.40, .34, -.22), handR=(-.27, .28, -.28))
+    # what is left of the water carries the arms on: they open to the sides, sink past the hips and come up into the guard
+    m.k(29.6, weight=1.).k(32, weight=.15, sink=.17, pelvis=(4, 5, 1), chest=(14, 12, 4), heelR=8, handL=(.46, .38, .10), handR=(-.32, .48, .04),
+                              poseL=((.35, .90, .10), (.10, .10, -.98)), poseR=((.30, .92, .10), (.10, .10, -.98)), gripL='water', gripR='water', elbowL=44, elbowR=46)
+    m.k(36.4, weight=.25, sink=.10, pelvis=(-16, 3, -1), chest=(-22, 9, -4), heelR=0, handL=(.53, .24, -.20), handR=(-.46, .20, -.24), poseL='down', poseR='down')
+    m.k(39.6, weight=.45, sink=.04, handL=(.43, .33, -.24), handR=(-.28, .30, -.28), gripL='soft', gripR='soft', elbowL=32, elbowR=38)
     m.event(8, 'gather', hand='r').event(21, 'jet', hand='l').event(29, 'off', hand='l')
     m.hit(21, 29, 'hand_l', .2, reach=12, damage=10, label='jet').cancel(31, 43).combo('Water_Jet_Sweep', 22, 40).cost(15, 1.7)
     m.aliases = ('Bend_W01_WaterJet_v01',)
@@ -104,27 +106,29 @@ def ice_wall():
 
 
 def ice_spikes_thrust():
-    """Three spear hands from the hips, each at another height: a long step to the chest, up tall to the head, and a drop to the knees."""
+    """Three spear hands that snap out in two frames, stop dead and spring back: a long step to the chest, up tall to the head, and a drop to
+    the knees that drives the last row of spikes along the ground."""
     m = water('Ice_Spikes_Thrust', 46, 'Ice spikes')
     m.step('L', 7, 14, (.16, .44, 0), lift=.07, heel=-8).step('R', 16.5, 21.5, (-.14, .14, -38), lift=.05, heel=18)
     m.step('R', 23, 28.5, (-.20, -.30, -30), lift=.045, heel=30)  # the rear foot shoots back while the body falls into the thrust
     m.step('L', 34, 41, m.home('L'), lift=.05, heel=16).step('R', 40, 45, m.home('R'), lift=.03, heel=10)
     m.k(2, weight=.85).k(6, weight=.0, sink=.14, pelvis=(-38, 7, -2), chest=(-60, 18, -8), look=(0, 4, 1.4), handL=(.10, .42, -.28), handR=(-.34, .22, -.36),
         gripL='scoop', gripR='scoop', poseL=((-.35, .90, -.15), (-.20, .20, 1.)), poseR=((-.05, .92, -.30), (-.30, .30, .88)))
-    m.k(10.5, weight=0, sink=.18, pelvis=(-46, 5, -2), chest=(-76, 7, -8), handL=(.14, .50, .02), handR=(-.40, -.04, -.18), elbowL=40, elbowR=44,
+    m.k(11, weight=0, sink=.18, pelvis=(-46, 5, -2), chest=(-76, 7, -8), handL=(.14, .50, .02), handR=(-.40, -.04, -.16), elbowL=40, elbowR=44,
         gripL='spear', gripR='spear', poseL='blade', poseR=((-.05, .95, .25), (-.60, .20, -.75)))
-    m.k(13, pelvis=(-14, 8, 0)).k(14.2, chest=(4, 16, -2))
+    m.k(13, pelvis=(-14, 8, 0), handR=(-.36, .17, -.06), elbowR=50).k(14.2, chest=(4, 16, -2))
     m.k(15.2, weight=.85, sink=.20, handR=(-.05, .60, .10), handL=(.30, .10, -.22), elbowR=50, elbowL=30, heelR=24, poseR=SPEAR, poseL='blade')
-    m.k(15.8, pelvis=(14, 9, 0), chest=(33, 18, 0)).stop(15.2, 'handR')
-    m.k(18.6, sink=.12, handR=(-.16, .44, -.06), handL=(.34, -.02, -.10))
-    m.k(19.4, pelvis=(-12, 4, 0)).k(20.4, chest=(-20, 4, 0))
+    m.k(15.8, pelvis=(14, 9, 0), chest=(33, 18, 0)).stop(15.2, 'handR').stop(15.8, 'chest')
+    m.k(17, handR=(-.06, .585, .09)).k(19, sink=.12, handR=(-.22, .36, -.06), handL=(.35, .18, .0), elbowL=42)
+    m.k(19.2, pelvis=(-10, 4, 0)).k(20.2, chest=(-16, 4, 0))
     m.k(21.2, weight=.9, sink=.045, handL=(.09, .58, .24), handR=(-.36, .06, -.20), elbowL=46, elbowR=36, poseL=SPEAR, poseR='blade', heelL=10, heelR=6)
-    m.k(22, pelvis=(-32, 1, 0), chest=(-54, 1, 3)).stop(21.2, 'handL')
-    m.k(24.8, sink=.12, pelvis=(-38, 8, -2), handL=(.17, .46, .08), handR=(-.40, -.08, -.16), heelL=0, look=(0, 4, 1.1))
-    m.k(26, pelvis=(-14, 13, -1)).k(27.2, chest=(4, 30, -3))
-    m.k(28.2, weight=.80, sink=.27, handR=(-.04, .60, .05), handL=(.50, -.16, .02), elbowR=52, elbowL=60, poseR=SPEAR, poseL='balance', gripL='balance', heelR=26)
-    m.k(28.8, pelvis=(16, 15, 0), chest=(36, 34, -4)).stop(28.2, 'handR')
-    m.k(32, weight=.80, sink=.27, pelvis=(14, 14, 0), chest=(33, 31, -3), handR=(-.05, .58, .05), handL=(.51, -.12, .0), heelR=30)
+    m.k(21.8, pelvis=(-32, 1, 0), chest=(-54, 1, 3)).stop(21.2, 'handL').stop(21.8, 'chest')
+    m.k(23, handL=(.10, .565, .22)).k(25, sink=.11, pelvis=(-38, 8, -2), handL=(.20, .42, .10), handR=(-.42, -.06, -.02), heelL=0, look=(0, 4, 1.0))
+    m.k(26.2, pelvis=(-14, 13, -1)).k(27.2, chest=(2, 30, -3))
+    m.k(28.2, weight=.80, sink=.30, handR=(-.04, .59, -.02), handL=(.50, -.16, .06), elbowR=52, elbowL=60, poseR=((-.02, .98, -.20), (-.25, -.20, -.95)),
+        poseL='balance', gripR='splay', gripL='balance', heelR=28, look=(0, 3.4, .7))
+    m.k(28.8, pelvis=(16, 16, 0), chest=(36, 38, -4)).stop(28.2, 'handR', 'poseR').stop(28.8, 'chest').jolt(28.8, .7)
+    m.k(32.5, weight=.80, sink=.29, pelvis=(14, 15, 0), chest=(33, 35, -3), handR=(-.05, .575, -.02), handL=(.51, -.12, .04), heelR=30)
     m.k(37, sink=.13, pelvis=(-10, 5, 0), chest=(-8, 12, 0), handR=(-.19, .43, -.14), handL=(.44, .20, -.24), gripL='soft', gripR='soft', heelR=0,
         poseR='down', poseL='down', look=(0, 4, 1.55))
     m.event(6, 'gather', hand='r').event(16, 'right', hand='r').event(22, 'left', hand='l').event(29, 'right', hand='r')
@@ -215,74 +219,109 @@ def water_whip_4():
     return m.cancel(25, 34).cost(14, .8).guard(34, travel=T)
 
 
-# Wound up under the sphere: all weight on the rear leg, the front heel already light, the water high behind the right shoulder.
-WOUND = dict(weight=.04, sink=.135, pelvis=(-44, 0, -3), chest=(-75, -5, -12), look=(0, 4, 1.65), heelL=18, handL=(.05, .24, .45), handR=(-.43, .01, .37),
-             elbowL=74, elbowR=80, poseL=((-.30, -.05, .95), (-.60, .75, .10)), poseR=((.10, -.35, .93), (-.40, .90, .25)))
+# Wound up beside the wave: all weight on the rear leg, the front heel already light, both arms wide open to the right, the rear one far back.
+WOUND = dict(weight=.04, sink=.135, pelvis=(-44, 0, -3), chest=(-75, -5, -12), look=(0, 4, 1.65), heelL=18, handL=(.07, .40, .33), handR=(-.60, .06, .27),
+             elbowL=70, elbowR=66, poseL=((-.35, .60, .72), (-.60, .55, -.55)), poseR=((.70, .05, .70), (-.35, .90, -.10)))
+
+
+def sweep(m, o):
+    """The wave, o frames into the clip. From WOUND the rear arm falls through a great circle behind him, the front leg reaches out, and hips,
+    chest and two wide arms carry the water low past the right side and out in front of him. They press once more as it breaks (o + 22 to o + 28),
+    run out to the left, and the last of the swing brings him home."""
+    m.step('L', o + 1.6, o + 9, (.16, .66, 0), lift=.20, heel=-8).pivot('R', o + 7, o + 15, -10)
+    m.step('L', o + 30, o + 39, m.home('L'), lift=.055, heel=16).pivot('R', o + 30, o + 40, -34)
+    m.k(o + 5, weight=.0, sink=.15, chest=(-82, 2, -13), handL=(.08, .47, .16), handR=(-.66, .0, .06), heelR=8, heelL=8, elbowL=52, elbowR=52,
+        poseL=((-.25, .95, .15), (-.35, .15, -.92)), poseR=((.90, .30, -.10), (-.10, .80, .55)))
+    m.k(o + 9.5, pelvis=(-20, 10, -2), look=(0, 4, 1.45)).k(o + 10.6, chest=(-46, 17, -9), handL=(.22, .52, .0), handR=(-.60, .24, -.12),
+                                                            poseR=((.55, .80, -.15), (-.60, .60, .40)), gripL='water', gripR='water')
+    m.k(o + 14, weight=1., sink=.27, pelvis=(8, 14, 1), chest=(6, 29, 0), heelL=0, heelR=30, handL=(.46, .46, .10), handR=(-.40, .50, .07), elbowL=50, elbowR=54,
+        poseL=((.35, .75, .55), (.10, .72, -.62)), poseR=((.30, .75, .58), (-.10, .75, -.60)), gripL='splay', gripR='splay')
+    m.k(o + 18.5, sink=.25, chest=(20, 25, 3), handL=(.52, .40, .12), handR=(-.27, .52, .13), gripL='water', gripR='water')
+    m.k(o + 24.5, weight=1., sink=.285, pelvis=(20, 16, 2), chest=(32, 34, 4), heelR=46, handL=(.57, .37, .10), handR=(-.17, .57, .12))
+    m.k(o + 28, weight=1., sink=.25, chest=(40, 27, 6), handL=(.62, .26, .06), handR=(-.08, .56, .06), poseL='down', poseR='down')
+    m.k(o + 31.5, weight=.1, sink=.18, pelvis=(8, 8, 1), chest=(20, 18, 3), heelR=14, handL=(.60, .24, -.12), handR=(-.20, .51, -.10), gripL='soft', gripR='soft',
+        elbowL=38, elbowR=42)
+    m.k(o + 37, sink=.13, pelvis=(-18, 3, 0), chest=(-26, 8, -3), heelR=0, handL=(.48, .30, -.25), handR=(-.42, .22, -.28))
+    m.k(o + 40, sink=.10).k(o + 44, sink=.035, handL=(.42, .34, -.18), handR=(-.23, .31, -.23))
 
 
 def water_tidal_sphere():
-    """Scoops the water off the ground, heaves it over his head where it grows into a great sphere, and winds up under it."""
+    """Scoops the water off the ground, opens his arms and lifts it over his head where it grows into a great sphere, and winds up beside it."""
     N = 29
     m = water('Water_Tidal_Rush_Sphere', N, 'Tidal rush, the sphere')
     m.finishes = None
     m.k(3.6, weight=.80, sink=.10, pelvis=(-20, 9, 0), chest=(-26, 24, 0), look=(0, 3.2, 1.15), handL=(.36, .34, -.34), handR=(-.26, .32, -.38), elbowL=40, elbowR=44,
         gripL='scoop', gripR='scoop', poseL=((.05, .92, -.38), (-.20, .35, .92)), poseR=((.05, .92, -.38), (-.20, .35, .92)))
-    m.k(9, weight=.35, sink=-.01, pelvis=(-26, -4, 0), chest=(-36, -13, -2), look=(0, 2.6, 2.6), handL=(.25, .17, .45), handR=(-.26, .12, .45), elbowL=66, elbowR=70,
+    m.k(6.4, handL=(.60, .30, .04), handR=(-.58, .27, .02), elbowL=56, elbowR=60, poseL=((.60, .70, .35), (-.40, .20, .90)), poseR=((.60, .70, .35), (-.40, .20, .90)))
+    m.k(9.4, weight=.35, sink=-.01, pelvis=(-26, -4, 0), chest=(-36, -13, -2), look=(0, 2.6, 2.6), handL=(.34, .16, .43), handR=(-.36, .11, .43), elbowL=66, elbowR=70,
         heelL=14, heelR=12, gripL='ball', gripR='ball', poseL=((-.10, .25, .96), (-.90, .10, .30)), poseR=((-.10, .20, .97), (-.90, .10, .30)))
-    m.k(15, weight=.45, sink=.045, chest=(-40, -10, 3), handL=(.33, .16, .41), handR=(-.34, .10, .42), heelL=4, heelR=2, look=(0, 2.8, 2.5))
-    m.k(20, weight=.25, sink=.07, pelvis=(-32, -3, -1), chest=(-50, -9, -5), handL=(.24, .20, .45), handR=(-.40, .05, .42), heelR=0, look=(0, 3.6, 2.0))
+    m.k(15, weight=.45, sink=.045, chest=(-40, -10, 3), handL=(.40, .18, .39), handR=(-.43, .12, .40), heelL=4, heelR=2, look=(0, 2.8, 2.5))
+    m.k(21, weight=.25, sink=.07, pelvis=(-32, -3, -1), chest=(-50, -9, -5), handL=(.24, .28, .41), handR=(-.50, .10, .38), heelR=0, look=(0, 3.6, 2.0))
     m.k(N, gripL='ball', gripR='ball', **WOUND)
     m.event(9, 'sphere', at=(0, .1, 2.35)).combo('Water_Tidal_Rush_Surge', 10, N).cancel(N - 1, N)
     return m.cost(12, .5)
 
 
 def water_tidal_surge():
-    """Drives off the rear leg from under the sphere, the front knee drawn, and pours his whole weight forward behind it."""
+    """Drives off the rear leg with both arms wide and sweeps the wave out in front of him."""
     N = 49
     m = water('Water_Tidal_Rush_Surge', N, 'Tidal rush, the surge', start={**WOUND, 'gripL': 'ball', 'gripR': 'ball'})
     m.starts = ('Water_Tidal_Rush_Sphere', 29)
-    m.step('L', 1.6, 9, (.16, .66, 0), lift=.24, heel=-8).pivot('R', 7, 15, -10)
-    m.step('L', 30, 39, m.home('L'), lift=.055, heel=16).pivot('R', 30, 40, -34)
-    m.k(5, weight=.0, sink=.115, chest=(-80, -3, -13), handL=(.03, .24, .44), handR=(-.45, -.02, .33), heelR=8, heelL=8)
-    m.k(9.5, pelvis=(-18, 9, -1), look=(0, 4, 1.45)).k(11.3, chest=(-38, 12, -5), handL=(.08, .42, .36), handR=(-.32, .25, .38))
-    m.k(14, weight=1., sink=.27, pelvis=(6, 14, 1), chest=(8, 30, 0), heelL=0, heelR=30, handL=(.18, .55, .20), handR=(-.16, .56, .18), elbowL=44, elbowR=48,
-        poseL=PALM, poseR=PALM, gripL='splay', gripR='splay')
-    m.k(17.5, chest=(13, 28, 1), handL=(.19, .53, .17), handR=(-.17, .54, .15), gripL='water', gripR='water')
-    m.k(25, weight=1., sink=.28, pelvis=(10, 16, 1), chest=(16, 35, 1), heelR=48, handL=(.22, .55, .21), handR=(-.16, .57, .20))
-    m.k(28, weight=1., sink=.25).k(31, weight=.1, sink=.18, pelvis=(-2, 8, 0), chest=(4, 19, 0), heelR=14, handL=(.34, .47, -.02), handR=(-.27, .45, -.06),
-                                    poseL='down', poseR='down', gripL='soft', gripR='soft', elbowL=36, elbowR=40)
-    m.k(37, sink=.115, pelvis=(-18, 3, 0), chest=(-22, 8, 0), heelR=0, handL=(.44, .30, -.25), handR=(-.33, .25, -.32))
-    m.k(43, sink=.035, handL=(.42, .34, -.18), handR=(-.22, .31, -.23))
+    sweep(m, 0)
     m.event(15, 'rush', hand='r').event(28, 'off', hand='r').combo('Water_Tsunami_Finisher', 17, 42)
     m.hit(15, 26, (0, 1.6, 1.0), 1.2, reach=9, damage=45, push=4, label='tidal wave').window('armor', 8, 26).cancel(32, N).cost(20, 6)
     return m.guard(N)
 
 
 def water_tidal_rush():
-    """Both halves in one go, as the game's first version plays them: the sphere, the wind-up with the knee drawn, and the wave."""
+    """Both halves in one go, as the game's first version plays them: the sphere, the wind-up with both arms wide, and the wave."""
     m = water('Water_Tidal_Rush', 61, 'Tidal rush')
-    m.step('L', 10.5, 20, (.16, .66, 0), lift=.24, heel=-8).pivot('R', 18, 26, -10)
-    m.step('L', 42, 51, m.home('L'), lift=.055, heel=16).pivot('R', 42, 52, -34)
-    m.k(2.8, weight=.85, sink=.06, pelvis=(-22, 6, 0), chest=(-28, 17, 0), look=(0, 3.4, 1.3), handL=(.36, .33, -.30), handR=(-.26, .31, -.34), elbowL=40, elbowR=44,
+    m.k(2.8, weight=.85, sink=.06, pelvis=(-22, 6, 0), chest=(-28, 17, 0), look=(0, 3.4, 1.3), handL=(.40, .33, -.28), handR=(-.32, .31, -.32), elbowL=40, elbowR=44,
         gripL='scoop', gripR='scoop', poseL=((.05, .92, -.38), (-.20, .35, .92)), poseR=((.05, .92, -.38), (-.20, .35, .92)))
-    m.k(7.4, weight=.15, sink=.0, pelvis=(-28, -4, 0), chest=(-40, -12, -2), look=(0, 3, 2.3), handL=(.26, .16, .44), handR=(-.27, .11, .44), elbowL=66, elbowR=70,
+    m.k(7.6, weight=.15, sink=.0, pelvis=(-28, -4, 0), chest=(-40, -12, -2), look=(0, 3, 2.3), handL=(.36, .18, .40), handR=(-.40, .12, .41), elbowL=66, elbowR=70,
         gripL='ball', gripR='ball', poseL=((-.10, .25, .96), (-.90, .10, .30)), poseR=((-.10, .20, .97), (-.90, .10, .30)))
-    m.k(13.5, weight=0, sink=.075, pelvis=(-46, -2, -4), chest=(-76, -8, -12), look=(0, 4, 1.7), handL=(.06, .22, .46), handR=(-.42, .0, .37), elbowL=74, elbowR=80,
-        poseL=((-.30, -.05, .95), (-.60, .75, .10)), poseR=((.10, -.35, .93), (-.40, .90, .25)))
-    m.k(18, weight=.05, sink=.15, pelvis=(-42, 4, -3), chest=(-74, -2, -12), handL=(.02, .28, .42), handR=(-.44, .02, .32), heelR=8)
-    m.k(21, pelvis=(-18, 9, -1), look=(0, 4, 1.45)).k(22.8, chest=(-38, 12, -5), handL=(.08, .42, .36), handR=(-.32, .25, .38))
-    m.k(25.6, weight=1., sink=.27, pelvis=(6, 14, 1), chest=(8, 30, 0), heelR=30, handL=(.18, .55, .20), handR=(-.16, .56, .18), elbowL=44, elbowR=48,
-        poseL=PALM, poseR=PALM, gripL='splay', gripR='splay')
-    m.k(29, chest=(13, 28, 1), handL=(.19, .53, .17), handR=(-.17, .54, .15), gripL='water', gripR='water')
-    m.k(37, weight=1., sink=.28, pelvis=(10, 16, 1), chest=(16, 35, 1), heelR=48, handL=(.22, .55, .21), handR=(-.16, .57, .20))
-    m.k(40, weight=1., sink=.25).k(43, weight=.1, sink=.18, pelvis=(-2, 8, 0), chest=(4, 19, 0), heelR=14, handL=(.34, .47, -.02), handR=(-.27, .45, -.06),
-                                    poseL='down', poseR='down', gripL='soft', gripR='soft', elbowL=36, elbowR=40)
-    m.k(49, sink=.09, pelvis=(-18, 3, 0), chest=(-22, 8, 0), heelR=0, handL=(.44, .30, -.25), handR=(-.33, .25, -.32))
-    m.k(55, sink=.035, handL=(.42, .34, -.18), handR=(-.22, .31, -.23))
+    m.k(13.2, **WOUND)
+    sweep(m, 12)
     m.event(8, 'sphere', at=(0, .1, 2.35)).event(27, 'rush', hand='r').event(40, 'off', hand='r')
     m.hit(27, 38, (0, 1.6, 1.0), 1.2, reach=9, damage=45, push=4, label='tidal wave').window('armor', 20, 38).cancel(44, 61).cost(32, 6)
     m.aliases = ('Bend_W04_TidalRush_v01',)
     return m.guard(61)
+
+
+def water_spout():
+    """Reaches down to the side, stirs the water with both arms in a spiral that climbs and tightens while the weight runs round over both feet,
+    and shoots up onto the toes with one arm high: under the target a vortex opens and throws it straight up."""
+    m = water('Water_Spout', 54, 'Water spout', drag=30.)
+    m.step('L', 4, 10.5, (.26, .34, 6), lift=.06, heel=-7).step('L', 40, 47.5, m.home('L'), lift=.05, heel=14)
+    m.k(3, handL=(.38, .38, -.18), handR=(-.32, .30, -.22), gripL='water', gripR='water')
+    m.k(6.5, weight=.05, sink=.19, pelvis=(-36, 12, -2), chest=(-54, 30, -8), look=(0, 3.2, .8), handL=(.12, .44, -.34), handR=(-.44, .22, -.36), elbowL=44, elbowR=46,
+        poseL=((-.30, .90, -.30), (-.30, .20, .92)), poseR=((.20, .90, -.38), (-.50, .40, .76)))
+    F0, F1, turns = 9.6, 22., 1.25                                # the spiral: the right hand leads, the left is half a turn behind and lower
+    for i in range(6):
+        u = i / 5
+        f, r, a = F0 + (F1 - F0) * u, .30 - .13 * u, np.radians(200 + 360 * turns * u)
+        side = np.cos(a)                                          # 1 = the leading hand is all the way to the left
+        for s, t, low in (('R', a, 0.), ('L', a + np.pi, .10)):
+            c, d = np.cos(t), np.sin(t)
+            sg = 1 if s == 'L' else -1
+            m.k(f, **{'hand' + s: (sg * .15 + r * c, .42 + .11 * d, -.26 + .54 * u - low), 'elbow' + s: 48 + 26 * u,
+                      'pose' + s: ((-.30, .85 - .45 * u, -.15 + .85 * u), (-.35, .35, .85 - .6 * u))})
+        m.k(f - .8, chest=(-22 + 40 * side * (1 - .4 * u), 26 - 26 * u, 7 * side)).k(f - 1.8, pelvis=(-18 + 20 * side, 11 - 10 * u, 3 * side))
+        m.k(f - 2.4, weight=.5 + .38 * side * (1 - .4 * u))
+        m.k(f, sink=.23 - .13 * u)
+    m.k(18, look=(0, 3.4, 1.2)).k(22.6, sink=.12, look=(0, 3.4, 1.6))
+    m.k(25.6, weight=.60, sink=-.01, pelvis=(-8, -4, 1), chest=(6, -12, 5), heelL=30, heelR=36, look=(0, 3.6, 2.6), handR=(-.17, .19, .50), handL=(.45, .12, -.30),
+        elbowR=72, elbowL=38, poseR=((.05, .12, .99), (-.35, .92, -.10)), poseL=((.35, .80, -.45), (.05, -.35, -.93)), gripR='splay', gripL='splay')
+    m.stop(25.6, 'handR', 'handL')
+    m.k(33, weight=.55, sink=.0, pelvis=(-10, -3, 1), chest=(-6, -10, 3), heelL=24, heelR=28, handR=(-.22, .17, .485), handL=(.47, .15, -.27), gripR='water', gripL='water',
+        poseR=((.15, .05, .98), (-.70, .70, -.05)))
+    m.k(38, weight=.25, sink=.07, pelvis=(-16, 3, -1), chest=(-24, 6, -4), heelL=0, heelR=0, look=(0, 4, 1.8), handR=(-.54, .24, .20), handL=(.44, .32, -.20),
+        poseR=((.65, .70, .30), (-.05, .35, -.93)), poseL='down', elbowR=52)
+    m.k(44, weight=.40, sink=.10, pelvis=(-20, 4, 0), chest=(-30, 10, -2), look=(0, 4, 1.62), handR=(-.42, .28, -.22), handL=(.42, .35, -.20), poseR='down',
+        gripL='soft', gripR='soft', elbowR=40)
+    m.event(7, 'gather', hand='r').event(13, 'swirl', at=(0, 3., .05)).event(26, 'spout', at=(0, 3., .05)).event(37, 'off', at=(0, 3., .05))
+    m.hit(26, 32, (0, 3., 1.), 1.0, reach=8, damage=24, label='water spout')
+    return m.cancel(39, 54).cost(22, 5).guard(54)
 
 
 def clouds(m, f0, f1, a0, a1, y0=-20., swing=40., every=45.):
@@ -318,6 +357,7 @@ def ice_spikes_barrage():
         m.k(f - 3.6, **{'hand' + s: back, 'pose' + s: ((.25, .10, np.sign(back[2])), (-.30, .95, .0)), 'grip' + s: 'ball', 'elbow' + s: 72})
         m.k(f - .8, **{'hand' + s: to, 'pose' + s: pose, 'grip' + s: 'splay', 'elbow' + s: 70, 'hand' + o: (-sg * .40, .16, -.14), 'elbow' + o: 44})
         m.k(f - 2.2, pelvis=(yaw * .45 - 4, 3 + lean * .4, 0)).k(f - .9, chest=(yaw, lean, 0)).stop(f - .8, 'hand' + s)
+        m.k(f + .6, **{'hand' + s: (to[0], to[1] - .025, to[2] - .01)}).stop(f - .9, 'chest')      # the snap: it hits, and stands still
         m.k(f - 1, weight=.75 if s == 'R' else .3)
     m.k(27, sink=.16).k(36, sink=.21).k(41, sink=.09)
     m.k(44, sink=.12, weight=.0, pelvis=(-30, -2, -2), chest=(-40, -12, -4), handL=(.46, .06, .16), handR=(-.48, .0, .18), poseL=((.45, .10, .88), (-.05, .95, -.10)),
@@ -335,7 +375,8 @@ def ice_spikes_barrage():
 
 
 def ice_prison():
-    """Draws a ring in the air with one hand, reaches into it with both, shuts the fists and wrings: whoever stands in it is frozen."""
+    """Draws a ring in the air with one hand, throws both arms wide, and snaps them shut, one clawed hand locked over the other: whoever stands
+    in the ring is caught in a cage of ice. He holds it shut, trembling, and lets go."""
     m = water('Ice_Prison', 54, 'Ice prison')
     m.step('L', 17, 24, (.20, .36, 4), lift=.06, heel=-8).step('L', 41, 48, m.home('L'), lift=.05, heel=14)
     m.k(4, weight=.30, sink=.07, pelvis=(-30, 5, -1), chest=(-46, 13, -5), look=(0, 4, 1.4), handL=(.30, .22, -.18), handR=(-.30, .36, -.36), elbowL=34, elbowR=44,
@@ -344,14 +385,16 @@ def ice_prison():
     m.k(11, weight=.30, sink=.03, pelvis=(-16, 0, 1), chest=(-26, -5, 3), handR=(-.18, .42, .38), poseR=((-.15, .45, .88), (-.15, .88, -.45)))
     m.k(14.5, weight=.80, sink=.08, pelvis=(0, 3, 2), chest=(12, 6, 8), handR=(.10, .54, .06), poseR=((-.60, .78, .15), (-.40, .20, -.90)), elbowR=76, look=(0, 4, 1.5))
     m.k(18, weight=.15, sink=.11, pelvis=(-14, 6, 0), chest=(-10, 14, 0), handR=(-.12, .50, -.22), poseR=((-.10, .95, -.30), (-.30, .25, .92)), elbowR=50)
-    m.k(21.6, sink=.08, pelvis=(-24, 0, 0), chest=(-30, -4, 0), handL=(.44, .24, .10), handR=(-.44, .20, .08), elbowL=64, elbowR=68, gripL='claw', gripR='claw',
-        poseL=((.15, .60, .78), (-.55, .75, -.35)), poseR=((.15, .60, .78), (-.55, .75, -.35)))
-    m.k(24.8, weight=.70, sink=.13, pelvis=(-12, 7, 0), chest=(-10, 15, 0), handL=(.17, .55, .14), handR=(-.13, .56, .02), gripL='claw', gripR='claw')
-    m.k(26, gripL='claw', gripR='claw').k(27.6, sink=.20, pelvis=(-20, 6, -2), chest=(-26, 14, -5), handL=(.20, .40, .10), handR=(-.12, .42, -.10), gripL='fist', gripR='fist',
-        poseL=((-.55, .80, .15), (-.10, -.10, 1.)), poseR=((-.60, .75, .15), (.05, .20, -.98)), elbowL=60, elbowR=58)
-    m.stop(27.6, 'handL', 'handR', 'poseL', 'poseR', 'chest').jolt(28, .7)
-    m.k(33, sink=.22, pelvis=(-26, 7, -3), chest=(-36, 16, -8), handL=(.24, .38, .06), handR=(-.17, .38, -.12))
-    m.k(38, weight=.6, sink=.21, chest=(-37, 15, -8), handL=(.245, .38, .06), handR=(-.175, .38, -.12), gripL='fist', gripR='fist')
+    m.k(22.4, weight=.15, sink=.06, pelvis=(-24, -2, 0), chest=(-32, -9, -2), handL=(.62, .18, .14), handR=(-.60, .14, .10), elbowL=62, elbowR=66, gripL='splay', gripR='splay',
+        poseL=((.60, .55, .58), (-.45, .85, -.10)), poseR=((.60, .55, .58), (-.45, .85, -.10)))
+    m.k(25, handL=(.58, .27, .13), handR=(-.57, .24, .07), pelvis=(-14, 6, 0))         # the hips go first, the arms still hang back ...
+    m.k(27, weight=.80, sink=.18, chest=(-6, 20, 0))
+    m.k(27.6, handL=(.12, .50, .13), handR=(-.10, .51, -.05), gripL='claw', gripR='claw', elbowL=66, elbowR=50,            # ... and snap shut: one hand locks over the other
+        poseL=((-.40, .88, .20), (-.35, .15, -.92)), poseR=((-.40, .88, .10), (-.35, .15, .92)))
+    m.stop(27.6, 'handL', 'handR', 'poseL', 'poseR').stop(27, 'chest').jolt(28, .9)
+    m.k(31, sink=.22, pelvis=(-18, 7, -1), chest=(-15, 21, -2), handL=(.13, .475, .11), handR=(-.11, .485, -.06))
+    m.k(38.5, weight=.7, sink=.21, pelvis=(-19, 7, -1), chest=(-17, 20, -2), handL=(.13, .475, .11), handR=(-.11, .485, -.06), gripL='claw', gripR='claw',
+        poseL=((-.40, .88, .20), (-.35, .15, -.92)), poseR=((-.40, .88, .10), (-.35, .15, .92)))
     m.k(43, sink=.12, pelvis=(-20, 4, 0), chest=(-24, 9, 0), handL=(.40, .36, -.14), handR=(-.32, .32, -.20), gripL='soft', gripR='soft', poseL='down', poseR='down', elbowL=36, elbowR=40)
     for h, ph in (('handL', 0.), ('handR', 1.7)):
         m.add(h, shiver(28, 40, ph, .005))
@@ -526,6 +569,6 @@ CLIPS = dict(Water_Jet_Burst=water_jet_burst, Water_Jet_Sweep=water_jet_sweep, I
              Ice_Spikes_Barrage=ice_spikes_barrage, Water_Tidal_Rush_Sphere=water_tidal_sphere,
              Water_Tidal_Rush_Surge=water_tidal_surge, Water_Tidal_Rush=water_tidal_rush,
              Water_Whip_1=water_whip_1, Water_Whip_2=water_whip_2, Water_Whip_3=water_whip_3, Water_Whip_4=water_whip_4,
-             Water_Rising_Column=water_rising_column, Ice_Frost_Nova=ice_frost_nova, Water_Wave_Surf=water_wave_surf,
+             Water_Rising_Column=water_rising_column, Water_Spout=water_spout, Ice_Frost_Nova=ice_frost_nova, Water_Wave_Surf=water_wave_surf,
              Water_Ring_Shield=water_ring_shield, Water_Healing_Stance=water_healing_stance, Water_Mist_Step=water_mist_step,
              Ice_Prison=ice_prison, Water_Tsunami_Finisher=water_tsunami_finisher)
