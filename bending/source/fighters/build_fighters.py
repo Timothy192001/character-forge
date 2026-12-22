@@ -6,6 +6,7 @@ recipes.json says who they are. Body, skin, eyes and hair come from the modules 
 result is bending/fighters/<name>.glb, ready for any glTF reader, and one line per fighter in bending/fighters/fighters.json.
 Needs numpy and Pillow; about a minute per fighter, a few seconds if only the clothes changed.
 """
+import copy
 import json
 import os
 import sys
@@ -37,6 +38,29 @@ def suit(person):
         'suit': Material(base=(.03, .03, .035, 1), roughness=.9)}
 
 
+def tucked(person, covered, clothes):
+    """The same person with the skin under the clothes a little deeper than it really is: raised arms lift the collarbones more
+    than the cloth that lies on them, and skin would come through. What is in sight stays, and so does the neck inside a hood."""
+    use, piece, _ = skin.layout()
+    near = np.unique(human.skin_faces()[0][use[np.isin(piece, (skin.NECK, skin.WRIST))]])
+    p, n = person.design[near], person.design_normals[near]
+    middles = lambda q, t: ((q[t[:, k]] + q[t[:, k - 1]]) / 2 for k in range(3))
+    cloth = np.concatenate([x for q, t, *_ in clothes for x in (q, q[t].mean(1), *middles(q, t))])
+    cloth = cloth[((cloth > p.min(0) - .03) & (cloth < p.max(0) + .03)).all(1)]
+    under = covered.astype(float)
+    for a in range(0, len(near), 64):
+        way = cloth - p[a:a + 64, None]
+        high = np.einsum('ijk,ik->ij', way, n[a:a + 64])
+        under[near[a:a + 64]] = ((high > -.003) & (high < .03) & ((way ** 2).sum(2) - high ** 2 < .012 ** 2)).any(1)
+    weight = lambda *bones: np.where(np.isin(person.joints, [human.N[b] for b in bones]), person.weights, 0).sum(1)
+    trunk = weight('spine_02', 'spine_03', 'clavicle_l', 'clavicle_r', 'upperarm_l', 'upperarm_r')
+    deep = .012 * trunk + .004 * weight('lowerarm_l', 'lowerarm_r')
+    deep *= human.step((human.smooth(under[:, None], 4)[:, 0] - .6) / .4)
+    person = copy.copy(person)
+    person.points = person.points - deep[:, None] * person.normals
+    return person
+
+
 def make(name, recipe):
     person = human.fit_body({**recipe, 'name': name})
     if 'outfit' in recipe:
@@ -48,7 +72,8 @@ def make(name, recipe):
     pieces = [head.build(person, recipe['eyes']), hair.build(person, recipe['hair'], recipe['skin'], [d[:2] for d in draped]),
               (clothes, materials)]
     rest = sum(len(p.tris) for some, _ in pieces for p in some)
-    pieces.insert(0, skin.build(person, recipe['skin'], covered, draped, int(np.clip(TRIANGLES - rest, 6000, 8600))))
+    inner = person if covered is None else tucked(person, covered, draped)
+    pieces.insert(0, skin.build(inner, recipe['skin'], covered, draped, int(np.clip(TRIANGLES - rest, 6000, 8600))))
     parts = [p for some, _ in pieces for p in some]
     table = {k: m for _, some in pieces for k, m in some.items()}
     up = lambda p: round(float(p[1] + rig.SOLE) * person.scale, 4)

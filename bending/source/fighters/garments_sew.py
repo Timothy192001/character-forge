@@ -2,8 +2,8 @@
 
     python bending/source/fighters/garments_sew.py stone earth ...
 
-Needs a C compiler (see garments_cloth.py). Everything is made in the design pose, in the order in which recipes.json lists the clothes:
-each layer lies on the ones before it. garments.py turns the cache into the fighter's parts.
+Needs a C compiler (see garments_cloth.py). Everything is made in the design pose, in the order in which recipes.json lists the
+clothes: each layer lies on the ones before it. garments.py turns the cache into the fighter's parts.
 """
 import json
 import os
@@ -14,7 +14,7 @@ import numpy as np
 
 from garments_cloth import border, daylight
 from garments_cut import smooth01
-from garments_tailor import Wardrobe
+from garments_tailor import Wardrobe, hidden_skin
 from garments_wear import WEAR
 from glb_pack import Glb, whole
 from parts import top_four
@@ -22,7 +22,8 @@ import rig
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, 'cache')
-POSES = ('Kata_Kamae_Loop', 0.), ('Kata_Horse_Loop', .6), ('Kata_FrontKick', .33)               # (clip of assets/animations.glb, second)
+# poses in which the light in the folds is measured, too: (clip of assets/animations.glb, second)
+POSES = ('Kata_Kamae_Loop', 0.), ('Kata_Horse_Loop', .6), ('Kata_FrontKick', .33)
 
 
 def sew(body, wear):
@@ -60,21 +61,28 @@ def light(w):
         m = bend(n, own, 0.)
         m /= np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-9)
         seen.append(daylight(bend(p, near), t, bend(at, own) + m * .001, m))
-    return np.split(.4 * np.mean(seen, 0) + .6 * np.max(seen, 0), np.cumsum([len(m['p']) for m in w.pieces])[:-1])
+    seen = np.split(.4 * np.mean(seen, 0) + .6 * np.max(seen, 0), np.cumsum([len(m['p']) for m in w.pieces])[:-1])
+    for m, v in zip(w.pieces, seen):                              # no dark specks: spread over the neighbours
+        i, j = np.concatenate([m['t'][:, [a, b]] for a in range(3) for b in range(3) if a != b]).T
+        many = np.maximum(np.bincount(i, minlength=len(v)), 1)
+        for _ in range(4):
+            v[:] = .5 * v + .5 * np.bincount(i, v[j], len(v)) / many
+    return seen
 
 
 def make(body, recipe, mark):
     """Sew the outfit of one fighter and write its cache."""
     w = sew(body, recipe['outfit']['wear'])
-    out, info = dict(mark=mark, covered=w.hidden_skin()), []
+    out, info = dict(mark=mark, covered=hidden_skin(body, w.pieces, not w.cloth['hood'][2]['down'])), []
     for k, (m, bright) in enumerate(zip(w.pieces, light(w))):
         edge = np.zeros(len(m['p']), bool)
         edge[np.unique(border(m['t']))] = True
         joints, four = top_four(m['w65'])
         low = smooth01((.62 - m['p'][:, 1]) / .50)
-        numbers = dict(p=m['p'].astype(np.float32), t=m['t'].astype(np.uint16), uv=m['uv'].astype(np.float32), n=np.round(m['n'] * 32767).astype(np.int16),
-                       open=np.round(bright * 255).astype(np.uint8), low=np.round(low * 255).astype(np.uint8), rim=(edge * 255).astype(np.uint8),
-                       joints=joints, weights=whole(four))
+        numbers = dict(p=m['p'].astype(np.float32), t=m['t'].astype(np.uint16), uv=m['uv'].astype(np.float32),
+                       n=np.round(m['n'] * 32767).astype(np.int16),
+                       open=np.round(bright * 255).astype(np.uint8), low=np.round(low * 255).astype(np.uint8),
+                       rim=(edge * 255).astype(np.uint8), joints=joints, weights=whole(four))
         out |= {f'{k}{a}': b for a, b in numbers.items()}
         info.append({a: b for a, b in m.items() if not isinstance(b, np.ndarray)})
     os.makedirs(CACHE, exist_ok=True)
@@ -95,5 +103,5 @@ if __name__ == '__main__':
         r = {**recipes[who], 'name': who}
         b = people.fit_body(r)
         wardrobe = make(b, r, garments.fingerprint(b, r))
-        print(f"  {sum(len(m['t']) for m in wardrobe.pieces)} triangles, {os.path.getsize(os.path.join(CACHE, who + '.npz')) // 1024} kB, "
-              f"{time.time() - t0:.0f} s", flush=True)
+        size = os.path.getsize(os.path.join(CACHE, who + '.npz')) // 1024
+        print(f"  {sum(len(m['t']) for m in wardrobe.pieces)} triangles, {size} kB, {time.time() - t0:.0f} s", flush=True)

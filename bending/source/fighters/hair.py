@@ -174,7 +174,7 @@ class Skull:
         neutral = base_mesh()[0]
         out = []
         for w, h in zip(way, height):
-            far, tri, share = shoot(np.array([0, h, .55]), w[None], neutral[self.tris])
+            _, tri, share = shoot(np.array([0, h, .55]), w[None], neutral[self.tris])
             out.append(share[0] @ self.person.design[self.tris[tri[0]]])
         return unit(np.array(out) - self.middle)
 
@@ -217,9 +217,11 @@ class Pile:
     def __init__(self):
         self.points, self.normals, self.uv, self.tris, self.count = [], [], [], [], 0
 
-    def sheet(self, p, uv, out, lean=1.2):
+    def sheet(self, p, uv, out, lean=1.2, both=False):
         """A grid of points (rows, columns, 3); rows run from the roots to the tips. out: which way is outside at every point; the
-        triangles are turned to face there and the shading leans to it, so that a pile of cards is lit like one soft body."""
+        triangles are turned to face there and the shading leans to it, so that a pile of cards is lit like one soft body.
+        both: a loose card that shows its back as well. It gets a second set of triangles with the same normals, because a
+        double-sided material would turn them round there: lit from inside the head, card tips draw a black outline."""
         r, c = p.shape[:2]
         k = np.arange(r * c).reshape(r, c)
         a, b, d, e = k[:-1, :-1].ravel(), k[:-1, 1:].ravel(), k[1:, :-1].ravel(), k[1:, 1:].ravel()
@@ -232,7 +234,7 @@ class Pile:
         self.points.append(q)
         self.normals.append(unit(vertex_normals(q, t) + lean * out))
         self.uv.append(uv.reshape(-1, 2))
-        self.tris.append(t + self.count)
+        self.tris.append((np.concatenate([t, t[:, ::-1]]) if both else t) + self.count)
         self.count += len(q)
 
     def part(self, person, name, occluders):
@@ -270,7 +272,7 @@ def combed(pile, skull, pole, lift=.005, around=44, along=9, wide=.24):
     p = skull.place(way, np.broadcast_to(rise, way.shape[:2]) + 0)
     edge = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p[0], axis=0), axis=1))]
     u = np.broadcast_to(np.round(edge[-1] / wide * 4) / 4 * edge / edge[-1], way.shape[:2])
-    pile.sheet(p, np.stack([u, np.broadcast_to(rows('long', t), u.shape)], -1), way)
+    pile.sheet(p, np.stack([u, np.broadcast_to(rows('long', t), u.shape)], -1), way, both=True)
 
 
 def tiers(pile, skull, whorl, length, lift, count=9, around=40, wide=.24, first=.04, seed=0, low=.0015, sweep=0., quiff=0.):
@@ -301,7 +303,7 @@ def tiers(pile, skull, whorl, length, lift, count=9, around=40, wide=.24, first=
         u = np.broadcast_to(np.maximum(np.round(edge[-1] / wide * 4), 1) / 4 * edge / max(edge[-1], 1e-6) + rng.random(),
                             way.shape[:2])
         v = np.broadcast_to(rows('tier', [[0.], [.5], [1.]]), u.shape)
-        pile.sheet(p, np.stack([u, v], -1), way, lean=5)
+        pile.sheet(p, np.stack([u, v], -1), way, lean=5, both=True)
 
 
 def shells(pile, skull, whorl, lifts, around=36, along=10, tile=.03):
@@ -337,7 +339,7 @@ def parted(pile, skull, pole, lift=.005, around=22, along=10, wide=.24):
         p = skull.place(way, np.broadcast_to(rise, way.shape[:2]) + 0)
         edge = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p[2], axis=0), axis=1))]
         u = np.broadcast_to(edge / wide + .3 * (sg > 0), way.shape[:2])
-        pile.sheet(p, np.stack([u, np.broadcast_to(rows('long', t), u.shape)], -1), way)
+        pile.sheet(p, np.stack([u, np.broadcast_to(rows('long', t), u.shape)], -1), way, both=True)
 
 
 def bun(pile, skull, pole, wide=.030, high=.026, seed=0, around=18, along=9):
@@ -417,7 +419,7 @@ def lashes(pile, person, upper=.0085, lower=.0042):
             u = (522 + q * 490) / SIZE
             uv = [np.stack([u, np.full(len(q), (top + base + (tip - base) * k) / SIZE)], 1) for k in (0, .5, 1)]
             soft = np.tile(unit(np.array([0, .35, 1.])), (3, len(q), 1))
-            pile.sheet(np.array(grid), np.array(uv), soft)
+            pile.sheet(np.array(grid), np.array(uv), soft, both=True)
 
 
 # ------------------------------------------------------------------------------------------------ a whole head of hair
@@ -465,5 +467,5 @@ def material(colour, seed):
     # high index, low factor: a gloss seen from the front, no grey rim at the edges
     shine = {'KHR_materials_ior': {'ior': 2.1},
              'KHR_materials_specular': {'specularFactor': .22, 'specularColorFactor': [.85, .74, .66]}}
-    return Material(color=file, orm=gloss, occlusion=True, occlusion_uv=1, alpha='MASK', cutoff=CUTOFF, double=True,
-                    extensions=shine, quality=95)
+    return Material(color=file, orm=gloss, occlusion=True, occlusion_uv=1, alpha='MASK', cutoff=CUTOFF, extensions=shine,
+                    quality=95)

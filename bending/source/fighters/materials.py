@@ -1,7 +1,8 @@
 """What the clothes are made of: scanned fabrics tinted with palette colours, leather, metal, and one sheet of trims per fighter.
 
-The scans (textures/, CC0) are neutral, so a colour in recipes.json decides what they look like. Trims, belts and straps share one picture,
-the trim sheet: strips that repeat along the band, with embroidery, seams and stitches as real relief. Everything is plain glTF.
+The scans (textures/, CC0) are neutral, so a colour in recipes.json decides what they look like. Trims, belts and straps share one
+picture, the trim sheet: strips that repeat along the band, with embroidery, seams and stitches as real relief. Everything is
+plain glTF.
 """
 import os
 from functools import lru_cache
@@ -12,13 +13,16 @@ from PIL import Image
 from parts import Material
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SIZE = {'wool': .270, 'felt': .274, 'linen': .271, 'twill': .266, 'cotton': .286, 'gauze': .160, 'leather': .300}    # metres per tile
+# metres per tile
+SIZE = {'wool': .270, 'felt': .274, 'linen': .271, 'twill': .266, 'cotton': .286, 'gauze': .160, 'leather': .300}
 GREY = .62                                                        # mean brightness of the tiles
-SHADE = .78                                                       # vertex colours of clean, open cloth: leaves room for worn, lighter edges
+# vertex colours of clean, open cloth: leaves room for worn, lighter edges
+SHADE = .78
 LENGTH = .24                                                      # metres along a trim before its picture repeats
-STRIPS = {'collar': .044, 'edge': .040, 'hem': .030, 'belt': .050, 'strap': .042}                                   # widths in metres
-METALS = {'iron': ((.075, .073, .072), .60), 'steel': ((.56, .57, .58), .36), 'brass': ((.72, .52, .24), .40), 'gold': ((.93, .66, .28), .33),
-          'silver': ((.46, .46, .45), .38), 'bronze': ((.50, .33, .19), .46)}
+# widths in metres
+STRIPS = {'collar': .044, 'edge': .040, 'hem': .030, 'belt': .050, 'strap': .042}
+METALS = {'iron': ((.075, .073, .072), .60), 'steel': ((.56, .57, .58), .36), 'brass': ((.72, .52, .24), .40),
+          'gold': ((.93, .66, .28), .33), 'silver': ((.46, .46, .45), .38), 'bronze': ((.50, .33, .19), .46)}
 
 
 def linear(colour):
@@ -50,8 +54,9 @@ def fabric(tile, colour, sheen=.35, relief=1.):
     """Woven cloth in a palette colour; the sheen is the soft fuzz of its fibres seen against the light."""
     base = linear(colour) / GREY / SHADE
     fuzz = np.clip(linear(colour) * .5 + .04, 0, 1)
-    return Material(base=(*np.minimum(base, 1), 1.), color=picture(tile, 'color'), normal=picture(tile, 'normal'), orm=picture(tile, 'orm'), normal_scale=relief,
-                    double=True, extensions={'KHR_materials_sheen': {'sheenColorFactor': [round(float(v) * sheen / .35, 4) for v in fuzz], 'sheenRoughnessFactor': .6}})
+    soft = {'sheenColorFactor': [round(float(v) * sheen / .35, 4) for v in fuzz], 'sheenRoughnessFactor': .6}
+    return Material(base=(*np.minimum(base, 1), 1.), color=picture(tile, 'color'), normal=picture(tile, 'normal'),
+                    orm=picture(tile, 'orm'), normal_scale=relief, double=True, extensions={'KHR_materials_sheen': soft})
 
 
 # leather and trims at full strength would shine white where the light comes from behind
@@ -59,8 +64,9 @@ SOFT = {'KHR_materials_specular': {'specularFactor': .5}}
 
 
 def leather(colour, relief=1.):
-    return Material(base=(*np.minimum(linear(colour) / GREY / SHADE, 1), 1.), color=picture('leather', 'color'), normal=picture('leather', 'normal'),
-                    orm=picture('leather', 'orm'), normal_scale=relief, double=True, extensions=SOFT)
+    return Material(base=(*np.minimum(linear(colour) / GREY / SHADE, 1), 1.), color=picture('leather', 'color'),
+                    normal=picture('leather', 'normal'), orm=picture('leather', 'orm'), normal_scale=relief, double=True,
+                    extensions=SOFT)
 
 
 def noise(n, scale, seed):
@@ -86,18 +92,21 @@ def metal(kind, n=512):
     tone = np.clip(1 - .22 * np.clip(spots, 0, 1.5) - .10 * np.clip(-dents, 0, 1) + .10 * lines + .04 * grain, .4, 1.1)
     rr = np.clip(rough + .16 * np.clip(spots, -.5, 1.4) + .05 * grain - .12 * lines, .15, .95)
     orm = np.stack([np.ones((n, n)), rr, np.ones((n, n))], -1)
-    return Material(base=(*np.minimum(np.array(colour) / SHADE, 1), 1.), color=image(srgb(np.repeat(tone[..., None], 3, 2) / 1.1)), normal=relief_picture(height, .55),
-                    orm=image(orm), metallic=1., double=True, quality=84)
+    return Material(base=(*np.minimum(np.array(colour) / SHADE, 1), 1.),
+                    color=image(srgb(np.repeat(tone[..., None], 3, 2) / 1.1)),
+                    normal=relief_picture(height, .55), orm=image(orm), metallic=1., double=True, quality=84)
 
 
 def lacquer(colour, n=512):
     """Many thin coats of lacquer over leather or iron: deep and glossy, with a few chips and rubbed spots."""
     spots, grain = noise(n, 22, 8), noise(n, 170, 9)
     chips = np.clip((noise(n, 40, 10) - 1.05) * 5, 0, 1)
-    tone = np.clip(1 + .05 * spots, .8, 1.1)[..., None] * (1 - chips[..., None]) + chips[..., None] * np.array([.30, .26, .22]) / np.maximum(linear(colour), .05) * .4
+    tone = (np.clip(1 + .05 * spots, .8, 1.1)[..., None] * (1 - chips[..., None])
+            + chips[..., None] * np.array([.30, .26, .22]) / np.maximum(linear(colour), .05) * .4)
     orm = np.stack([np.ones((n, n)), np.clip(.42 + .10 * spots + .4 * chips, .2, 1), np.zeros((n, n))], -1)
-    return Material(base=(*np.minimum(linear(colour) / SHADE, 1), 1.), color=image(srgb(tone / 1.1)), normal=relief_picture(grain * .12 + spots * .3 - chips * 1.2, .5), orm=image(orm), double=True,
-                    quality=84, extensions={'KHR_materials_clearcoat': {'clearcoatFactor': .55, 'clearcoatRoughnessFactor': .22}})
+    return Material(base=(*np.minimum(linear(colour) / SHADE, 1), 1.), color=image(srgb(tone / 1.1)), orm=image(orm), double=True,
+                    normal=relief_picture(grain * .12 + spots * .3 - chips * 1.2, .5), quality=84,
+                    extensions={'KHR_materials_clearcoat': {'clearcoatFactor': .55, 'clearcoatRoughnessFactor': .22}})
 
 
 def image(a):
@@ -125,36 +134,43 @@ def spiral(x, y, r, start, turns, shrink=.24, n=40):
 def bezier(a, b, c, d, n=14):
     """A soft curve from a to d; b and c pull it."""
     t = np.linspace(0, 1, n)[:, None]
-    return (1 - t) ** 3 * np.array(a) + 3 * t * (1 - t) ** 2 * np.array(b) + 3 * t ** 2 * (1 - t) * np.array(c) + t ** 3 * np.array(d)
+    a, b, c, d = np.array([a, b, c, d], float)
+    return (1 - t) ** 3 * a + 3 * t * (1 - t) ** 2 * b + 3 * t ** 2 * (1 - t) * c + t ** 3 * d
 
 
 def motif(name, w):
-    """Embroidery as lines (points in metres along x and across y, 0 .. w) with their thickness: [(line, width)], repeating every LENGTH."""
+    """Embroidery as lines (points in metres along x and across y, 0 .. w) with their thickness: [(line, width)]. It repeats every
+    LENGTH."""
     out = []
     if name == 'wave':                                            # curling crests, one after the other, over a calm line
         for k in range(5):
             x, p = (k + .55) * LENGTH / 5, LENGTH / 5
             curl = spiral(x, w * .52, w * .27, np.radians(205), 1.35, .20)
             rise = np.c_[np.linspace(x - p * .78, curl[0, 0], 12), w * (.17 + .27 * np.linspace(0, 1, 12) ** 2.2)]
-            out += [(np.r_[rise, curl[1:]], .0020), (np.c_[np.linspace(x - .30 * p, x + .42 * p, 14), w * (.15 + .05 * np.sin(np.linspace(0, np.pi, 14)))], .0012)]
-    elif name == 'flame':                                         # tongues that lean over at their tip, a small one between two tall ones
+            low = np.c_[np.linspace(x - .30 * p, x + .42 * p, 14), w * (.15 + .05 * np.sin(np.linspace(0, np.pi, 14)))]
+            out += [(np.r_[rise, curl[1:]], .0020), (low, .0012)]
+    # tongues that lean over at their tip, a small one between two tall
+    elif name == 'flame':
         for k in range(6):
             p = LENGTH / 6
             for x, wide, tall in (((k + .5) * p, .86, .80), ((k + .5) * p, .44, .46), ((k + 1.) * p, .30, .34)):
                 at = lambda a, b, x=x, wide=wide, tall=tall: (x + a * wide * p, w * (.13 + b * tall))
-                left, right = bezier(at(-.50, 0), at(-.72, .42), at(.02, .50), at(.26, 1)), bezier(at(.26, 1), at(.16, .62), at(.62, .40), at(.44, 0))
+                left = bezier(at(-.50, 0), at(-.72, .42), at(.02, .50), at(.26, 1))
+                right = bezier(at(.26, 1), at(.16, .62), at(.62, .40), at(.44, 0))
                 out.append((np.r_[left, right[1:]], .0013 + .0007 * (wide > .8)))
     elif name == 'mountain':                                      # two ranges, one behind the other
         for k in range(6):
             x, p = (k + .5) * LENGTH / 6, LENGTH / 6
-            out += [(np.array([[x - p / 2, w * .20], [x, w * .74], [x + p / 2, w * .20]]), .0022), (np.array([[x - p * .20, w * .20], [x, w * .44], [x + p * .20, w * .20]]), .0014),
+            out += [(np.array([[x - p / 2, w * .20], [x, w * .74], [x + p / 2, w * .20]]), .0022),
+                    (np.array([[x - p * .20, w * .20], [x, w * .44], [x + p * .20, w * .20]]), .0014),
                     (np.array([[x + p * .22, w * .66], [x + p / 2, w * .40], [x + p * .78, w * .66]]), .0012)]
     elif name == 'wind':                                          # gusts that roll up at their end
         for k in range(4):
             x, p, up = (k + .5) * LENGTH / 4, LENGTH / 4, 1 if k % 2 else -1
             curl = spiral(x + .10 * p, 0, w * .23, np.radians(265), 1.2, .22)
             tail = np.c_[np.linspace(x - .62 * p, curl[0, 0], 12), curl[0, 1] + w * .05 * np.sin(np.linspace(0, 2 * np.pi, 12))]
-            a, b = np.r_[tail, curl[1:]], np.c_[np.linspace(x - .30 * p, x + .52 * p, 12), w * .33 + w * .04 * np.sin(np.linspace(0, 2 * np.pi, 12))]
+            a = np.r_[tail, curl[1:]]
+            b = np.c_[np.linspace(x - .30 * p, x + .52 * p, 12), w * .33 + w * .04 * np.sin(np.linspace(0, 2 * np.pi, 12))]
             out += [(np.c_[a[:, 0], w * .5 + up * a[:, 1]], .0017), (np.c_[b[:, 0], w * .5 + up * b[:, 1] * .85], .0011)]
     else:                                                         # stone: a square meander
         for k in range(8):
@@ -221,7 +237,8 @@ def trims(look, n=1024):
         if k in ('belt', 'strap'):
             c, g, r = leather_
             wear = np.clip(1 - edge / .0035, 0, 1) ** 2
-            colour[s] = hide * c[s] ** .8 * (1 - .35 * np.exp(-((edge - .0042) / .0016) ** 2))[..., None] * (1 + .9 * wear[..., None])
+            fold = .35 * np.exp(-((edge - .0042) / .0016) ** 2)
+            colour[s] = hide * c[s] ** .8 * (1 - fold)[..., None] * (1 + .9 * wear[..., None])
             slopes[s], rough[s] = g[s] * .9, np.clip(r[s] * .95 + .10 * wear, .3, 1)
             sew = np.maximum(stitches(x, y, .0052), stitches(x, y, w - .0052))
             groove = np.exp(-((edge - .0052) / .0011) ** 2) * .9
@@ -239,7 +256,8 @@ def trims(look, n=1024):
         d, way = distance_to(lines, x, y) if lines else (np.full(x.shape, 1.), np.zeros(x.shape))
         inside = np.clip(.5 - d * px, 0, 1)
         dome = np.sqrt(np.clip(-d / .0011, 0, 1))
-        satin = np.sin(2 * np.pi * (x * np.cos(way + 1.1) + y * np.sin(way + 1.1)) / .00115)      # single threads, slanting across the line
+        # threads, slanting across the line
+        satin = np.sin(2 * np.pi * (x * np.cos(way + 1.1) + y * np.sin(way + 1.1)) / .00115)
         height[s] = -.8 * np.exp(-((edge - .0032) / .0012) ** 2) + sew * 1.3 + inside * (1.1 + 1.5 * dome + .42 * satin)
         mask = np.maximum(inside, np.clip(sew * 1.8, 0, 1) * .85)[..., None]
         colour[s] = colour[s] * (1 - mask) + thread * (.88 + .16 * satin * inside)[..., None] * mask
@@ -249,8 +267,8 @@ def trims(look, n=1024):
         metallic[s] = inside * shiny
     orm = np.stack([np.ones((n, n)), rough, metallic], -1)
     top = max(1., float(np.percentile(colour, 99.7)) / .92)
-    return Material(base=(*[min(top / SHADE, 1.)] * 3, 1.), color=image(srgb(colour / max(top, SHADE))), normal=relief_picture(height, .55, slopes), orm=image(orm), metallic=1., double=True,
-                    extensions=SOFT)
+    return Material(base=(*[min(top / SHADE, 1.)] * 3, 1.), color=image(srgb(colour / max(top, SHADE))),
+                    normal=relief_picture(height, .55, slopes), orm=image(orm), metallic=1., double=True, extensions=SOFT)
 
 
 def place(piece, tile_of):
@@ -265,8 +283,9 @@ def place(piece, tile_of):
 def table(look):
     """The materials of an outfit, and which scan each of them uses."""
     (coat, coat_colour), (under, under_colour), (wrap, wrap_colour) = look['coat'], look['under'], look['wrap']
-    m = {'coat': fabric(coat, coat_colour, look.get('sheen', .35)), 'under': fabric(under, under_colour, .22), 'leather': leather(look['leather']),
-         'trim': trims(look), 'wrap': fabric(wrap, wrap_colour, .2), 'metal': metal(look['metal'])}
+    m = {'coat': fabric(coat, coat_colour, look.get('sheen', .35)), 'under': fabric(under, under_colour, .22),
+         'leather': leather(look['leather']), 'trim': trims(look), 'wrap': fabric(wrap, wrap_colour, .2),
+         'metal': metal(look['metal'])}
     if 'guard' in look:
         m['guard'] = lacquer(look['guard'])
     return m, {'coat': coat, 'under': under, 'leather': 'leather', 'wrap': wrap}

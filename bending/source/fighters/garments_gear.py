@@ -14,7 +14,8 @@ FLOOR = -.00953                                                   # where the so
 
 
 def grid_mesh(g, uv, closed=False, flip=False):
-    """(rows, columns, 3) and uv of the same shape -> points, triangles, uv. closed: the last column meets the first (repeat it)."""
+    """(rows, columns, 3) and uv of the same shape -> points, triangles, uv. closed: the last column meets the first (repeat
+    it)."""
     nr, nc = g.shape[:2]
     i = np.arange(nr * nc).reshape(nr, nc)
     q = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4)
@@ -37,8 +38,9 @@ def join(meshes):
 
 
 def sweep(path, ups, profile, uv_across, closed=False, scale=None, length0=0., stretch=1.):
-    """A band along a line. path (n, 3), ups (n, 3): the way out of the body. profile (m, 2): (across, out) in metres, running so that the
-    outside is on its left. uv: u along the band in metres, v = uv_across (m,). closed: a ring, whose first point is not repeated."""
+    """A band along a line. path (n, 3), ups (n, 3): the way out of the body. profile (m, 2): (across, out) in metres, running so
+    that the outside is on its left. uv: u along the band in metres, v = uv_across (m,). closed: a ring, whose first point is not
+    repeated."""
     p = np.concatenate([path, path[:1]]) if closed else path
     up = np.concatenate([ups, ups[:1]]) if closed else ups
     if closed:
@@ -57,20 +59,22 @@ def sweep(path, ups, profile, uv_across, closed=False, scale=None, length0=0., s
 
 
 def strap_profile(width, thick, crown=.0008, lip=.0022, inside=True):
-    """Cross-section of a leather strap, from its lower to its upper edge over the outside: rounded edges, slightly domed. Returns the
-    profile and where each point lies across the strap (0 .. 1)."""
+    """Cross-section of a leather strap, from its lower to its upper edge over the outside: rounded edges, slightly domed. Returns
+    the profile and where each point lies across the strap (0 .. 1)."""
     w = width / 2
-    pts = [(-w + .001, 0), (-w - .0004, thick * .45), (-w + lip * .55, thick * .96), (-w * .45, thick + crown), (w * .45, thick + crown),
-           (w - lip * .55, thick * .96), (w + .0004, thick * .45), (w - .001, 0)]
+    pts = [(-w + .001, 0), (-w - .0004, thick * .45), (-w + lip * .55, thick * .96), (-w * .45, thick + crown),
+           (w * .45, thick + crown), (w - lip * .55, thick * .96), (w + .0004, thick * .45), (w - .001, 0)]
     p = np.array(pts if inside else pts[1:-1])
     return p, np.clip((p[:, 0] + w) / width, 0, 1)
 
 
 # ------------------------------------------------------------------------------------------------ boots
 
-def boot(form, side, top=.405, leather=.0055, columns=32, shaft_rows=20, heel_rows=10, foot_rows=10, slack=.004, mouth=.010, toe=.012):
-    """The upper of a boot as rings from below the knee down the shaft, fanning around the heel, to the round toe cap: (rows, columns, 3).
-    Column 0 runs down the back, under the heel and along the sole. slack: looseness of the shaft, mouth: extra width at its top."""
+def boot(form, side, top=.405, leather=.0055, columns=32, shaft_rows=20, heel_rows=10, foot_rows=10, slack=.004, mouth=.010,
+         toe=.012):
+    """The upper of a boot as rings from below the knee down the shaft, fanning around the heel, to the round toe cap: (rows,
+    columns, 3). Column 0 runs down the back, under the heel and along the sole. slack: looseness of the shaft, mouth: extra width
+    at its top."""
     j = form.j
     ankle, ball, knee = j['foot_' + side], j['ball_' + side], j['calf_' + side]
     sg = 1 if side == 'l' else -1
@@ -86,9 +90,11 @@ def boot(form, side, top=.405, leather=.0055, columns=32, shaft_rows=20, heel_ro
     for a in np.radians(np.linspace(6, 90, heel_rows)):
         inward = -ahead * np.cos(a) - np.array([0, np.sin(a), 0])
         side_shift = across * drift * .15 * np.sin(a)
-        planes.append((crease + inward * mix(.062, .050, a / (np.pi / 2)) + side_shift, ahead * np.sin(a) - np.array([0, np.cos(a), 0]), inward))
+        planes.append((crease + inward * mix(.062, .050, a / (np.pi / 2)) + side_shift,
+                       ahead * np.sin(a) - np.array([0, np.cos(a), 0]), inward))
     for t in np.linspace(0, 1, foot_rows + 1)[1:]:
-        planes.append((base + ahead * mix(.052, tip - .012, t) + across * drift * mix(.15, 1, t) + [0, mix(.050, .021, t ** .6), 0], ahead, np.array([0, -1., 0])))
+        planes.append((base + ahead * mix(.052, tip - .012, t) + across * drift * mix(.15, 1, t) +
+                       [0, mix(.050, .021, t ** .6), 0], ahead, np.array([0, -1., 0])))
     ang = np.linspace(0, 2 * np.pi, columns, endpoint=False)
     n0 = shaft_rows
     r, d = map(np.array, zip(*[form.ring(p, w, e, columns, 'leg_' + side, i >= n0, .17) for i, (p, w, e) in enumerate(planes)]))
@@ -104,7 +110,8 @@ def boot(form, side, top=.405, leather=.0055, columns=32, shaft_rows=20, heel_ro
         box = ((np.abs(np.sin(ang)) / wide) ** 5 + (np.abs(np.cos(ang)) / deep) ** 5) ** -.2
         r[i] = np.where(np.cos(ang) > 0, np.maximum(r[i], mix(r[i], box, min(1, k[i] / 3))), r[i])
     y = mid[:, 1]
-    r = r + leather + (slack * smooth01((y - .15) / .10) + mouth * smooth01((y - top + .10) / .10))[:, None] * (np.arange(len(r)) < n0)[:, None]
+    loose = slack * smooth01((y - .15) / .10) + mouth * smooth01((y - top + .10) / .10)
+    r = r + leather + loose[:, None] * (np.arange(len(r)) < n0)[:, None]
     g = mid[:, None] + d * r[..., None]
     way, last = ahead, g[-1]
     high = np.clip((.040 - last[:, 1].max()), 0, .02)             # room above the toes
@@ -137,8 +144,8 @@ def sole(g, info, thick=.0135, lip=.003, columns=30):
     for _ in range(2):
         r = (np.roll(r, 1) + 2 * r + np.roll(r, -1)) / 4
     ring = lambda grow, y: c * [1, 0, 1] + (f * np.cos(a)[:, None] + s * np.sin(a)[:, None]) * (r + grow)[:, None] + [0, y, 0]
-    m = np.array([ring(-.012, FLOOR + thick + .001), ring(lip * .7, FLOOR + thick + .001), ring(lip, FLOOR + thick - .003), ring(lip * .8, FLOOR + .003),
-                  ring(0, FLOOR), ring(-r * .55, FLOOR), ring(-r * .999, FLOOR)])
+    m = np.array([ring(-.012, FLOOR + thick + .001), ring(lip * .7, FLOOR + thick + .001), ring(lip, FLOOR + thick - .003),
+                  ring(lip * .8, FLOOR + .003), ring(0, FLOOR), ring(-r * .55, FLOOR), ring(-r * .999, FLOOR)])
     m = np.concatenate([m, m[:, :1]], 1)
     u = np.r_[0, np.cumsum(np.linalg.norm(np.diff(m[1], axis=0), axis=1))]
     v = np.r_[0, np.cumsum(np.linalg.norm(np.diff(m[:, 0], axis=0), axis=1))]
@@ -162,7 +169,8 @@ def sash(points, tris, centre, low, high, columns=52, seed=3, thick=.004, deep=.
     r = np.random.default_rng(seed)
     rows = 13
     v = np.linspace(0, 1, rows)
-    rr = np.array([around(points, tris, centre * [1, 0, 1] + [0, y, 0], [0, 1, 0], [0, 0, 1], columns)[0] for y in mix(low, high, v)])
+    rr = np.array([around(points, tris, centre * [1, 0, 1] + [0, y, 0], [0, 1, 0], [0, 0, 1], columns)[0]
+                   for y in mix(low, high, v)])
     _, d, a = around(points, tris, centre * [1, 0, 1] + [0, low, 0], [0, 1, 0], [0, 0, 1], columns)
     base = np.maximum(bulge(rr, a), 0)
     base = .35 * base + .65 * base.max(0)
@@ -182,25 +190,16 @@ def sash(points, tris, centre, low, high, columns=52, seed=3, thick=.004, deep=.
 
 
 def belt(points, tris, centre, y, width, thick=.0045, n=60, gap=.001, axis=(0, 1., 0)):
-    """A leather belt pulled tight around the body (at height y) or a limb (at `centre`, across its axis). Returns the mesh, its middle
-    line and the ways out."""
+    """A leather belt pulled tight around the body (at height y) or a limb (at `centre`, across its axis). Returns the mesh, its
+    middle line and the ways out."""
     centre = np.asarray(centre, float) if y is None else centre * [1, 0, 1] + [0, y, 0]
     line, ways = girdle(points, tris, centre, axis, [0, 0, 1], width, gap, n)
     prof, v = strap_profile(width, thick, inside=False)
     return orient(sweep(line, ways, prof, v, closed=True), centre), line, ways
 
 
-def strap(points, tris, line, ways, width, thick=.0045, gap=.0006, smooth=40, inside=False):
-    """A strap laid onto whatever is worn, along a rough line."""
-    path = lay(points, tris, line, ways, gap, smooth)
-    for _ in range(3):
-        path[1:-1] = (path[:-2] + 2 * path[1:-1] + path[2:]) / 4
-    prof, v = strap_profile(width, thick, inside=inside)
-    m = sweep(path, ways, prof, v)
-    return orient(m, np.repeat((path - ways * .05)[None], len(prof), 0).reshape(-1, 3)), path
-
-
-def wraps(form, points, tris, side, start, end, turns, width=.030, thick=.0016, columns=18, seed=0, gap=.0070, part=('lowerarm', 'hand')):
+def wraps(form, points, tris, side, start, end, turns, width=.030, thick=.0016, columns=18, seed=0, gap=.0070,
+          part=('lowerarm', 'hand')):
     """A bandage wound around a limb from `start` to `end` (shares of the bone), every turn over the edge of the one before."""
     r = np.random.default_rng(seed + (side == 'r'))
     a, b = form.j[f'{part[0]}_{side}'], form.j[f'{part[1]}_{side}']
@@ -208,10 +207,11 @@ def wraps(form, points, tris, side, start, end, turns, width=.030, thick=.0016, 
     ref = unit(np.cross(axis, [0, 0, 1.]))
     n = turns * columns + 1
     ang = np.linspace(0, 2 * np.pi * turns, n)
-    s = mix(start, end, np.linspace(0, 1, n)) + np.interp(ang / 2 / np.pi, np.arange(turns + 2), r.uniform(-.012, .012, turns + 2))
+    s = mix(start, end, np.linspace(0, 1, n)) + np.interp(ang / 2 / np.pi, np.arange(turns + 2),
+                                                          r.uniform(-.012, .012, turns + 2))
     d = np.cos(ang)[:, None] * ref + np.sin(ang)[:, None] * np.cross(axis, ref)
     centre = mix(a, b, s[:, None])
-    rad, _ = rays(points, tris, centre, d, .14, last=True)
+    rad, _ = rays(points, tris, centre, d, .12, last=True)
     rad = np.where(np.isnan(rad), np.nanmedian(rad), rad)
     for _ in range(6):
         rad[1:-1] = np.maximum((rad[:-2] + rad[2:]) / 2, rad[1:-1] * .6 + (rad[:-2] + rad[2:]) * .2)
@@ -239,7 +239,8 @@ def around(points, tris, centre, axis, ref, n, reach=.27):
 
 
 def girdle(points, tris, centre, axis, ref, height, gap, n=64, taut=1., soft=2):
-    """The line of a tight belt around whatever is worn: (n, 3) points and (n, 3) outward directions. height: how tall the belt is."""
+    """The line of a tight belt around whatever is worn: (n, 3) points and (n, 3) outward directions. height: how tall the belt
+    is."""
     axis = unit(np.asarray(axis, float))
     rr = []
     for h in np.linspace(-.5, .5, 5) * height * .9:
@@ -254,26 +255,10 @@ def girdle(points, tris, centre, axis, ref, height, gap, n=64, taut=1., soft=2):
     return line, unit(np.cross(way, axis))
 
 
-def lay(points, tris, line, ways, gap, smooth=6, lift=.12):
-    """Put a line onto the outermost surface: every point is moved along its way until it rests on what is below, then pulled taut."""
-    n = len(line)
-    r, _ = rays(points, tris, line + ways * lift, -ways, lift * 2.2)
-    d = lift - np.where(np.isnan(r), lift, r)
-    need = d + gap
-    h = need.copy()
-    for _ in range(smooth):                                       # a strap spans hollows: rise to the straight line between its high places
-        s = h.copy()
-        s[1:-1] = (h[:-2] + h[2:]) / 2
-        h = np.maximum(need, s)
-    return line + ways * h[:, None]
-
-
-# ------------------------------------------------------------------------------------------------ plates, guards, bags
-
 def shell(points, tris, frames, angles, lift, thick=.003, tuck=.007, reach=.2, closed=False, dip=None):
-    """A stiff sheet bent around a limb, over whatever is worn. frames: (centre, axis, way out) of every row; angles: its columns, turning
-    around the axis from the way out; lift (rows,): how far it stands off; dip (columns,): moves the columns along the axis.
-    Returns the mesh and the grid of its outside."""
+    """A stiff sheet bent around a limb, over whatever is worn. frames: (centre, axis, way out) of every row; angles: its columns,
+    turning around the axis from the way out; lift (rows,): how far it stands off; dip (columns,): moves the columns along the
+    axis. Returns the mesh and the grid of its outside."""
     way = np.array([np.cos(angles)[:, None] * o + np.sin(angles)[:, None] * np.cross(a, o) for _, a, o in frames])
     centre, axis = np.array([f[0] for f in frames]), np.array([f[1] for f in frames])
     r, _ = rays(points, tris, centre[:, None], way, reach, last=True)
@@ -309,7 +294,8 @@ def sheet(g, centre, thick, tuck, closed=False):
 
 
 def along(form, part, side, start, end, rows, out=None):
-    """Frames down a limb, for `shell`: from `start` to `end` (shares of the bone). out: which way column 0 looks, the outside by default."""
+    """Frames down a limb, for `shell`: from `start` to `end` (shares of the bone). out: which way column 0 looks, the outside by
+    default."""
     a, b = form.j[f'{part[0]}_{side}'], form.j[f'{part[1]}_{side}']
     axis = unit(b - a)
     out = np.array([1. if side == 'l' else -1., .25, 0]) if out is None else np.asarray(out, float)
@@ -320,9 +306,11 @@ def along(form, part, side, start, end, rows, out=None):
 def bracer(form, points, tris, side, start=.36, end=.95, gap=.0075, thick=.003, bead=.0022, columns=18):
     """A tube of stiff leather around the forearm with thicker rims, a little wider at both ends."""
     k = np.array([0, .025, .05, .075, .28, .52, .76, .925, .95, .975, 1.])
-    lift = gap + np.interp(k, [0, .03, .062, .12, .88, .938, .97, 1], [bead * .8, bead, 0, 0, 0, 0, bead, bead * .8]) + .0025 * np.abs(2 * k - 1) ** 6
+    rims = np.interp(k, [0, .03, .062, .12, .88, .938, .97, 1], [bead * .8, bead, 0, 0, 0, 0, bead, bead * .8])
+    lift = gap + rims + .0025 * np.abs(2 * k - 1) ** 6
     turn = np.linspace(0, 2 * np.pi, columns, endpoint=False)
-    return shell(points, tris, along(form, ('lowerarm', 'hand'), side, mix(start, end, k), None, 0), turn, lift, thick, reach=.12, closed=True)
+    return shell(points, tris, along(form, ('lowerarm', 'hand'), side, mix(start, end, k), None, 0), turn, lift, thick, reach=.12,
+                 closed=True)
 
 
 def plate(points, tris, frames, spread, lift=.002, thick=.0028, columns=9, taper=.75, dish=.0012):
@@ -338,8 +326,10 @@ def plate(points, tris, frames, spread, lift=.002, thick=.0028, columns=9, taper
     return sheet(g, np.repeat(np.array([f[0] for f in frames])[:, None], columns, 1), thick, .006), g
 
 
-def lames(form, points, tris, side, count=3, start=-.052, long=.064, lap=.016, spread=76, gap=.004, thick=.0036, columns=13, rows=5, dip=.016, flare=.004):
-    """A shoulder guard: curved plates over the shoulder and down the arm, each lying over the next one. Top plate first: [(mesh, grid)]."""
+def lames(form, points, tris, side, count=3, start=-.052, long=.064, lap=.016, spread=76, gap=.004, thick=.0036, columns=13,
+          rows=5, dip=.016, flare=.004):
+    """A shoulder guard: curved plates over the shoulder and down the arm, each lying over the next one. Top plate first: [(mesh,
+    grid)]."""
     a, sg = form.j['upperarm_' + side], 1. if side == 'l' else -1.
     down, level = unit(form.j['lowerarm_' + side] - a), unit(np.array([sg, -.12, 0]))
     turn, out = np.radians(np.linspace(-spread, spread, columns)), []
@@ -356,7 +346,8 @@ def lames(form, points, tris, side, count=3, start=-.052, long=.064, lap=.016, s
 
 
 def pouch(size=(.082, .098, .030), columns=11, rows=8):
-    """A small leather bag with a flap, hanging from y = 0: x along the belt, y up, z out. Returns the bag, the flap and where its stud sits."""
+    """A small leather bag with a flap, hanging from y = 0: x along the belt, y up, z out. Returns the bag, the flap and where its
+    stud sits."""
     w, h, d = size
     a = np.linspace(0, np.pi, columns)
     t = np.linspace(0, 1, rows)[:, None]
@@ -367,10 +358,12 @@ def pouch(size=(.082, .098, .030), columns=11, rows=8):
     g = np.concatenate([g, (g[-1:] * [1, 1, 0]) + [0, 0, .002]])
     bag = orient(grid_mesh(g, np.stack([g[..., 0] + g[..., 2] * np.sign(g[..., 0]), g[..., 1]], -1)), np.array([0, -h / 2, 0]))
     k = np.linspace(-1, 1, 9)
-    path = np.array([[-.004, .004], [.004, d * .45], [-.002, d * .80], [-.20 * h, d * 1.10], [-.42 * h, d * 1.18], [-.55 * h, d * 1.17]])
+    path = np.array([[-.004, .004], [.004, d * .45], [-.002, d * .80], [-.20 * h, d * 1.10], [-.42 * h, d * 1.18],
+                     [-.55 * h, d * 1.17]])
     path = curve(np.c_[path, 0 * path[:, 0]], 9)[:, :2]
     s = np.linspace(0, 1, len(path))[:, None]
-    f = np.stack([k * w / 2 * (1.06 - .10 * s ** 3), path[:, :1] - .10 * h * s ** 2 * (1 - np.abs(k) ** 2.2) * 1., path[:, 1:] * (1 - .30 * np.abs(k) ** 5)], -1)
+    f = np.stack([k * w / 2 * (1.06 - .10 * s ** 3), path[:, :1] - .10 * h * s ** 2 * (1 - np.abs(k) ** 2.2) * 1.,
+                  path[:, 1:] * (1 - .30 * np.abs(k) ** 5)], -1)
     return bag, sheet(f, np.broadcast_to([0, -h / 2, 0], f.shape), .0026, .005), np.array([0, f[-2, 4, 1] + .004, f[-2, 4, 2]])
 
 
@@ -378,7 +371,8 @@ def blob(size, sides=10, rows=7):
     """A soft knot: a rounded lump around the origin."""
     a, b = np.linspace(0, 2 * np.pi, sides + 1), np.linspace(-np.pi / 2, np.pi / 2, rows)[:, None]
     soft = lambda q: np.sign(q) * np.abs(q) ** .75
-    g = np.stack([soft(np.cos(b)) * soft(np.cos(a)), soft(np.cos(b)) * soft(np.sin(a)), np.broadcast_to(np.sin(b), (rows, sides + 1))], -1)
+    g = np.stack([soft(np.cos(b)) * soft(np.cos(a)), soft(np.cos(b)) * soft(np.sin(a)),
+                  np.broadcast_to(np.sin(b), (rows, sides + 1))], -1)
     g = g[..., [0, 2, 1]] * np.asarray(size) / 2 * (1 + .06 * np.sin(5 * a + 4 * b))[..., None]
     return orient(grid_mesh(g, np.stack(np.broadcast_arrays(a * size[0] / 2, b * size[1] / 2), -1), True), np.zeros(3))
 
@@ -391,18 +385,21 @@ def medallion(radius=.017, thick=.0045, sides=16):
     return orient(grid_mesh(g, g[..., :2].copy(), True), np.array([0, -radius, -.02]))
 
 
-def palm(body, side, lift=.0018, goal=200):
+def palm(body, side, lift=.0028, goal=260):
     """Fingerless hand wraps: a copy of the skin of the palm and the back of the hand, just above it, with that skin's weights."""
-    j = {b: body.design_world[N[f'{b}_{side}'], :3, 3] for b in ('hand', 'thumb_01', 'thumb_02', 'index_01', 'middle_01', 'ring_01', 'pinky_01')}
+    j = {b: body.design_world[N[f'{b}_{side}'], :3, 3] for b in ('hand', 'thumb_01', 'thumb_02', 'index_01', 'middle_01',
+                                                                 'ring_01', 'pinky_01')}
     p = body.design + body.design_normals * lift
     axis = unit(j['middle_01'] - j['hand'])
     spread = unit(j['pinky_01'] - j['index_01'])
     s = (p - j['hand']) @ axis
-    knuckles = np.interp((p - j['index_01']) @ spread, [(j[b] - j['index_01']) @ spread for b in ('index_01', 'middle_01', 'ring_01', 'pinky_01')],
+    knuckles = np.interp((p - j['index_01']) @ spread, [(j[b] - j['index_01']) @ spread
+                                                        for b in ('index_01', 'middle_01', 'ring_01', 'pinky_01')],
                          [(j[b] - j['hand']) @ axis for b in ('index_01', 'middle_01', 'ring_01', 'pinky_01')])
     thumb = unit(j['thumb_02'] - j['thumb_01'])
     digit = body.full_weights[:, [N[b] for b in N if b.startswith('thumb') and b.endswith('_' + side)]].sum(1)
-    f = np.minimum(np.minimum(knuckles + .006 - s, s + .030), np.where(digit > .25, .60 * np.linalg.norm(j['thumb_02'] - j['thumb_01']) - (p - j['thumb_01']) @ thumb, 1))
+    left = .60 * np.linalg.norm(j['thumb_02'] - j['thumb_01']) - (p - j['thumb_01']) @ thumb
+    f = np.minimum(np.minimum(knuckles - .003 - s, s + .030), np.where(digit > .25, left, 1))
     mine = (body.regions['hand'] | body.regions['forearm']) & (p[:, 0] * (1 if side == 'l' else -1) > 0)
     t, (p, n, w, s) = clip(body.tris[mine[body.tris].all(1)], f, p, body.design_normals, body.full_weights, s[:, None])
     ids, t, _ = thin_out(p, t, np.zeros(len(t)), dict(rim=np.unique(border(t))), goal)
@@ -419,7 +416,8 @@ def tube(line, radius, sides=6, closed=False, flat=1., ups=None, uv_scale=1.):
     way = unit(np.roll(line, -1, 0) - np.roll(line, 1, 0)) if closed else unit(np.gradient(p, axis=0))
     if closed:
         way = np.concatenate([way, way[:1]])
-    up = np.zeros_like(p) + [0, 0, 1.] if ups is None else np.broadcast_to(ups, p.shape) if np.ndim(ups) == 1 else (np.concatenate([ups, ups[:1]]) if closed else ups)
+    ups = [0, 0, 1.] if ups is None else ups
+    up = np.broadcast_to(ups, p.shape) if np.ndim(ups) == 1 else np.concatenate([ups, ups[:1]]) if closed else ups
     up = unit(up - way * (up * way).sum(1, keepdims=True))
     side = np.cross(way, up)
     a = np.linspace(0, 2 * np.pi, sides + 1)
@@ -434,8 +432,9 @@ def tube(line, radius, sides=6, closed=False, flat=1., ups=None, uv_scale=1.):
         ends = []
         for r, d in ((0, -way[0]), (len(p) - 1, way[-1])):
             ring = m['p'][r * (sides + 1):(r + 1) * (sides + 1) - 1]
-            ends.append(dict(p=np.r_[ring, [p[r] + d * radius * .4]], uv=np.zeros((sides + 1, 2)), n=np.r_[unit(ring - p[r] + d * radius * .8), [d]],
-                             t=np.array([(i, (i + 1) % sides, sides) if r else ((i + 1) % sides, i, sides) for i in range(sides)])))
+            t = np.array([(i, (i + 1) % sides, sides) if r else ((i + 1) % sides, i, sides) for i in range(sides)])
+            n = np.r_[unit(ring - p[r] + d * radius * .8), [d]]
+            ends.append(dict(p=np.r_[ring, [p[r] + d * radius * .4]], uv=np.zeros((sides + 1, 2)), n=n, t=t))
         m = join([m] + ends)
         for e, (r, d) in enumerate(((0, -way[0]), (len(p) - 1, way[-1]))):
             tri = m['t'][-2 * sides + e * sides:][:sides]
@@ -454,10 +453,13 @@ def place(m, origin, x, z):
 
 
 def buckle(width, height, bar=.0042, small=False):
-    """A rectangular frame with rounded corners, a middle bar and a prong; x along the belt, y across, z out. small: with fewer triangles."""
+    """A rectangular frame with rounded corners, a middle bar and a prong; x along the belt, y across, z out. small: with fewer
+    triangles."""
     w, h, k, sides = width / 2, height / 2, min(width, height) * .22, 4 if small else 6
-    corner = lambda cx, cy, a0: [(cx + k * np.cos(a), cy + k * np.sin(a), 0) for a in np.radians(np.linspace(a0, a0 + 90, 2 if small else 4))]
-    ring = np.array(corner(w - k, h - k, 0) + corner(-w + k, h - k, 90) + corner(-w + k, -h + k, 180) + corner(w - k, -h + k, 270))
+    turns = np.linspace(0, 90, 2 if small else 4)
+    corner = lambda cx, cy, a0: [(cx + k * np.cos(a), cy + k * np.sin(a), 0) for a in np.radians(a0 + turns)]
+    ring = np.array(corner(w - k, h - k, 0) + corner(-w + k, h - k, 90)
+                    + corner(-w + k, -h + k, 180) + corner(w - k, -h + k, 270))
     ring[:, 2] = bar * .9
     parts = [tube(ring, bar, sides, True, flat=.8)]
     if small:
@@ -470,8 +472,11 @@ def buckle(width, height, bar=.0042, small=False):
 def rivet(radius=.0045, height=.0022, sides=8):
     """A domed nail head."""
     a = np.linspace(0, 2 * np.pi, sides, endpoint=False)
-    rim, mid = np.c_[np.cos(a) * radius, np.sin(a) * radius, 0 * a], np.c_[np.cos(a) * radius * .72, np.sin(a) * radius * .72, 0 * a + height * .75]
+    rim = np.c_[np.cos(a) * radius, np.sin(a) * radius, 0 * a]
+    mid = np.c_[np.cos(a) * radius * .72, np.sin(a) * radius * .72, 0 * a + height * .75]
     p = np.r_[rim, mid, [[0, 0, height]]]
-    t = [x for i in range(sides) for x in ((i, (i + 1) % sides, sides + (i + 1) % sides), (i, sides + (i + 1) % sides, sides + i), (sides + i, sides + (i + 1) % sides, 2 * sides))]
+    t = []
+    for i, j in ((i, (i + 1) % sides) for i in range(sides)):
+        t += [(i, j, sides + j), (i, sides + j, sides + i), (sides + i, sides + j, 2 * sides)]
     t = np.array(t)
     return dict(p=p, t=t, uv=p[:, :2].copy(), n=unit(p * [1, 1, 1.6] + [0, 0, radius * .35]))

@@ -1,9 +1,10 @@
 """Which bones move the clothes (numpy).
 
-All layers take their weights from ONE soft field around the body, spread evenly over the cloth, so that a coat and the trunk below it move
-alike. On top of that come a few rules of tailoring: the belt is a ring that does not stretch, a sleeve hangs on the arm and never on the
-chest beside it, the halves of the skirt go with the thigh of their side, the rim of a hood goes only with the head, metal does not bend.
-Layers that lie under others finally copy the weights of those (Wardrobe.follow), which is what keeps them inside.
+All layers take their weights from ONE soft field around the body, spread evenly over the cloth, so that a coat and the trunk
+below it move alike. On top of that come a few rules of tailoring: the belt is a ring that does not stretch, a sleeve hangs on the
+arm and never on the chest beside it, the halves of the skirt go with the thigh of their side, the rim of a hood goes only with
+the head, metal does not bend. Layers that lie under others finally copy the weights of those (Wardrobe.follow), which is what
+keeps them inside.
 
 Everything happens in the design pose. The result is (points, 65) weights in rig.BONES order.
 """
@@ -68,7 +69,8 @@ class Field:
         return out
 
     def belted(self, points, w, soft=.055, share=1.):
-        """Whatever lies under the belt moves with it. share: how much of each point belongs to the trunk (a sleeve hangs beside it)."""
+        """Whatever lies under the belt moves with it. share: how much of each point belongs to the trunk (a sleeve hangs beside
+        it)."""
         y = points[:, 1]
         k = smooth01((y - self.belt[0] + soft) / soft) * smooth01((self.belt[1] + soft - y) / soft) * share
         return mix(w, self.girth, k[:, None])
@@ -83,32 +85,38 @@ class Field:
         return self.belted(x, w[:, :-1], share=w[:, -1])
 
     def trousers(self, c, x, e):
+        """Each leg goes with its own thigh. Only between the legs, above the knees, the cloth stays with both of them, as wide
+        trousers do; in a long stride it would otherwise come out through the back of the coat."""
         w = self.near(x, 'legs', firm=True)
-        for s in 'lr':                                            # a leg of the trousers never goes with the other leg
+        for s in 'lr':
             i = np.unique(e['leg_' + s][:-2])
             w[i] = self.near(x[i], 'leg_' + s, firm=True)
-            other = N['thigh_' + 'lr'.replace(s, '')]
-            w[i, N['thigh_' + s]] += w[i, other]
-            w[i, other] = 0
+            own, other = N['thigh_' + s], N['thigh_' + 'lr'.replace(s, '')]
+            thigh = w[i, own] + w[i, other]
+            w[i, other] = thigh * (1 - smooth01(x[i, 0] * LIMB[s] / .12 + .5)) * smooth01((x[i, 1] - .50) / .12)
+            w[i, own] = thigh - w[i, other]
         return self.belted(x, soften(c, w, 3), .03)
 
     def skirt(self, c, x, e):
-        """From the belt to the thigh of its side; around the closed part of the back both halves share."""
+        """From the belt to the thigh of its side; in the middle of the back both halves share."""
         half = np.zeros(len(x))
         half[np.unique(e['skirt_l'])], half[np.unique(e['skirt_r'])] = 1, -1
         half[np.intersect1d(e['skirt_l'], e['skirt_r'])] = 0
-        low = x[e['shut'], 1]                                     # the vent begins here
-        back = np.exp(-(x[:, 0] / .07) ** 2) * (x[:, 2] < -.02) * smooth01((x[:, 1] - low + .04) / .10)
-        return self.belted(x, mix(self.hanging(x, half), self.hanging(x), back[:, None]), .02)
+        back = np.exp(-(x[:, 0] / .07) ** 2) * (x[:, 2] < -.02)
+        return self.belted(x, mix(self.hanging(x, half), self.hanging(x, seam=.06), back[:, None]), .02)
 
-    def hanging(self, x, half=None):
-        """Something that hangs from the belt over the thighs. half: 1 / -1 = it belongs to the left / right one, 0 = to both."""
+    def hanging(self, x, half=None, seam=.12):
+        """Something that hangs from the belt over the thighs. half: 1 / -1 = it belongs to the left / right one, 0 = to both.
+        seam: in the middle both share a strip this wide."""
         y, one = x[:, 1], np.zeros((len(x), len(N)))
         hip, knee = self.form.j['thigh_l'][1], self.form.j['calf_l'][1]
-        ahead = smooth01((x[:, 2] + .02) / .16 + .5)              # a lifted thigh carries the front from just below the hip, the back later
+        # a lifted thigh carries the front from just below the hip, the back later
+        ahead = smooth01((x[:, 2] + .02) / .16 + .5)
         thigh = smooth01((self.belt[0] - y) / (self.belt[0] - mix(hip, knee, mix(.46, .26, ahead))))
-        calf = .55 * smooth01((knee + .11 - y) / .24)
-        both = smooth01(x[:, 0] / .12 + .5)
+        # a bent knee pushes the calf against the back and the sides of the cloth
+        front = smooth01((x[:, 2] - .04) / .10 + .5)
+        calf = mix(1., .45, front) * smooth01((knee + .13 - y) / .20)
+        both = smooth01(x[:, 0] / seam + .5)
         left = both if half is None else np.where(half == 0, both, half > 0)
         for s, share in (('l', left), ('r', 1 - left)):
             one[:, N['thigh_' + s]] = thigh * (1 - calf) * share
@@ -116,8 +124,8 @@ class Field:
         return one + (1 - thigh)[:, None] * self.girth
 
     def hood(self, c, x, e, p, t, w):
-        """Head, neck and shoulders. The mantle goes with what lies below it: the mesh p, t with its weights w. The rim around the face
-        goes with the head alone."""
+        """Head, neck and shoulders. The mantle goes with what lies below it: the mesh p, t with its weights w. The rim around the
+        face goes with the head alone."""
         k, share, _ = nearest(p, t, x)
         w = soften(c, (w[t[k]] * share[..., None]).sum(1), 24)
         if e['down']:

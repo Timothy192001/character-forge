@@ -3,9 +3,10 @@
     parts, materials = garments.build(body, recipe)               body: body.fit_body(recipe), recipe: an entry of recipes.json
     hidden = garments.covered(body, recipe)                       skin that no pose ever shows
 
-The clothes themselves are cut and draped by garments_sew.py and kept in cache/<name>.npz, in the design pose and with their final bones
-and weights. Here they are carried to the rest pose of the skeleton, dyed, shaded and given their materials. This needs numpy and Pillow
-only. If the recipe's "wear" or the body changed since, they are sewn anew first, which needs a C compiler.
+The clothes themselves are cut and draped by garments_sew.py and kept in cache/<name>.npz, in the design pose and with their final
+bones and weights. Here they are carried to the rest pose of the skeleton, dyed, shaded and given their materials. This needs
+numpy and Pillow only. If the cache is missing, or the recipe's "wear" or the body changed since, they are sewn anew first, which
+needs a C compiler and most of a minute. It does not notice changes in the code of the garments: run garments_sew.py after those.
 """
 import hashlib
 import json
@@ -15,17 +16,20 @@ import numpy as np
 
 import materials
 from body import unpose
-from parts import Part, top_four
+from parts import Part
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, 'cache')
-OWN = {'Boots': 'leather', 'Bracers': 'leather', 'ShoulderGuard': 'leather', 'Pouches': 'leather', 'Belt': 'trim', 'Strap': 'trim', 'Pendant': 'metal',
-       'Plates': 'metal'}                                         # what a piece is mostly made of (else cloth); the rest of it gets a longer name
-KINDS = {'coat': 'cloth', 'under': 'cloth', 'wrap': 'cloth', 'leather': 'leather', 'metal': 'metal', 'guard': 'leather', 'trim': 'cloth'}
+# what a piece is mostly made of (else cloth); the rest of it gets a longer name
+OWN = {'Boots': 'leather', 'Bracers': 'leather', 'ShoulderGuard': 'leather', 'Pouches': 'leather', 'Belt': 'trim',
+       'Strap': 'trim', 'Pendant': 'metal', 'Plates': 'metal'}
+KINDS = {'coat': 'cloth', 'under': 'cloth', 'wrap': 'cloth', 'leather': 'leather', 'metal': 'metal', 'guard': 'leather',
+         'trim': 'cloth'}
 
 
 def fingerprint(body, recipe):
-    """Changes when the clothes have to be sewn anew: another body or another cut. The face does not matter, only the skull behind it."""
+    """Changes when the clothes have to be sewn anew: another body or another cut. The face does not matter, only the skull behind
+    it."""
     text = json.dumps(recipe['outfit']['wear'], sort_keys=True)
     shape = body.design[~body.regions['head'] | (body.design[:, 2] < body.landmarks['ear_l'][2])]
     return hashlib.sha1(text.encode() + np.round(shape, 4).astype(np.float32).tobytes()).hexdigest()[:16]
@@ -64,9 +68,11 @@ def build(body, recipe):
         p, n = unpose(whole['p'].astype(float), whole['joints'], w, body.design_world, whole['n'] / 32767.)
         colour = np.concatenate([dye(q, look, table[material]) for q in pieces])
         strap = material == 'trim' and pieces[0]['strip'] in ('belt', 'strap')
-        extra = {'metal': 'Buckles', 'trim': 'Straps' if strap else 'Trim'}.get(material, '') if material != OWN.get(name, material) or (
-            material == 'trim' and not strap) else ''
-        parts.append(Part(name + extra, p, np.concatenate(tris), whole['joints'], w, material, np.concatenate([materials.place(q, tiles) for q in pieces]),
+        extra = {'metal': 'Buckles', 'trim': 'Straps' if strap else 'Trim'}.get(material, '')
+        if material == OWN.get(name, material) and (material != 'trim' or strap):
+            extra = ''
+        parts.append(Part(name + extra, p, np.concatenate(tris), whole['joints'], w, material,
+                          np.concatenate([materials.place(q, tiles) for q in pieces]),
                           n, colour, kind='leather' if strap else KINDS[material]))
     used = {p.material for p in parts}
     return parts, {k: m for k, m in table.items() if k in used}
@@ -77,7 +83,7 @@ def dye(piece, look, material):
     p, light = piece['p'].astype(float), piece['open'] / 255.
     depth = {'metal': .55, 'leather': .8}.get(piece['material'], 1.)
     fold = np.clip((light - .10) / .62, 0, 1) ** .85
-    fold = 1 - depth * (1 - (.22 + .78 * fold))
+    fold = 1 - depth * (1 - (.50 + .50 * fold))
     cloud = 1 + .05 * np.sin(p[:, 0] * 23 + 4 * np.sin(p[:, 1] * 11)) * np.sin(p[:, 1] * 17 + 3 * np.sin(p[:, 2] * 19))
     c = np.repeat((materials.SHADE * fold * cloud)[:, None], 3, 1)
     if piece['material'] != 'metal':
@@ -89,9 +95,11 @@ def dye(piece, look, material):
         c *= tint / base
         base = np.maximum(tint, .02)
     if piece['material'] == 'trim':
-        base = np.maximum(materials.linear(look['leather'] if piece['strip'] in ('belt', 'strap') else look['trim']['cloth']), .03)
+        base = np.maximum(materials.linear(look['leather'] if piece['strip'] in ('belt', 'strap') else look['trim']['cloth']),
+                          .03)
     dust = materials.linear(look.get('dust', '#7a6a54')) / base * (.35 + .65 * fold)[:, None] * materials.SHADE
-    k = (piece['low'] / 255.)[:, None] * look.get('dusty', .35) * (.75 + .5 * np.sin(p[:, :1] * 31 + p[:, 2:] * 27) * np.sin(p[:, 1:2] * 43))
+    patches = .75 + .5 * np.sin(p[:, :1] * 31 + p[:, 2:] * 27) * np.sin(p[:, 1:2] * 43)
+    k = (piece['low'] / 255.)[:, None] * look.get('dusty', .35) * patches
     c = c + (np.minimum(dust, 1) - c) * np.clip(k, 0, 1)
     if piece.get('dark'):
         c *= piece['dark']

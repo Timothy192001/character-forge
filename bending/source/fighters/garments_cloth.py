@@ -38,7 +38,8 @@ def machine(_seen={}):
             key = hashlib.sha1(f.read()).hexdigest()[:12]
         lib = os.path.join(tempfile.gettempdir(), f'garments_cloth_{key}.so')
         if not os.path.exists(lib):
-            subprocess.run([os.environ.get('CC', 'cc'), '-O3', '-ffast-math', '-fno-finite-math-only', '-shared', '-fPIC', src, '-o', lib + '.new', '-lm'], check=True)
+            subprocess.run([os.environ.get('CC', 'cc'), '-O3', '-ffast-math', '-fno-finite-math-only', '-shared', '-fPIC', src,
+                            '-o', lib + '.new', '-lm'], check=True)
             os.replace(lib + '.new', lib)
         c, n, r = ctypes.CDLL(lib), ctypes.c_int, ctypes.c_double
         c.near_mesh.argtypes = [D, n, I, n, D, r, I, D, D]
@@ -95,8 +96,8 @@ class Space:
         rim = None if solid else np.zeros(len(points), np.uint8)
         if not solid:
             rim[border(tris).ravel()] = 1
-        machine().field(points, f64(vertex_normals(points, tris)), None if solid else rim.ctypes.data, len(tris), tris, self.org, self.h,
-                        self.dim, self.band, int(solid), new)
+        machine().field(points, f64(vertex_normals(points, tris)), None if solid else rim.ctypes.data, len(tris), tris, self.org,
+                        self.h, self.dim, self.band, int(solid), new)
         self.d = np.minimum(self.d, new - np.float32(grow))
         return self
 
@@ -121,11 +122,6 @@ class Space:
         return p
 
 
-def edges_of(tris):
-    e = np.sort(np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]]), 1)
-    return np.unique(e, axis=0, return_counts=True)
-
-
 def border(tris):
     """The open edges of a mesh, (n, 2), running as in their triangle."""
     e = np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]])
@@ -137,8 +133,8 @@ def border(tris):
 
 @dataclass
 class Fabric:
-    """How a cloth falls. limp: how easily it bends (heavy wool 5e-5, linen 1e-4, light cotton 2e-4). give, soft, shear: how easily it is
-    stretched, squeezed together and pulled askew. All are compliances, for threads one centimetre apart."""
+    """How a cloth falls. limp: how easily it bends (heavy wool 5e-5, linen 1e-4, light cotton 2e-4). give, soft, shear: how
+    easily it is stretched, squeezed together and pulled askew. All are compliances, for threads one centimetre apart."""
     limp: float = 1e-4
     give: float = 1e-9
     soft: float = 1e-8
@@ -176,13 +172,16 @@ class Cut:
         u = np.c_[np.zeros(nr), np.cumsum(lu, 1)]
         u -= u[:, [mid]]
         v = np.r_[0, np.cumsum(lv.mean(1))]
-        self.panels[name] = dict(ids=ids, lu=lu, lv=lv, flip=flip, uv=np.stack([u + uv0[0], np.repeat(v[:, None], nc, 1) + uv0[1]], -1),
-                                 stiff=np.broadcast_to(np.asarray(stiff, float), (nr, nc)).copy(), trim=np.zeros((nr - 1, nc - 1), int), trim_uv=np.zeros((nr, nc, 2)))
+        self.panels[name] = dict(ids=ids, lu=lu, lv=lv, flip=flip,
+                                 uv=np.stack([u + uv0[0], np.repeat(v[:, None], nc, 1) + uv0[1]], -1),
+                                 stiff=np.broadcast_to(np.asarray(stiff, float), (nr, nc)).copy(),
+                                 trim=np.zeros((nr - 1, nc - 1), int), trim_uv=np.zeros((nr, nc, 2)))
         return ids
 
     def trim(self, name, kind, rows=slice(None), columns=slice(None), edge='first column', start=0., stiff=4.):
         """Part of a panel is a trim (a woven or embroidered band along an edge). kind: its number. Its picture runs along `edge`,
-        in metres from `start`, and from 0 at the edge to 1 at the other side. It is stiffer than the cloth. Returns the length."""
+        in metres from `start`, and from 0 at the edge to 1 at the other side. It is stiffer than the cloth. Returns the
+        length."""
         a = self.panels[name]
         nr, nc = a['ids'].shape
         r, c = np.arange(nr)[rows], np.arange(nc)[columns]
@@ -221,8 +220,8 @@ class Cut:
         return ok[0][good], ok[1][good]
 
     def threads(self):
-        """Edges with their lengths and kind (0 thread, 1 slant), and triples that want to stay straight with their spacing (a stiffer
-        panel counts as one with closer threads)."""
+        """Edges with their lengths and kind (0 thread, 1 slant), and triples that want to stay straight with their spacing (a
+        stiffer panel counts as one with closer threads)."""
         e, l, kind, b, bl = [], [], [], [], []
         for a in self.panels.values():
             i, lu, lv = a['ids'], a['lu'], a['lv']
@@ -234,7 +233,8 @@ class Cut:
             e += [np.c_[i[:-1, :-1].ravel(), i[1:, 1:].ravel()], np.c_[i[:-1, 1:].ravel(), i[1:, :-1].ravel()]]
             l += [d, d]
             kind += [np.ones(d.size)] * 2
-            b += [np.c_[i[:, :-2].ravel(), i[:, 1:-1].ravel(), i[:, 2:].ravel()], np.c_[i[:-2].ravel(), i[1:-1].ravel(), i[2:].ravel()]]
+            b += [np.c_[i[:, :-2].ravel(), i[:, 1:-1].ravel(), i[:, 2:].ravel()],
+                  np.c_[i[:-2].ravel(), i[1:-1].ravel(), i[2:].ravel()]]
             hard = a['stiff'] ** .5
             bl += [((lu[:, :-1] + lu[:, 1:]) / 2 / hard[:, 1:-1]).ravel(), ((lv[:-1] + lv[1:]) / 2 / hard[1:-1]).ravel()]
         e, l, kind = np.concatenate(e), np.concatenate(l), np.concatenate(kind)
@@ -246,8 +246,10 @@ class Cut:
         return e[first], l[first], kind[first], b[ok], bl[ok]
 
 
-def drape(cut, space, fabric, seconds=1.5, start=None, free=None, sewn=(), rate=480, gravity=(0, -9.81, 0), drag=2., extra=None, speed=1.2, seed=1, self_every=4):
-    """Let a garment fall. free (n,): 0 = held in place, 1 = free. sewn: more (points a, points b, length) ties. Returns the new points."""
+def drape(cut, space, fabric, seconds=1.5, start=None, free=None, sewn=(), rate=480, gravity=(0, -9.81, 0), drag=2., extra=None,
+          speed=1.2, seed=1, self_every=4):
+    """Let a garment fall. free (n,): 0 = held in place, 1 = free. sewn: more (points a, points b, length) ties. Returns the new
+    points."""
     x = f64(cut.points if start is None else start).copy()
     e, l, kind, b, bl = cut.threads()
     rng = np.random.default_rng(seed)
@@ -259,11 +261,12 @@ def drape(cut, space, fabric, seconds=1.5, start=None, free=None, sewn=(), rate=
         pull, push = np.r_[pull, np.full(len(k), 1e-9)], np.r_[push, np.full(len(k), 1e-9)]
     turn, turn_b = rng.permutation(len(e)), rng.permutation(len(b))
     w = np.ones(len(x)) if free is None else f64(free).copy()
-    c = Setup(len(x), len(e), len(b), int(seconds * rate), self_every, (ctypes.c_double * 3)(*gravity), 1 / rate, drag, fabric.thick, fabric.grip,
-              fabric.apart, speed, space.h)
+    c = Setup(len(x), len(e), len(b), int(seconds * rate), self_every, (ctypes.c_double * 3)(*gravity), 1 / rate, drag,
+              fabric.thick, fabric.grip, fabric.apart, speed, space.h)
     bend = fabric.limp * (bl / .01) ** 2
     rest = x if start is None else f64(cut.points)
-    machine().drape(ctypes.byref(c), x, w, i32(e[turn]), f64(l[turn]), f64(pull[turn]), f64(push[turn]), i32(b[turn_b]), f64(bend[turn_b]),
+    machine().drape(ctypes.byref(c), x, w, i32(e[turn]), f64(l[turn]), f64(pull[turn]), f64(push[turn]), i32(b[turn_b]),
+                    f64(bend[turn_b]),
                     np.ascontiguousarray(space.d), space.org, space.dim, rest, None if extra is None else f64(extra).ctypes.data)
     return x
 

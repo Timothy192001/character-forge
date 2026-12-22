@@ -42,7 +42,7 @@ NAIL_EDGE = (8180, 8181, 7506, 7507, 8420, 8421, 7878, 7879, 8064, 8065)        
 @lru_cache(None)
 def islands():
     """The number of the connected piece of MakeHuman's picture that each skin quad lies in."""
-    f, ft = human.skin_faces()
+    ft = human.skin_faces()[1]
     new = np.arange(len(base_mesh()[1]))
     while True:
         low = new[ft].min(1)
@@ -76,7 +76,6 @@ def layout():
     head = isle == isle[np.argmin(np.linalg.norm(c - v[human.CROWN], axis=1))]
     piece[head] = HEAD
     middle = uv.mean(1)
-    side = np.where(middle[:, 1] > MIDDLE_V, 1, -1)
     ear = middle.copy()
     ear[:, 1] = MIDDLE_V + np.abs(ear[:, 1] - MIDDLE_V)
     piece[head & (np.linalg.norm(ear - EAR_AT, axis=1) < EAR_R)] = EAR
@@ -369,8 +368,8 @@ def lips(Q, soft=.012):
 
 
 def hairline(degrees, recede=0.):
-    """Height (dm) of the edge of the hair, `degrees` round the head. recede > 0: it draws back at the corners of the forehead, as with
-    men and age; < 0: it is lower and rounder, as with many women."""
+    """Height (dm) of the edge of the hair, `degrees` round the head. recede > 0: it draws back at the corners of the forehead, as
+    with men and age; < 0: it is lower and rounder, as with many women."""
     a = np.abs(degrees)
     corner = np.exp(-((a - 34) / 9) ** 2) if recede > 0 else np.exp(-((a - 24) / 22) ** 2)
     return np.interp(a, *HAIRLINE.T) + .11 * recede * corner
