@@ -172,11 +172,12 @@ def sleeve(form, side, rows, columns, reach, gap, tilt=.28, sag=0.):
 
 def top(form, gap=.008, belt=1.075, body_rows=24, hole=22, columns=24, nape_columns=9, cross=(.115, .045), neck=(.076, .012), armhole=.014, tilt=.28,
         ease=(1.02, 1.03), sleeve_rows=46, reach=1.93, sleeve_gap=(.016, .016, .012), sleeve_ease=(1.08, 1.12), sag=.008, over=.012,
-        band=(.044, .040), band_columns=5, stand=.012, cuff=0):
+        band=(.044, .040), band_columns=5, stand=.012, cuff=0, flare=0., vee=(.40, .74, .93)):
     """Crossed fronts (the left one on top), a back, set-in sleeves and a collar band that runs up one front edge, around the neck and
     down the other. Rows start under the belt. neck: (half width, gap) of the neckline. sleeve_gap: at shoulder, elbow and wrist.
-    cross: how far the left and the right front reach past the middle at the belt. band: its width on the chest and at the back of the neck,
-    stand: how far it stays away from the neck. cuff: rows of a trim there.
+    cross: how far the left and the right front reach past the middle at the belt. vee: how high up (0 belt, 1 collar) their edges turn
+    toward the neck. band: its width on the chest and at the back of the neck,
+    stand: how far it stays away from the neck. cuff: rows of a trim at the end of the sleeve, flare: how much wider it is cut there.
     Returns the Cut and the numbers of its edges."""
     c, j = Cut(), form.j
     rows = body_rows + 1 + hole
@@ -200,8 +201,8 @@ def top(form, gap=.008, belt=1.075, body_rows=24, hole=22, columns=24, nape_colu
         flank = resample(flank, body_rows + 1)
         # front: from its slanting edge to the side seam and the armhole
         past = cross[0] if s == 'l' else cross[1]
-        way = curve([[-sg * past, belt, .1], [-sg * past * .32, mix(belt, collar[1], .40), .1], [sg * .034, mix(belt, collar[1], .74), .06],
-                     [sg * .066, mix(belt, collar[1], .93), .03], collar], rows)
+        way = curve([[-sg * past, belt, .1], [-sg * past * .32, mix(belt, collar[1], vee[0]), .1], [sg * .034, mix(belt, collar[1], vee[1]), .06],
+                     [sg * .066, mix(belt, collar[1], vee[2]), .03], collar], rows)
         lift = over if s == 'l' else 0.
         first = form.onto(way, gap + lift)
         first[-1] = collar
@@ -261,8 +262,10 @@ def top(form, gap=.008, belt=1.075, body_rows=24, hole=22, columns=24, nape_colu
         ids = np.full((sleeve_rows, 2 * hole + 1), -1)
         ids[0, :-1], ids[0, -1] = hole_ids, hole_ids[0]
         closed = np.concatenate([ring, ring[:, :1]], 1)
-        wider = smooth01((np.linspace(0, reach, sleeve_rows) - .06) / .5)[:, None]                                   # no puffed shoulders
-        arm = _tube(c, 'sleeve_' + s, closed, ids, (mix(.99, sleeve_ease[0], wider), mix(.99, sleeve_ease[1], (wider[1:] + wider[:-1]) / 2)), flip=s == 'l')
+        at = np.linspace(0, reach, sleeve_rows)[:, None]
+        wider = smooth01((at - .06) / .5)                         # no puffed shoulders
+        across = mix(.99, sleeve_ease[0], wider) + flare * smooth01((at - .55) / max(reach - .55, .3))
+        arm = _tube(c, 'sleeve_' + s, closed, ids, (across, mix(.99, sleeve_ease[1], (wider[1:] + wider[:-1]) / 2)), flip=s == 'l')
         if cuff:
             c.trim('sleeve_' + s, 2, rows=slice(sleeve_rows - 1 - cuff, None), edge='last row')
         edge.update({'front_' + s: front, 'back_' + s: back, 'sleeve_' + s: arm, 'band_' + s: strip})
@@ -303,9 +306,9 @@ def _tube(c, name, closed, ids, ease, flip, along=None):
 
 # ------------------------------------------------------------------------------------------------ trousers
 
-def trousers(form, hem=.36, belt=1.075, gap=(.007, .016, .022, .004), rows=58, hip_rows=20, half=30, inner=8, ease=(1.06, 1.08)):
+def trousers(form, hem=.36, belt=1.075, gap=(.007, .016, .022, .004), rows=58, hip_rows=20, half=30, inner=8, ease=(1.06, 1.08), tight=.05):
     """Two legs that meet in a crotch seam, gathered at the shin. gap: at belt, thigh, knee and hem (which disappears in the boot).
-    Columns start on the inside of the leg and run over the front to the outside and the back."""
+    tight: up to which height above the hem they lie close to the leg. Columns start on the inside of the leg and run over the front to the outside and the back."""
     c, j, edge = Cut(), form.j, {}
     cr = form.mark['crotch']
     n = 2 * half
@@ -328,7 +331,7 @@ def trousers(form, hem=.36, belt=1.075, gap=(.007, .016, .022, .004), rows=58, h
             r, way = form.ring(p, [0, 1, 0], [-sg, 0, 0], n, 'leg_' + s, reach=.25)
             if way[n // 4, 2] < 0:
                 r, way = np.roll(r[::-1], 1), np.roll(way[::-1], 1, 0)
-            g = np.interp(y, [hem, hem + .05, knee[1], cr[1] - .05], [gap[3], gap[2] * .9, gap[2], gap[1]])
+            g = np.interp(y, [hem, hem + tight - .05, hem + tight, knee[1], cr[1] - .05], [gap[3], gap[3], gap[2] * .9, gap[2], gap[1]])
             grid[i] = p + way * (r + g)[:, None]
         top = rows - 1
         for i in range(rows):                                     # the last hand's breadth leans over to the slanting rim
@@ -381,18 +384,20 @@ def waves(columns, count, seed):
     return np.sin(2 * np.pi * count * (phase - phase[0]) / (phase[-1] - phase[0]) + r.uniform(0, 6))
 
 
-def skirt(form, space, belt=1.085, hem=.50, opening=(8., 20.), vent=.20, columns=116, rows=60, full=(1.45, 2.7), folds=(9, 17), gap=.010,
-          flare=.05, seed=1, front_drop=0., trim=(.040, 4), hem_rows=3, depth=(.007, .020)):
+def skirt(form, space, belt=1.085, hem=.50, opening=(8., 20.), vent=.34, columns=116, rows=60, full=(1.45, 2.7), folds=(9, 17), gap=.010,
+          flare=.05, seed=1, front_drop=0., trim=(.040, 4), hem_rows=3, depth=(.007, .020), lap=.030):
     """Two halves, open at the front and with a riding vent at the back, gathered under the belt. full: how much wider than the body the
     cloth is cut at the belt and at the hem. opening: half the opening at the belt and at the hem, in degrees. vent: how far below the
-    belt the back opens. trim: width and columns of the band along the front edges, hem_rows: rows of the one along the hem."""
+    belt the back opens; there the left half lies over the right one (lap: how far past the middle). trim: width and columns of the band along the front edges, hem_rows: rows of the one along the hem."""
     c, edge, cy = Cut(), {}, -.02
     y = np.linspace(hem, belt, rows)
     fine = 3 * columns
     parts = form.p[~(form.body.regions['arm'] | form.body.regions['forearm'] | form.body.regions['hand'] | form.body.regions['head'])]
     t = ((belt - y) / (belt - hem))[:, None]
     for s, sg in (('l', 1), ('r', -1)):
-        a = np.radians(mix(mix(opening[0], opening[1], t), 180., np.linspace(0, 1, fine)[None]))
+        past = smooth01((belt - vent - y) / .05)[:, None]
+        along = np.linspace(0, 1, fine)[None]
+        a = np.radians(mix(mix(opening[0], opening[1], t), 180., along)) + lap / .17 * past * smooth01((along - .80) / .2)
         way = np.stack([sg * np.sin(a), np.cos(a)], -1)           # (rows, fine, 2)
         flat = [parts[np.abs(parts[:, 1] - h) < .02][:, [0, 2]] - [0, cy] for h in y]
         reach = np.array([(q @ w.T).max(0) for q, w in zip(flat, way)])
@@ -400,6 +405,7 @@ def skirt(form, space, belt=1.085, hem=.50, opening=(8., 20.), vent=.20, columns
         big, small = waves(fine, folds[0], seed + (s == 'r')), waves(fine, folds[1], seed + 7 + (s == 'r'))
         taut = reach + gap
         r = taut + flare * t + mix(depth[0], depth[1], t) * big + .4 * mix(depth[0], depth[1], t) * small
+        r = r + (.010 if s == 'l' else -.002) * past * smooth01((along - .78) / .1)
         drop = front_drop * t * np.cos(a / 2) ** 2
         g = np.stack([r * way[..., 0], np.broadcast_to(y[:, None], r.shape) - drop, cy + r * way[..., 1]], -1)
         run = np.concatenate([np.zeros((rows, 1)), np.cumsum(np.linalg.norm(np.diff(g, axis=1), axis=2), 1)], 1)
@@ -428,6 +434,7 @@ def skirt(form, space, belt=1.085, hem=.50, opening=(8., 20.), vent=.20, columns
         c.line('hem_' + s, edge[name][0])
         c.line('above_' + s, edge[name][hem_rows])
     c.line('belt', np.r_[edge['skirt_l'][-1], edge['skirt_r'][-1]])
+    edge['shut'] = edge['skirt_l'][np.argmax(y > belt - vent), -1]                               # the lowest point of the closed back
     return c, edge
 
 
@@ -531,8 +538,9 @@ def hood(form, points, tris, head_rows=30, neck_rows=9, mantle_rows=26, columns=
         return flat
 
     c.p.append(spread(half))
-    around = np.interp(level, [0, head_rows - 6, head_rows + 1, head_rows + neck_rows, head_rows + neck_rows + 6, rows], [1.02, 1.04, cowl[0], cowl[0], full, full])
-    along = np.interp(level, [0, head_rows - 6, head_rows + 1, head_rows + neck_rows - 1, head_rows + neck_rows + 5, rows], [1.0, 1.02, cowl[1], cowl[1], 1.03, 1.0])
+    small = .92 if down else 1.
+    around = small * np.interp(level, [0, head_rows - 6, head_rows + 1, head_rows + neck_rows, head_rows + neck_rows + 6, rows], [1.02, 1.04, cowl[0], cowl[0], full, full])
+    along = small * np.interp(level, [0, head_rows - 6, head_rows + 1, head_rows + neck_rows - 1, head_rows + neck_rows + 5, rows], [1.0, 1.02, cowl[1], cowl[1], 1.03, 1.0])
     c.panel('hood', fold(half), ids, across=around[:, None], along=((along[1:] + along[:-1]) / 2)[:, None])
     k = trim[1]
     c.trim('hood', 2, rows=slice(rows - head_rows, rows + head_rows - 1), columns=slice(0, k + 1), edge='first column')
@@ -548,28 +556,36 @@ def hood(form, points, tris, head_rows=30, neck_rows=9, mantle_rows=26, columns=
     c.line('above', ids[level == rows - 1 - hem_rows])
     c.line('crown', ids[rows - 1])
     c.line('neck', ids[level == head_rows + neck_rows])
-    out = dict(grid=ids, face=ids[head_level, 0], level=level, head_rows=head_rows, neck_rows=neck_rows, rows=rows, columns=columns, dome=spread(half))
+    out = dict(grid=ids, face=ids[head_level, 0], level=level, head_rows=head_rows, neck_rows=neck_rows, rows=rows, columns=columns, dome=spread(half), down=down)
     if down:
-        last = bag(form, head, seam, mantle[0], core)
-        out['start'] = spread(np.concatenate([last, neck_part(last[-1]), mantle]))
+        sheet, nape = bag(mantle, share, head_rows)
+        out['start'] = spread(np.concatenate([sheet, neck_part(nape), mantle]))
     return c, out
 
 
-def bag(form, head, seam, ring, core, wide=.105, depth=.86):
-    """Where the head part of a hood starts when it is pushed back: a bag behind the neck. Its rim (first column) runs from the middle of the
-    back around the neck to the front, its seam (last column) hangs down the back."""
-    rows, columns = head.shape[:2]
-    nape = ring[-1]
-    deep = np.r_[0, np.cumsum(np.linalg.norm(np.diff(seam[::-1], axis=0), axis=1))][::-1] * depth        # 0 at the nape, deepest at the crown
-    inner = form.onto(np.stack([0 * deep, nape[1] - deep, np.full(rows, nape[2] - .02)], -1), .030)
-    turn = np.pi * (1 - smooth01(np.linspace(0, 1, rows)) * .999)
-    round_ = np.linspace(np.pi, 0, len(ring))
-    base = np.stack([np.interp(turn, round_[::-1], ring[::-1, k]) for k in range(3)], -1)
-    way = np.stack([np.sin(turn), 0 * turn, np.cos(turn)], -1)
-    behind = smooth01((-np.cos(turn) - .1) / .9)
-    rim = base + way * (.012 + (wide - .012) * behind)[:, None] + [0, 1, 0] * (.045 - .035 * behind)[:, None]
-    t = np.linspace(0, 1, columns)[None, :, None]
-    g = mix(rim[:, None], inner[:, None], t)
-    g = g + np.array([0, -.05, 0]) * np.sin(np.pi * t) * behind[:, None, None]
-    g[:, -1, 0] = g[0, :, 0] = g[-1, 0, 0] = 0
-    return g
+def bag(mantle, share, rows, deep=.215, wide=.070, roll=.030):
+    """Where the head of a hood starts when it is pushed back: half a bowl that hangs behind the neck, clear of the mantle and of itself.
+    Its rim (column 0) runs from behind around the neck to the front, its back seam (last column) from the bottom up to the nape.
+    Returns the bowl (rows from the crown to the neck) and its last row."""
+    ring, back = mantle[0], mantle[:, -1]
+    turn = np.pi * share[:, None]
+    behind = smooth01((1 - np.cos(turn)) / 2)
+    out = unit((ring - ring.mean(0) * [0, 0, 1]) * [1, 0, 1])
+    nape = ring + out * (.010 + .016 * behind) + [0, 1, 0] * (.014 + .024 * behind)
+    nape[:, 0] *= np.sin(turn[:, 0]) > 1e-6
+    y, z = nape[-1, 1], nape[-1, 2]
+    down = y - np.linspace(.02, deep, 12)
+    lying = np.interp(-down, -back[:, 1], back[:, 2]) - .020      # just off the mantle
+    lying = np.minimum(np.minimum.accumulate(lying), z - roll)
+    seam = curve(np.r_[[[0, y, z], [0, y + .016, z - .55 * roll]], np.c_[0 * down, down, lying]], rows)[::-1]
+    bottom, top = seam[0], np.array([0, y - .030, lying[2] - wide])
+    outer = curve([top, [0, mix(top[1], bottom[1], .45), top[2] - .006], [0, mix(top[1], bottom[1], .85), mix(top[2], bottom[2], .35)], bottom], len(share))
+    a = np.linspace(np.pi, 0, rows)[:, None]                      # the rim: around the neck, sinking behind it
+    side = smooth01((1 - np.cos(a)) / 2)
+    at = np.stack([np.interp(a[:, 0], turn[:, 0], nape[:, k]) for k in range(3)], -1)
+    rim = at + np.c_[np.sin(a), 0 * a, np.cos(a)] * (.012 + .045 * np.sin(a) ** 2) + np.array([0, .016, 0]) * np.sin(a) ** 2
+    rim = mix(rim, top + np.c_[.112 * np.sin(a) ** .6, .055 * np.sin(a), .10 * np.sin(a) ** 2], smooth01((side - .5) / .4))
+    grid = fill(outer, nape, rim, seam)
+    i, t = np.linspace(0, 1, rows)[:, None], share[None]
+    grid[..., 0] += .045 * np.sin(np.pi * np.clip(t, 0, 1)) ** .8 * np.sin(np.pi * np.clip(i, 0, 1) ** .8) + .030 * np.sin(np.pi * t) * (1 - i) ** 2
+    return grid, nape

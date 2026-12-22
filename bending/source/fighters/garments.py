@@ -19,8 +19,8 @@ from parts import Part, top_four
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, 'cache')
-NAMES = {('Coat', 'trim'): 'CoatTrim', ('Tunic', 'trim'): 'TunicTrim', ('Hood', 'trim'): 'HoodTrim', ('Mantle', 'trim'): 'MantleTrim', ('Belt', 'metal'): 'BeltBuckle',
-         ('Strap', 'metal'): 'StrapBuckle'}
+OWN = {'Boots': 'leather', 'Bracers': 'leather', 'ShoulderGuard': 'leather', 'Pouches': 'leather', 'Belt': 'trim', 'Strap': 'trim', 'Pendant': 'metal',
+       'Plates': 'metal'}                                         # what a piece is mostly made of (else cloth); the rest of it gets a longer name
 KINDS = {'coat': 'cloth', 'under': 'cloth', 'wrap': 'cloth', 'leather': 'leather', 'metal': 'metal', 'guard': 'leather', 'trim': 'cloth'}
 
 
@@ -63,9 +63,11 @@ def build(body, recipe):
         w = whole['weights'] / 65535.
         p, n = unpose(whole['p'].astype(float), whole['joints'], w, body.design_world, whole['n'] / 32767.)
         colour = np.concatenate([dye(q, look, table[material]) for q in pieces])
-        kind = 'leather' if name in ('Belt', 'Strap') and material == 'trim' else KINDS[material]
-        parts.append(Part(NAMES.get((name, material), name), p, np.concatenate(tris), whole['joints'], w, material, np.concatenate([materials.place(q, tiles) for q in pieces]), n, colour,
-                          kind=kind))
+        strap = material == 'trim' and pieces[0]['strip'] in ('belt', 'strap')
+        extra = {'metal': 'Buckles', 'trim': 'Straps' if strap else 'Trim'}.get(material, '') if material != OWN.get(name, material) or (
+            material == 'trim' and not strap) else ''
+        parts.append(Part(name + extra, p, np.concatenate(tris), whole['joints'], w, material, np.concatenate([materials.place(q, tiles) for q in pieces]),
+                          n, colour, kind='leather' if strap else KINDS[material]))
     used = {p.material for p in parts}
     return parts, {k: m for k, m in table.items() if k in used}
 
@@ -81,8 +83,13 @@ def dye(piece, look, material):
     if piece['material'] != 'metal':
         c *= 1 + (.20 * piece['rim'] / 255.)[:, None]
     base = np.maximum(np.array(material.base[:3]), .02)
+    tint = look.get('tints', {}).get(piece['name'])
+    if tint and piece['material'] in ('coat', 'under', 'wrap'):   # another colour of the same cloth
+        tint = materials.linear(tint) / materials.GREY / materials.SHADE
+        c *= tint / base
+        base = np.maximum(tint, .02)
     if piece['material'] == 'trim':
-        base = np.maximum(materials.linear(look['trim']['cloth']), .03)
+        base = np.maximum(materials.linear(look['leather'] if piece['strip'] in ('belt', 'strap') else look['trim']['cloth']), .03)
     dust = materials.linear(look.get('dust', '#7a6a54')) / base * (.35 + .65 * fold)[:, None] * materials.SHADE
     k = (piece['low'] / 255.)[:, None] * look.get('dusty', .35) * (.75 + .5 * np.sin(p[:, :1] * 31 + p[:, 2:] * 27) * np.sin(p[:, 1:2] * 43))
     c = c + (np.minimum(dust, 1) - c) * np.clip(k, 0, 1)

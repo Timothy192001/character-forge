@@ -241,13 +241,13 @@ class Clip(Move):
         self.hits.append(dict(start=int(f0), end=int(f1), at=at, size=size, label=label, **extra))
         return self
 
-    def cancel(self, f0, f1=None, into='any'):
-        """From f0 (to f1, or the end) the player may cut into another move. into: 'any', 'dodge', 'move' or 'combo'."""
-        self.cancels.append(dict(start=int(f0), end=int(f1 or self.frames), into=into))
+    def cancel(self, f0, f1=None):
+        """From f0 (to f1, or the end) the player may cut into any other move."""
+        self.cancels.append((int(f0), int(f1 or self.frames)))
         return self
 
     def combo(self, following, f0, f1):
-        """Pressing attack from f0 to f1 goes on with the clip `following`."""
+        """Pressing attack from f0 to f1 goes on with the clip `following`, also before the cancel window opens."""
         self.follow_up = dict(clip=following, start=int(f0), end=int(f1))
         return self
 
@@ -348,7 +348,11 @@ class Clip(Move):
             dq = np.hstack([np.cos(ang / 2), axis * np.sin(ang / 2)])
             w0, v0, w1, v1 = dq[:, :1], dq[:, 1:], q[:, :1], q[:, 1:]
             goal = np.hstack([w0 * w1 - (v0 * v1).sum(1, keepdims=True), w0 * v1 + w1 * v0 + np.cross(v0, v1)])
-            x = around(lambda y: spring(y, *F['wrist']), goal)
+            if loop:                                              # a palm that turned right round comes back with the other sign
+                sign = -1. if goal[0] @ goal[-1] < 0 else 1.
+                x = spring(np.concatenate([goal[:-1], sign * goal[:-1], goal]), *F['wrist'])[-len(goal):]
+            else:
+                x = spring(goal, *F['wrist'])
             x = q + (x - q) * rest
             c['pose' + s] = x / np.linalg.norm(x, axis=1, keepdims=True)
             # fingers: each a little later than the last, pushed back by the air, then springing into place

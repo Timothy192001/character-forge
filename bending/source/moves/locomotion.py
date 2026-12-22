@@ -3,7 +3,7 @@ import clips
 import numpy as np
 
 from motion.chain import arrive, pose
-from motion.clip import Clip
+from motion.clip import HOME, Clip
 from motion.gait import Foot, gait
 from motion.solver import CALF, FORE, HEEL, OFF, P0, STAGE, THIGH, UPPER
 from motion.take import Take
@@ -256,7 +256,7 @@ def idle(name, frames, title, breaths=1, deep=1., late=.0, **stance):
     for s, sg, lag in (('L', 1, .05), ('R', -1, .08)):
         m.wave('hand' + s, (sg * .007 * deep, 0, .017 * deep), breaths, late - lag, breath).wave('shrug' + s, 2.6 * deep, breaths, late - .02, breath)
         m.wave('elbow' + s, 3.5 * deep, breaths, late - lag, breath)
-    return m.cancel(1, frames, 'any').cost(0, 0)
+    return m.cancel(1, frames).cost(0, 0)
 
 
 def idle_earth():
@@ -359,56 +359,53 @@ def jump():
     m.k(14, sink=-.05, heelL=54, heelR=54, pelvis=(-6, 2, 0), chest=(-6, 0, 0), look=(0, 5, 1.75))
     m.air(14, None, speed=3.6).free('L', 14, None).free('R', 14, None)
     m.k(16.5, legL=(.06, .06, -.84), legR=(.04, -.10, -.86), flexL=48, flexR=52, handL=(.54, .42, .02), handR=(-.48, .26, .30))
-    m.event(14, 'leap', foot='r').cancel(15, 20, 'any').cost(4, .1)
+    m.event(14, 'leap', foot='r').cancel(15, 20).cost(4, .1)
     return m
 
 
-def falling(name, frames, title, **start):
-    """A clip that takes over from Jump_Apex on its way down."""
-    m = Clip(name, frames, title, start={**pose('Jump_Apex', 1), **start})
-    m.starts, m.still, m.blend = ('Jump_Apex', 1), [False, True], .1
+def touching(name, frames, title, speed=0., **start):
+    """A clip that takes over from the fall on the frame in which the feet touch: the balls of the feet are down, the body still falls."""
+    m = Clip(name, frames, title, start={**pose('Jump_Apex', 1), 'feet': (HOME['L'], HOME['R']), 'legL': (.02, 0, -.9), 'legR': (.02, 0, -.9), 'kneeL': 8, 'kneeR': 8, 'flexL': 15,
+                                         'flexR': 15, 'toeL': 0, 'toeR': 0, 'look': (0, 3.2, 1.0), **start})
+    m.starts, m.still, m.blend, m.enter = None, [False, True], .08, (0, speed)
     return m
 
 
 def land():
-    """The legs reach for the ground, the balls of the feet touch first, knees, hips and arms swallow the fall, then he rises."""
-    m = falling('Land_Soft', 30, 'Soft landing')
-    m.air(None, 6, speed=3.8).free('L', None, 6, m.home('L')).free('R', None, 6, m.home('R'))
-    m.k(5, legL=(.05, .14, -.84), legR=(.04, -.05, -.86), flexL=30, flexR=34, toeL=-8, toeR=-8, handL=(.55, .30, .10), handR=(-.60, .12, .22))
-    m.k(6, sink=.03, weight=.5, heelL=26, heelR=32, pelvis=(-10, 7, 0), chest=(-12, 14, 0), look=(0, 3.2, 1.0))
-    m.k(9, heelL=0, heelR=16)
-    m.k(12, sink=.44, lean=(0, .02), pelvis=(-13, 28, 0), chest=(-17, 46, 0), look=(0, 3.4, 1.25), handL=(.44, .10, -.47), handR=(-.40, .04, -.48), elbowL=62, elbowR=66,
+    """The balls of the feet touch, then knees, hips and arms swallow the fall, and he rises."""
+    m = touching('Land_Soft', 27, 'Soft landing', sink=.03, weight=.5, heelL=26, heelR=32, pelvis=(-10, 7, 0), chest=(-12, 14, 0), handL=(.55, .28, .10), handR=(-.58, .13, .20))
+    m.k(2, sink=.13).k(3, sink=.22).k(5, sink=.36, heelL=0, heelR=18)
+    m.k(8, sink=.45, lean=(0, .02), pelvis=(-13, 28, 0), chest=(-17, 46, 0), look=(0, 3.4, 1.25), handL=(.44, .10, -.47), handR=(-.40, .04, -.48), elbowL=62, elbowR=66,
         **HANGING, gripL='balance', gripR='balance')
-    m.k(20, sink=.17, heelR=0, pelvis=(-18, 12, 0), chest=(-24, 20, 0), handL=(.42, .28, -.30), handR=(-.26, .22, -.36), elbowL=36, elbowR=44, look=(0, 4, 1.55))
-    m.event(6, 'land', foot='r').cancel(13, 30, 'any').cost(0, 0)
-    return m.guard(30)
+    m.k(17, sink=.17, heelR=0, pelvis=(-18, 12, 0), chest=(-24, 20, 0), handL=(.42, .28, -.30), handR=(-.26, .22, -.36), elbowL=36, elbowR=44, look=(0, 4, 1.55))
+    m.event(1, 'land', foot='r').cancel(9, 27).cost(0, 0)
+    return m.guard(27)
 
 
 def roll():
     """Lands with too much speed to stop: the feet touch, the hands reach ahead, and he rolls along the left arm and shoulder, across the back
     to the right hip and onto his feet again."""
-    m = falling('Land_Roll', 46, 'Landing with a shoulder roll', tumble=(0, -360, 0))
-    go = 2.55
-    m.enter = (0, 1.7)
-    m.air(None, 6, speed=3.8).lie(15, 26, into=3, out=4, slip=False)
-    m.free('L', None, 6, (.13, .34, 0)).free('L', 14, 27, m.home('L', (0, go)), into=3)
-    m.free('R', None, 6, (-.14, .06, -14)).free('R', 13, 29, m.home('R', (0, go)), into=3)
-    m.k(4, legL=(.04, .22, -.80), legR=(.04, .02, -.84), flexL=20, flexR=30, tumble=(0, -355, 0))
-    m.k(6, sink=.06, heelL=18, heelR=30, tumble=(0, -350, 0), pelvis=(-8, 6, 0), chest=(-12, 16, 0), handL=(.42, .42, .06), handR=(-.36, .40, .04), look=(0, 3, .6))
-    m.k(9, sink=.26, heelL=8, heelR=40, tumble=(0, -334, 0), pelvis=(-14, -2, 0), chest=(-26, 24, 0), handL=(.24, .50, .14), handR=(-.32, .48, .10), elbowL=80, elbowR=60)
-    m.k(12, sink=.26, heelL=30, heelR=56, tumble=(0, -290, -10), pelvis=(-20, -8, 0), chest=(-40, 34, 0), handL=(.10, .46, .20), handR=(-.32, .44, .14), headown=0, elbowL=95)
-    m.k(15, sink=.22, tumble=(0, -240, -28), pelvis=(-22, -18, 0), chest=(-44, 32, 0), headown=1, head=(-30, 42, 0), handL=(-.02, .38, .02), handR=(-.32, .36, .06), elbowL=85,
+    m = touching('Land_Roll', 42, 'Landing with a shoulder roll', speed=1.9, feet=((.13, .34, 0), (-.14, .06, -14)), sink=.06, heelL=18, heelR=30, tumble=(0, -350, 0), pelvis=(-8, 6, 0),
+                 chest=(-12, 16, 0), handL=(.42, .42, .06), handR=(-.36, .40, .04), look=(0, 3, .6))
+    go = 2.85
+    m.lie(11, 22, into=3, out=4, slip=False)
+    m.free('L', 10, 25, m.home('L', (0, go)), into=4).free('R', 9, 25, (-.16, go + .05, -20), into=4)
+    m.step('R', 30, 38, m.home('R', (0, go)), lift=.05)       # both feet land where they swing to, then one goes back into the guard
+    m.k(3, sink=.18, tumble=(0, -343, 0))
+    m.k(5, sink=.26, heelL=8, heelR=40, tumble=(0, -334, 0), pelvis=(-14, -2, 0), chest=(-26, 24, 0), handL=(.24, .50, .14), handR=(-.32, .48, .10), elbowL=80, elbowR=60)
+    m.k(8, sink=.26, heelL=30, heelR=56, tumble=(0, -290, -10), pelvis=(-20, -8, 0), chest=(-40, 34, 0), handL=(.10, .46, .20), handR=(-.32, .44, .14), headown=0, elbowL=95)
+    m.k(11, sink=.22, tumble=(0, -240, -28), pelvis=(-22, -18, 0), chest=(-44, 32, 0), headown=1, head=(-30, 42, 0), handL=(-.02, .38, .02), handR=(-.32, .36, .06), elbowL=85,
         legL=(.06, .14, -.80), legR=(.08, .10, -.72), kneeL=10, kneeR=10, flexL=45, flexR=40)
-    m.k(19, tumble=(0, -176, -38), pelvis=(-10, -26, 0), chest=(-22, 34, 0), handL=(.30, .37, .06), handR=(-.36, .34, -.08), elbowL=70,
+    m.k(15, tumble=(0, -176, -38), pelvis=(-10, -26, 0), chest=(-22, 34, 0), handL=(.30, .37, .06), handR=(-.36, .34, -.08), elbowL=70,
         legL=(.08, .44, -.50), legR=(.08, .32, -.36), flexL=25, flexR=25)
-    m.k(23, tumble=(0, -112, -26), pelvis=(2, -20, 0), chest=(-4, 40, 0), head=(-10, 24, 0), handL=(.43, .32, -.18), handR=(-.43, .32, -.20),
+    m.k(19, tumble=(0, -112, -26), pelvis=(2, -20, 0), chest=(-4, 40, 0), head=(-10, 24, 0), handL=(.43, .32, -.18), handR=(-.43, .32, -.20),
         legL=(.08, .50, -.38), legR=(.08, .32, -.32), flexL=5, flexR=10)
-    m.k(27, sink=.84, tumble=(0, -46, -8), pelvis=(-8, -8, 0), chest=(-8, 48, 0), headown=0, look=(0, 6, 1.0), handL=(.44, .42, -.04), handR=(-.42, .36, -.12), heelL=0, heelR=40,
+    m.k(23, sink=.84, tumble=(0, -46, -8), pelvis=(-8, -8, 0), chest=(-8, 48, 0), headown=0, look=(0, 6, 1.0), handL=(.44, .42, -.04), handR=(-.42, .36, -.12), heelL=0, heelR=40,
         legL=(.10, .48, -.34), legR=(.10, .30, -.32))
-    m.k(31, sink=.60, tumble=(0, -8, 0), heelR=36, pelvis=(-14, 22, 0), chest=(-16, 58, 0), look=(0, 6, 1.2), handL=(.42, .42, -.14), handR=(-.34, .36, -.24))
-    m.k(36, sink=.36, tumble=(0, 0, 0), heelR=16, pelvis=(-19, 22, 0), chest=(-26, 42, 0), look=(0, 6, 1.5), handL=(.40, .36, -.28), handR=(-.27, .30, -.32))
-    m.event(6, 'land', foot='l').event(15, 'roll', bone='upperarm_l').event(27, 'step', foot='l').window('immune', 8, 26).cancel(30, 46, 'any').cost(0, 0)
-    return m.guard(46, travel=go)
+    m.k(27, sink=.60, tumble=(0, -8, 0), heelR=36, pelvis=(-14, 22, 0), chest=(-16, 58, 0), look=(0, 6, 1.2), handL=(.42, .42, -.14), handR=(-.34, .36, -.24))
+    m.k(32, sink=.36, tumble=(0, 0, 0), heelR=16, pelvis=(-19, 22, 0), chest=(-26, 42, 0), look=(0, 6, 1.5), handL=(.40, .36, -.28), handR=(-.27, .30, -.32))
+    m.event(1, 'land', foot='l').event(11, 'roll', bone='upperarm_l').event(25, 'step', foot='l').window('immune', 4, 22).cancel(26, 42).cost(0, 0)
+    return m.guard(42, travel=go)
 
 
 # ------------------------------------------------------------------------------------------------------------ into the run and out of it
@@ -476,7 +473,7 @@ def sprint_start():
         m.k(f, **sided('R', leg(thigh, knee, flex, 26)))
     for f, thigh, knee, flex in ((17.6, -26, 56, 32), (20, 14, 110, 14), (23.4, 73, 88, 4), (26, 53, 46, 6), (27.2, 38, 31, 11)):
         m.k(f, **sided('L', leg(thigh, knee, flex, 20)))
-    m.event(4, 'push', foot='r').event(11, 'step', foot='l').event(19, 'step', foot='r').event(28, 'step', foot='l').cancel(8, None, 'any').cost(5, 0)
+    m.event(4, 'push', foot='r').event(11, 'step', foot='l').event(19, 'step', foot='r').event(28, 'step', foot='l').cancel(8, None).cost(5, 0)
     return m
 
 
@@ -500,7 +497,7 @@ def sprint_stop():
     m.k(16, heelL=0).k(19, sink=.36, pelvis=(-30, 6, 0), chest=(-30, 20, 0), look=(0, 9, 1.3), handL=(.50, .40, -.14), handR=(-.52, .22, -.20))
     m.k(27, sink=.20, heelR=6, pelvis=(-24, 8, 0), chest=(-32, 18, 0), look=(0, go + 4, 1.55), handL=(.42, .34, -.24), handR=(-.28, .28, -.28), elbowL=36, elbowR=44)
     m.event(1, 'step', foot='l').event(8, 'skid', foot='r').event(14, 'skid', foot='l').event(22, 'step', foot='r').event(31, 'step', foot='l')
-    return m.cancel(16, 40, 'any').cost(0, 0).guard(40, travel=go)
+    return m.cancel(16, 40).cost(0, 0).guard(40, travel=go)
 
 
 # ------------------------------------------------------------------------------------------------------------ turning on the spot
@@ -515,7 +512,7 @@ def turn_round(name, frames, title, steps, angles):
         m.k(f, look=(4 * np.sin(a), 4 * np.cos(a), 1.6), chest=(chest - 27, 10, 2.5), pelvis=(hips - 20, 5, 1.5), sink=.07)
     middle = angles[len(angles) // 2][0]
     m.k(middle, handL=(.34, .33, -.15), handR=(-.20, .30, -.20), elbowL=34, elbowR=40)       # the arms come in, so he turns faster
-    return m.cancel(steps[-1][1], frames, 'any').cost(0, 0).guard(frames, turn=angles[-1][1])
+    return m.cancel(steps[-1][1], frames).cost(0, 0).guard(frames, turn=angles[-1][1])
 
 
 def pivot_90():

@@ -10,6 +10,7 @@ const VIEWS = { // direction from the target to the camera (x left of the charac
   back: [[0, .1, -1], 1, 4.3], back34: [[.6, .12, -.8], 1, 4.3], top: [[0, 1, .02], 1, 4.6], low: [[.5, -.12, .85], .9, 4], wide: [[.62, .16, .8], 1, 7],
   bust: [[.25, .05, 1], 'chest', 1.9], face: [[0, 0, 1], 'Head', 1.05], face34: [[.7, .02, .75], 'Head', 1.05], profile: [[1, 0, .02], 'Head', 1.05],
   hands: [[.4, .3, 1], 'hands', 1.6], feet: [[.5, .35, .9], 'feet', 1.6],
+  hand_l: [[.35, .25, 1], 'middle_01_l', .62], hand_r: [[.35, .25, 1], 'middle_01_r', .62], palm_l: [[-1, .15, .2], 'middle_01_l', .62], palm_r: [[1, .15, .2], 'middle_01_r', .62],
 }
 
 window.shoot = async (c) => {
@@ -123,6 +124,7 @@ window.shoot = async (c) => {
       if (what === 'Head') { target.copy(at('Head')); target.y += .075; const fwd = new T.Vector3(0, 0, 1).applyQuaternion(headTurn(bone('Head'))); const yaw = Math.atan2(fwd.x, fwd.z); d.applyAxisAngle(new T.Vector3(0, 1, 0), yaw) }
       if (what === 'chest') { target.copy(at('spine_03')); target.y += .16 }
       if (what === 'hands') target.copy(at('hand_l').add(at('hand_r')).multiplyScalar(.5))
+      if (/^middle/.test(what)) target.copy(at(what))
       if (what === 'feet') { target.copy(at('foot_l').add(at('foot_r')).multiplyScalar(.5)); target.y += .1 }
       cam.position.copy(target).addScaledVector(d, far)
       cam.up.set(0, name === 'top' ? 0 : 1, name === 'top' ? -1 : 0)

@@ -46,6 +46,12 @@ def _finger_axes():
 
 
 FINGER_AXIS = _finger_axes()
+# A hand that is shut becomes a clenched fist: the knuckles go on to a right angle, the fingers roll in and close up side by side, and the
+# thumb lies down over the first two. In degrees on top of the curl: knuckles, how far each finger leans to its neighbours and its tip
+# turns to the middle of the palm, middle and end joints; then the turn of the thumb's first bone (left hand, an axis times radians) and
+# the bend of its other two.
+FIST_KNUCKLES, FIST_LEAN, FIST_TURN, FIST_ROLL = (22., 19., 16., 15.), (10., 1., -9., -17.), (15., 5., -4., -12.), (13., -6.)
+FIST_THUMB = np.array([-.232, .026, .017]), 52., 50.
 
 
 def centre(P):
@@ -120,7 +126,8 @@ class Body:
             local = turn(back(Dp), unit(v))
             knee = turn(Dp, turn(between(-Z, local), turn(rot(Z, sg * c['knee' + S][:, 0]), -Y)))
             k = w[:, None]
-            ankle = ankle * (1 - k) + (goal + self.raise_foot[s][:, None] * Z) * k
+            lead = np.hstack([k ** 1.7, k ** 1.7, k])             # straight up off the floor, and down on it from above: no skimming
+            ankle = ankle * (1 - lead) + (goal + self.raise_foot[s][:, None] * Z) * lead
             pole = unit(pole * (1 - k) + knee * k)
         knee_at, end = two_bone(hip, ankle, THIGH, CALF, pole, 3., 150.)
         u, v = unit(knee_at - hip), unit(end - knee_at)
@@ -196,14 +203,20 @@ class Body:
         D[f'lowerarm_{s}'] = fore @ rot(f0, tw * .5)
         D[f'hand_{s}'] = fore @ sw @ rot(f0, tw)
         curl, spread = many(c['curl' + S], 9), many(c['spread' + S], 5)
+        shut = ease(np.clip((curl[:, 1:].mean(1) - .70) / .16, 0, 1))
         for i, f in enumerate(FINGERS):
             ax = FINGER_AXIS[f, s]
             B = D[f'hand_{s}'] @ rot(-Z, sg * spread[:, i])
             if f == 'thumb':
                 flex = np.array([22, 40, 48]) * np.clip(curl[:, :1], -.25, 1)
+                v, *bend = FIST_THUMB
+                over = rot(unit(v * (1, sg, sg)), np.full(self.n, np.degrees(np.linalg.norm(v))))
+                B = D[f'hand_{s}'] @ mix(back(D[f'hand_{s}']) @ B @ rot(ax, flex[:, 0]), over, shut)
+                flex = np.stack([0 * shut, *(flex[:, j] + (b - flex[:, j]) * shut for j, b in ((1, bend[0]), (2, bend[1])))], -1)
             else:                                                             # the knuckle may bend back a little, the rest may not
                 base, mid = np.clip(curl[:, 2*i-1], -.22, 1), np.clip(curl[:, 2*i], 0, 1)
-                flex = np.stack([(68 + 3 * i) * base, 92 * mid, 58 * mid], -1)
+                flex = np.stack([(68 + 3 * i) * base, 92 * mid, 58 * mid], -1) + np.array([FIST_KNUCKLES[i-1], *FIST_ROLL]) * shut[:, None]
+                B = D[f'hand_{s}'] @ rot(X, FIST_LEAN[i-1] * shut) @ rot(-Z, sg * (spread[:, i] + FIST_TURN[i-1] * shut))
             t = np.cumsum(flex, 1)
             for j, b in enumerate(('01', '02', '03')):
                 D[f'{f}_{b}_{s}'] = B @ rot(ax, t[:, j])

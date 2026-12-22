@@ -5,7 +5,7 @@
 //        [--trail hand_l,hand_r] [--clay] [--light studio|outdoor|room] [--fixed] [--zoom 1.2] [--turn 30] [--bones] [--quality 2]
 //
 // Frames count from 1. Each row of the sheet is one view. Views: front, quarter, quarter2, side, side2, back, top, low, face, face34,
-// profile, hands, bust, feet. The camera follows the fighter's travel unless --fixed is given. Grid lines are 0.5 m apart.
+// profile, hands, hand_l, hand_r, palm_l, palm_r, bust, feet. The camera follows the fighter's travel unless --fixed is given. Grid lines are 0.5 m apart.
 import { createServer } from 'node:http'
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'

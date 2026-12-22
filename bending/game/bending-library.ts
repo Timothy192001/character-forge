@@ -1,4 +1,4 @@
-// The bending library in a three.js game: five fighters, one skeleton, 100 clips in six packs.
+// The bending library in a three.js game: five fighters, one skeleton, 100 clips in six packs and a few extras.
 //
 //   const lib = await BendingLibrary.load('bending/')            // the folder with animation-manifest.json, fighters/ and packs/
 //   const fighter = await lib.spawn('stone')                     // a fresh copy each time, all copies share their pictures
@@ -16,10 +16,15 @@ import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 
 export type FighterName = 'earth' | 'stone' | 'water' | 'fire' | 'air'
 export type Place = [left: number, up: number, forward: number]
-export type Span = { start: number; end: number; time: [number, number] }
-export type Fx = { name: string; frame: number; time: number; bone?: string; position?: Place }
-export type Hitbox = Span & {
+/** First and last frame. */
+export type Frames = [number, number]
+/** cue: a word for dust, flames, a gust and the like; the others are the marks of the move itself. */
+export type Fx = { name: string; frame: number; time: number; bone?: string; position?: Place; cue?: boolean }
+export type Hitbox = {
   label: string
+  start: number
+  end: number
+  time: [number, number]
   radius: number
   bone?: string
   position?: Place
@@ -27,71 +32,85 @@ export type Hitbox = Span & {
   damage?: number
   push?: number
 }
-export type Into = 'any' | 'dodge' | 'move' | 'combo'
 export type ClipInfo = {
   pack: string
+  file: string
+  /** Which of the game's 100 roles it plays; the extras have none. */
+  role?: string
   title: string
   frames: number
   fps: number
   duration: number
   loop: boolean
-  root_motion: { left: number; up: number; forward: number; turn: number }
+  root_motion: { left: number; up: number; forward: number; yaw_deg: number }
   speed?: { left: number; forward: number }
   fx: Fx[]
+  /** From the first to the last frame in which a blow can land; `hitboxes` says where and how hard. */
+  hit?: Frames
   hitboxes: Hitbox[]
-  cancel: (Span & { into: Into })[]
-  combo?: Span & { clip: string }
-  windows?: Partial<Record<'immune' | 'block' | 'armor', [number, number][]>>
+  /** Here the player may go on to any other move. */
+  cancel?: Frames
+  /** Here the attack button goes on with `combo_clip`, also before `cancel` begins. */
+  combo?: Frames
+  combo_clip?: string
+  windows?: Partial<Record<'immune' | 'block' | 'armor', Frames[]>>
   stamina: number
   cooldown: number
   start_pose: string
   end_pose: string
   blend_in: number
-  contacts: { l: [number, number][]; r: [number, number][] }
+  contacts: { l: Frames[]; r: Frames[] }
+  /** Frames in which a slab, a wave or the air carries the fighter. */
+  rides?: Frames[]
   aliases?: string[]
 }
 export type Manifest = {
   version: number
   fps: number
   rig: { bones: number; scale: number }
+  characters: { id: string; name: string; file: string; bends: string[]; scale: number; height: number }[]
   packs: Record<string, { title: string; file: string; clips: string[] }>
   clips: Record<string, ClipInfo>
+  extra_clips: Record<string, ClipInfo>
 }
 /** Where the root goes in a clip: x, z in metres and yaw in radians for every frame, taken out of the pose. */
 type Travel = { x: Float32Array; z: Float32Array; yaw: Float32Array }
-type Ready = { clip: T.AnimationClip; travel: Travel; info: ClipInfo }
+/** fx: the effects in the order in which they come. */
+type Ready = { clip: T.AnimationClip; travel: Travel; info: ClipInfo; fx: Fx[] }
 type Open = (file: string) => Promise<{ scene: T.Group; animations: T.AnimationClip[] }>
 
 const up = new T.Vector3(0, 1, 0)
 
-/** Split the root's track: travel over the floor moves the fighter, height and tilt stay in the pose. */
-function takeTravel(clip: T.AnimationClip, info: ClipInfo): Travel {
+/** Split the root's track: travel over the floor and turns move the fighter, height and tilt stay in the pose.
+    rest: how the root bone stands in the file; its turn is measured from there. */
+function takeTravel(clip: T.AnimationClip, info: ClipInfo, rest: T.Quaternion): Travel {
   const n = info.frames
   const out = { x: new Float32Array(n), z: new Float32Array(n), yaw: new Float32Array(n) }
   const at = (kind: string) => clip.tracks.find((t) => t.name === 'root.' + kind)
   const place = at('position'),
     turn = at('quaternion')
   if (!place && !turn) return out
-  const q = new T.Quaternion(),
-    rest = new T.Quaternion(),
-    e = new T.Euler()
   const values = (t: T.KeyframeTrack | undefined, size: number, i: number) => {
     const k = t && t.times.length > 1 ? i : 0
     return t ? Array.from(t.values.slice(k * size, k * size + size)) : undefined
   }
+  const q = new T.Quaternion(),
+    away = new T.Quaternion(),
+    back = new T.Quaternion(),
+    still = rest.clone().invert()
   const height: number[] = [],
     tilt: number[] = []
   for (let i = 0; i < n; i++) {
     const p = values(place, 3, i) ?? [0, 0, 0]
-    q.fromArray(values(turn, 4, i) ?? [0, 0, 0, 1])
-    if (!i) rest.copy(q)
-    e.setFromQuaternion(q, 'YXZ')
+    q.fromArray(values(turn, 4, i) ?? rest.toArray())
+    away.copy(q).multiply(still)
+    const yaw = 2 * Math.atan2(away.y, away.w)
     const last = i ? out.yaw[i - 1] : 0
-    out.yaw[i] = e.y + Math.PI * 2 * Math.round((last - e.y) / (Math.PI * 2))
+    out.yaw[i] = yaw + Math.PI * 2 * Math.round((last - yaw) / (Math.PI * 2))
     out.x[i] = p[0]
     out.z[i] = p[2]
     height.push(0, p[1], 0)
-    tilt.push(...q.premultiply(rest.setFromAxisAngle(up, -e.y)).toArray())
+    tilt.push(...q.premultiply(back.setFromAxisAngle(up, -yaw)).toArray())
   }
   const times = Array.from({ length: n }, (_, i) => i / info.fps)
   clip.tracks = clip.tracks.filter((t) => t !== place && t !== turn)
@@ -103,6 +122,7 @@ export class BendingLibrary {
   private fighters = new Map<string, Promise<T.Group>>()
   private packs = new Map<string, Promise<Map<string, Ready>>>()
   private names = new Map<string, string>()
+  private all: Record<string, ClipInfo>
   private open: Open
   readonly manifest: Manifest
 
@@ -110,7 +130,8 @@ export class BendingLibrary {
   constructor(manifest: Manifest, open: Open) {
     this.manifest = manifest
     this.open = open
-    for (const [name, info] of Object.entries(manifest.clips)) for (const n of [name, ...(info.aliases ?? [])]) this.names.set(n, name)
+    this.all = { ...manifest.clips, ...manifest.extra_clips }
+    for (const [name, info] of Object.entries(this.all)) for (const n of [name, info.role ?? name, ...(info.aliases ?? [])]) this.names.set(n, name)
   }
 
   static async load(base = 'bending/') {
@@ -120,9 +141,9 @@ export class BendingLibrary {
     return new BendingLibrary(await answer.json(), (file) => loader.loadAsync(base + file))
   }
 
-  /** What the manifest says about a clip; the names of the game's first version (Bend_...) work too. */
+  /** What the manifest says about a clip. Its role ('earth.wall') and its name in the game's first version (Bend_...) work too. */
   info(name: string): ClipInfo {
-    const info = this.manifest.clips[this.names.get(name) ?? '']
+    const info = this.all[this.names.get(name) ?? '']
     if (!info) throw Error('No clip called ' + name)
     return info
   }
@@ -136,15 +157,15 @@ export class BendingLibrary {
     if (!this.packs.has(name)) {
       this.packs.set(
         name,
-        this.open(this.manifest.packs[name].file).then(
-          ({ animations }) =>
-            new Map(
-              animations.map((clip) => {
-                const info = this.info(clip.name)
-                return [clip.name, { clip, info, travel: takeTravel(clip, info) }]
-              }),
-            ),
-        ),
+        this.open(this.manifest.packs[name].file).then(({ scene, animations }) => {
+          const rest = scene.getObjectByName('root')!.quaternion
+          return new Map(
+            animations.map((clip) => {
+              const info = this.info(clip.name)
+              return [clip.name, { clip, info, travel: takeTravel(clip, info, rest), fx: [...info.fx].sort((a, b) => a.time - b.time) }]
+            }),
+          )
+        }),
       )
     }
     return this.packs.get(name)!
@@ -180,7 +201,7 @@ export class Bender {
   idle?: string
   current?: Ready & { name: string; time: number; rate: number; action: T.AnimationAction }
   private mixer: T.AnimationMixer
-  private cooling = new Map<string, number>()
+  private cooling = new Map<ClipInfo, number>()
   private origin = new T.Matrix4()
   private ticket = 0
   private lib: BendingLibrary
@@ -207,29 +228,31 @@ export class Bender {
 
   /** Is this frame inside a span of that kind? */
   within(kind: 'immune' | 'block' | 'armor') {
-    return !!this.current?.info.windows?.[kind]?.some(([a, b]) => this.frame >= a && this.frame <= b)
+    return !!this.current?.info.windows?.[kind]?.some((w) => this.inside(w))
   }
 
-  /** May the running clip be left now for a move of this kind? */
-  free(into: Into = 'any') {
+  private inside(span?: Frames) {
+    return !!span && this.frame >= span[0] && this.frame <= span[1]
+  }
+
+  /** May the running clip be left now for any other move? */
+  get free() {
     const c = this.current
-    if (!c || c.info.loop || c.time >= c.info.duration) return true
-    return c.info.cancel.some((w) => (w.into === 'any' || w.into === into) && this.frame >= w.start && this.frame <= w.end)
+    return !c || c.info.loop || c.time >= c.info.duration || this.inside(c.info.cancel)
   }
 
   /** The clip that goes on from the running one if attack is pressed now. */
   get next() {
-    const c = this.current?.info.combo
-    return c && this.frame >= c.start && this.frame <= c.end ? c.clip : undefined
+    return this.inside(this.current?.info.combo) ? this.current!.info.combo_clip : undefined
   }
 
   /** Start a move if the rules allow it: pays stamina, starts the cooldown. */
-  async cast(name: string, into: Into = 'any') {
+  async cast(name: string) {
     const info = this.lib.info(name)
-    if (this.stamina < info.stamina || (this.cooling.get(name) ?? 0) > 0) return false
-    if (!this.free(into) && this.next !== name) return false
+    if (this.stamina < info.stamina || (this.cooling.get(info) ?? 0) > 0) return false
+    if (!this.free && (!this.next || this.lib.info(this.next) !== info)) return false
     this.stamina = Math.min(100, this.stamina - info.stamina)
-    this.cooling.set(name, info.cooldown)
+    this.cooling.set(info, info.cooldown)
     await this.play(name)
     return true
   }
@@ -275,7 +298,7 @@ export class Bender {
   }
 
   update(dt: number) {
-    for (const [name, left] of this.cooling) this.cooling.set(name, Math.max(0, left - dt))
+    for (const [move, left] of this.cooling) this.cooling.set(move, Math.max(0, left - dt))
     const c = this.current
     if (!c || c.info.loop || c.time >= c.info.duration) this.stamina = Math.min(100, this.stamina + dt * this.recovery)
     if (!c) return
@@ -305,7 +328,7 @@ export class Bender {
 
   private emit(after: number, until: number) {
     const c = this.current!
-    for (const fx of c.info.fx) if (fx.time > after + 1e-6 && fx.time <= until + 1e-6) this.on.fx?.(fx)
+    for (const fx of c.fx) if (fx.time > after + 1e-6 && fx.time <= until + 1e-6) this.on.fx?.(fx)
   }
 
   private travel(c: Ready, from: number, to: number) {

@@ -66,11 +66,8 @@ def build(fighter='stone', out=None):
     out = out or os.path.join(HOME, 'game', 'V68.glb')
     with open(os.path.join(HOME, 'animation-manifest.json')) as f:
         m = json.load(f)
-    clips = {**m['clips'], **m.get('game_clips', {})}
-    names = {n: [n, *c.get('aliases', [])] for n, c in clips.items()}
+    names = {n: [n, *c.get('aliases', [])] for n, c in {**m['clips'], **m['extra_clips']}.items()}
     files = [os.path.join(HOME, p['file']) for p in m['packs'].values()]
-    if m.get('game_clips'):
-        files.append(os.path.join(HOME, m['game_pack']))
     os.makedirs(os.path.dirname(out), exist_ok=True)
     have = join(os.path.join(HOME, 'fighters', f'{fighter}.glb'), files, out, names)
     print(f'{os.path.relpath(out, rig.ROOT)}: {fighter}, {len(have)} clips ({sum(n.startswith("Bend_") for n in have)} under the old names), '

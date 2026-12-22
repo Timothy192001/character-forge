@@ -73,7 +73,7 @@ to the platform and `root` = (lat, fwd, up, yaw, pitch, roll) moves the platform
 ## What the game needs: `event`, `hit`, `cancel`, `combo`, `window`, `cost`
     m.event(11, 'fire_jab', hand='l')            # exact frame on which the effect appears, and where: hand=, foot= 'l'/'r', bone='head', at=(lat, fwd, up)
     m.hit(11, 13, 'hand_l', size=.28, reach=2.2, damage=8, push=.3)     # frames in which the blow can land; at = bone or (lat, fwd, up)
-    m.cancel(16, 30, 'any')                      # from here the player may cut into another move ('any', 'dodge', 'move', 'combo')
+    m.cancel(16, 30)                             # from here to there the player may cut into another move
     m.combo('Fire_Jab_Right', 13, 26)            # attack pressed in this span goes on with that clip
     m.window('immune', 4, 20)                    # 'immune', 'block' or 'armor' spans
     m.cost(6, .25)                               # stamina of 100 (below 0 gives back), cooldown in seconds

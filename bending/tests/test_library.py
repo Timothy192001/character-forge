@@ -17,8 +17,8 @@ from glb_pack import Glb                                          # noqa: E402
 
 HOME = os.environ.get('FORGE_BENDING', os.path.join(rig.ROOT, 'bending'))
 FIGHTERS = ('earth', 'stone', 'water', 'fire', 'air')
-# The counts that were asked for.
-COUNT = dict(locomotion=22, defence=20, earth_stone=22, water_ice=18, fire=9, air=9)
+# The counts that were asked for, and the nine clips beside them.
+COUNT = dict(locomotion=22, defence=20, earth_stone=22, water_ice=18, fire=9, air=9, extras=9)
 # What the game that is there today plays: old name -> frames, {frame: event}, stamina, cooldown (elemental-bastions, v68-moves.ts).
 GAME = {
     'Bend_E01_Splitstone_v01': (46, {20: 'wedge', 24: 'split'}, 18, 2), 'Bend_E02_StoneWall_v01': (49, {14: 'stomp', 22: 'wall', 38: 'release'}, 22, 4),
@@ -50,108 +50,134 @@ class Library(unittest.TestCase):
     def setUpClass(cls):
         with open(os.path.join(HOME, 'animation-manifest.json')) as f:
             cls.m = json.load(f)
-        cls.clips = {**cls.m['clips'], **cls.m['game_clips']}
+        cls.clips = {**cls.m['clips'], **cls.m['extra_clips']}
         cls.packs = {k: Glb(os.path.join(HOME, p['file'])) for k, p in cls.m['packs'].items()}
-        cls.packs['game'] = Glb(os.path.join(HOME, cls.m['game_pack']))
-
-    def each(self):
-        for name, c in self.clips.items():
-            with self.subTest(clip=name):
-                yield name, c
 
     def test_exactly_the_100_clips(self):
         self.assertEqual(len(self.m['clips']), 100)
         self.assertEqual({k: len(p['clips']) for k, p in self.m['packs'].items()}, COUNT)
         self.assertEqual(list(self.m['clips']), [n for _, names in catalog.PACKS.values() for n in names])
+        self.assertEqual(list(self.m['extra_clips']), list(catalog.EXTRAS))
         for k, p in self.m['packs'].items():
             self.assertEqual([a['name'] for a in self.packs[k].j['animations']], p['clips'], 'pack ' + k)
+            self.assertEqual(p['bytes'], os.path.getsize(os.path.join(HOME, p['file'])))
+            for name in p['clips']:
+                self.assertEqual((self.clips[name]['pack'], self.clips[name]['file']), (k, p['file']))
+
+    def test_each_of_the_100_plays_one_role_of_the_game(self):
+        roles = [c['role'] for c in self.m['clips'].values()]
+        self.assertEqual(len(set(roles)), 100)
+        self.assertFalse([n for n, c in self.m['extra_clips'].items() if 'role' in c or c['needed_by_game'] is not False])
+
+    def test_no_two_files_have_the_same_name(self):
+        """The game takes files of the same name in different folders for one file."""
+        names = [os.path.basename(p['file']) for p in self.m['packs'].values()] + [os.path.basename(c['file']) for c in self.m['characters']]
+        self.assertEqual(len(set(names)), len(names))
+
+    def test_the_five_characters_are_listed(self):
+        self.assertEqual({c['id'] for c in self.m['characters']}, set(FIGHTERS))
+        for c in self.m['characters']:
+            self.assertTrue(os.path.exists(os.path.join(HOME, c['file'])))
+            self.assertTrue(c['name'] and c['bends'] and 1.5 < c['height'] < 2.1 and .8 < c['scale'] < 1.2)
 
     def test_every_field_is_there_and_makes_sense(self):
-        for name, c in self.each():
-            n = c['frames']
-            self.assertEqual(c['fps'], 30)
-            self.assertAlmostEqual(c['duration'], (n - 1) / 30, 3)
-            self.assertIsInstance(c['loop'], bool)
-            self.assertEqual(set(c['root_motion']), {'left', 'up', 'forward', 'turn'})
-            self.assertTrue(0 <= c['cooldown'] <= 60 and -100 <= c['stamina'] <= 100)
-            self.assertIn(c['start_pose'].split('@')[0], ('guard', 'own', *self.clips))
-            self.assertIn(c['end_pose'].split('@')[0], ('guard', 'own', *self.clips))
-            for fx in c['fx']:
-                self.assertTrue(fx['name'] and 1 <= fx['frame'] <= n)
-                self.assertAlmostEqual(fx['time'], (fx['frame'] - 1) / 30, 3)
-            for w in [*c['hitboxes'], *c['cancel'], *([c['combo']] if 'combo' in c else [])]:
-                self.assertTrue(1 <= w['start'] <= w['end'] <= n)
-                self.assertAlmostEqual(w['time'][0], (w['start'] - 1) / 30, 3)
-                self.assertAlmostEqual(w['time'][1], (w['end'] - 1) / 30, 3)
-            for h in c['hitboxes']:
-                self.assertTrue(0 < h['radius'] <= 6 and ('bone' in h or 'position' in h))
-                self.assertIn(h.get('bone', 'root'), rig.BONES)
-            for fx in c['fx']:
-                self.assertIn(fx.get('bone', 'root'), rig.BONES)
-            for w in c['cancel']:
-                self.assertIn(w['into'], ('any', 'dodge', 'move', 'combo'))
-            if 'combo' in c:
-                self.assertIn(c['combo']['clip'], self.clips)
-            for kind, spans in c.get('windows', {}).items():
-                self.assertIn(kind, ('immune', 'block', 'armor'))
-                self.assertTrue(all(1 <= a <= b <= n for a, b in spans))
+        for name, c in self.clips.items():
+            with self.subTest(clip=name):
+                n = c['frames']
+                self.assertEqual(c['fps'], 30)
+                self.assertAlmostEqual(c['duration'], (n - 1) / 30, 3)
+                self.assertIsInstance(c['loop'], bool)
+                self.assertEqual(set(c['root_motion']), {'left', 'up', 'forward', 'yaw_deg'})
+                self.assertTrue(0 <= c['cooldown'] <= 60 and -100 <= c['stamina'] <= 100)
+                self.assertIn(c['start_pose'].split('@')[0], ('guard', 'own', *self.clips))
+                self.assertIn(c['end_pose'].split('@')[0], ('guard', 'own', *self.clips))
+                for fx in c['fx']:
+                    self.assertTrue(fx['name'] and 1 <= fx['frame'] <= n)
+                    self.assertAlmostEqual(fx['time'], (fx['frame'] - 1) / 30, 3)
+                for w in c['hitboxes']:
+                    self.assertTrue(1 <= w['start'] <= w['end'] <= n)
+                    self.assertAlmostEqual(w['time'][0], (w['start'] - 1) / 30, 3)
+                    self.assertAlmostEqual(w['time'][1], (w['end'] - 1) / 30, 3)
+                for what in ('hit', 'cancel', 'combo'):
+                    if what in c:
+                        a, b = c[what]
+                        self.assertTrue(1 <= a <= b <= n, what)
+                self.assertEqual('hit' in c, bool(c['hitboxes']))
+                if 'hit' in c:
+                    self.assertEqual(c['hit'], [min(h['start'] for h in c['hitboxes']), max(h['end'] for h in c['hitboxes'])])
+                self.assertEqual('combo' in c, 'combo_clip' in c)
+                for h in c['hitboxes']:
+                    self.assertTrue(0 < h['radius'] <= 6 and ('bone' in h or 'position' in h))
+                    self.assertIn(h.get('bone', 'root'), rig.BONES)
+                for fx in c['fx']:
+                    self.assertIn(fx.get('bone', 'root'), rig.BONES)
+                    self.assertIs(fx.get('cue', True), True)
+                if 'combo' in c:
+                    self.assertIn(c['combo_clip'], self.clips)
+                for kind, spans in c.get('windows', {}).items():
+                    self.assertIn(kind, ('immune', 'block', 'armor'))
+                    self.assertTrue(all(1 <= a <= b <= n for a, b in spans))
 
     def test_attacks_can_hit_and_every_one_shot_can_be_left(self):
-        for name, c in self.each():
-            if c['loop'] or c['pack'] == 'game':
-                continue
-            if c['pack'] in ('earth_stone', 'water_ice', 'fire', 'air'):
-                self.assertTrue(c['fx'], 'a bending move without an effect')
-            if c['end_pose'] == 'guard':
-                self.assertTrue(c['cancel'], 'nothing says when the next move may start')
+        for name, c in self.clips.items():
+            with self.subTest(clip=name):
+                if c['loop']:
+                    continue
+                if c['pack'] in ('earth_stone', 'water_ice', 'fire', 'air'):
+                    self.assertTrue(c['fx'], 'a bending move without an effect')
+                if c['end_pose'] == 'guard':
+                    self.assertIn('cancel', c, 'nothing says when the next move may start')
 
     def test_lengths_and_keys(self):
-        for name, c in self.each():
-            g = self.packs[c['pack']]
-            an = next(a for a in g.j['animations'] if a['name'] == name)
-            self.assertEqual(an['extras']['frames'], c['frames'])
-            longest = 0
-            for s in an['samplers']:
-                t = g.array(s['input'])[:, 0]
-                self.assertIn(len(t), (1, c['frames']))
-                self.assertLess(np.abs(t - np.arange(len(t)) / 30).max(), 1e-6)
-                self.assertEqual(s.get('interpolation', 'LINEAR'), 'LINEAR')
-                longest = max(longest, t[-1])
-            self.assertAlmostEqual(float(longest), c['duration'], 3)
+        for name, c in self.clips.items():
+            with self.subTest(clip=name):
+                g = self.packs[c['pack']]
+                an = next(a for a in g.j['animations'] if a['name'] == name)
+                self.assertEqual(an['extras']['frames'], c['frames'])
+                longest = 0
+                for s in an['samplers']:
+                    t = g.array(s['input'])[:, 0]
+                    self.assertIn(len(t), (1, c['frames']))
+                    self.assertLess(np.abs(t - np.arange(len(t)) / 30).max(), 1e-6)
+                    self.assertEqual(s.get('interpolation', 'LINEAR'), 'LINEAR')
+                    longest = max(longest, t[-1])
+                self.assertAlmostEqual(float(longest), c['duration'], 3)
 
     def test_rotations_are_clean(self):
-        for name, c in self.each():
-            _, rot, loc = play(self.packs[c['pack']], name, c['frames'])
-            self.assertTrue(np.isfinite(rot).all())
-            self.assertLess(np.abs(np.linalg.norm(rot, axis=2) - 1).max(), 1e-3)
-            self.assertGreater((rot[1:] * rot[:-1]).sum(2).min(), 0, 'a rotation changes its sign on the way')
-            self.assertGreater(float(np.abs(np.diff(rot, axis=0)).max()), 1e-3, 'nothing moves')
+        for name, c in self.clips.items():
+            with self.subTest(clip=name):
+                _, rot, loc = play(self.packs[c['pack']], name, c['frames'])
+                self.assertTrue(np.isfinite(rot).all())
+                self.assertLess(np.abs(np.linalg.norm(rot, axis=2) - 1).max(), 1e-3)
+                self.assertGreater((rot[1:] * rot[:-1]).sum(2).min(), 0, 'a rotation changes its sign on the way')
+                self.assertGreater(float(np.abs(np.diff(rot, axis=0)).max()), 1e-3, 'nothing moves')
 
     def test_the_root_goes_where_the_manifest_says(self):
-        for name, c in self.each():
-            W, _, loc = play(self.packs[c['pack']], name, c['frames'])
-            x, y, z = (loc['root'][-1] - loc['root'][0]) * rig.SCALE
-            m = c['root_motion']
-            self.assertLess(max(abs(x - m['left']), abs(y - m['up']), abs(z - m['forward'])), 2e-3)
-            turn = W[:, rig.INDEX['root'], :3, :3] @ rig.REST[rig.INDEX['root'], :3, :3].T
-            yaw = np.degrees(np.unwrap(np.arctan2(turn[:, 0, 2], turn[:, 2, 2])))
-            self.assertLess(abs(yaw[-1] - yaw[0] - m['turn']), .6)
-            if c['loop']:
-                self.assertEqual((m['left'], m['up'], m['forward'], m['turn']), (0, 0, 0, 0))
+        for name, c in self.clips.items():
+            with self.subTest(clip=name):
+                W, _, loc = play(self.packs[c['pack']], name, c['frames'])
+                x, y, z = (loc['root'][-1] - loc['root'][0]) * rig.SCALE
+                m = c['root_motion']
+                self.assertLess(max(abs(x - m['left']), abs(y - m['up']), abs(z - m['forward'])), 2e-3)
+                turn = W[:, rig.INDEX['root'], :3, :3] @ rig.REST[rig.INDEX['root'], :3, :3].T
+                yaw = np.degrees(np.unwrap(np.arctan2(turn[:, 0, 2], turn[:, 2, 2])))
+                self.assertLess(abs(yaw[-1] - yaw[0] - m['yaw_deg']), .3)
+                if c['loop']:
+                    self.assertEqual((m['left'], m['up'], m['forward'], m['yaw_deg']), (0, 0, 0, 0))
 
     def test_loops_close(self):
-        for name, c in self.each():
-            if c['loop']:
-                W = play(self.packs[c['pack']], name, c['frames'])[0]
-                self.assertLess(np.linalg.norm(W[0, :, :3, 3] - W[-1, :, :3, 3], axis=1).max(), .010)
-                step = np.linalg.norm(np.diff(W[:, :, :3, 3], axis=0), axis=2).max(1)
-                seam = np.linalg.norm((W[1] - W[0] - W[-1] + W[-2])[:, :3, 3], axis=1).max()
-                self.assertLess(seam, .35 * step.max() + .004, 'the speed jumps at the seam')
+        for name, c in self.clips.items():
+            with self.subTest(clip=name):
+                if c['loop']:
+                    W, rot, _ = play(self.packs[c['pack']], name, c['frames'])
+                    self.assertLess(np.linalg.norm(W[0, :, :3, 3] - W[-1, :, :3, 3], axis=1).max(), .010)
+                    self.assertLess(np.degrees(2 * np.arccos(np.clip(np.abs((rot[0] * rot[-1]).sum(1)), 0, 1))).max(), 3, 'a joint is turned the other way')
+                    jolt = np.linalg.norm(np.diff(W[:, :, :3, 3], 2, axis=0), axis=2).max(1)
+                    seam = np.linalg.norm((W[1] - W[0] - W[-1] + W[-2])[:, :3, 3], axis=1).max()
+                    self.assertLess(seam, jolt.max() + .004, 'the speed jumps at the seam more than anywhere else')
 
     def test_poses_join(self):
         """guard = the same pose everywhere; Name@frame = exactly that pose of that clip."""
-        first = {}
-
         def pose(name, frame):
             c = self.clips[name]
             _, rot, loc = play(self.packs[c['pack']], name, c['frames'])
@@ -159,16 +185,16 @@ class Library(unittest.TestCase):
             rot[k] = rig.REST_Q[k]                                # where the fighter stands and faces is another matter
             return rig.pose_world(rot[None], {'pelvis': loc['pelvis'][frame - 1][None], 'root': np.zeros((1, 3))})[0, :, :3, 3]
         guard = pose('Bend_E04_RockGauntlets_v01', 1)
-        for name, c in self.each():
-            for what, frame in ((c['start_pose'], 1), (c['end_pose'], c['frames'])):
-                if what == 'own':
-                    continue
-                other = guard if what == 'guard' else pose(what.split('@')[0], int(what.split('@')[1]))
-                self.assertLess(np.linalg.norm(pose(name, frame) - other, axis=1).max(), .010, f'{what} at frame {frame}')
-        self.assertFalse(first)
+        for name, c in self.clips.items():
+            with self.subTest(clip=name):
+                for what, frame in ((c['start_pose'], 1), (c['end_pose'], c['frames'])):
+                    if what == 'own':
+                        continue
+                    other = guard if what == 'guard' else pose(what.split('@')[0], int(what.split('@')[1]))
+                    self.assertLess(np.linalg.norm(pose(name, frame) - other, axis=1).max(), .010, f'{what} at frame {frame}')
 
     def test_the_game_of_today_finds_its_moves(self):
-        names = {a: n for n, c in self.m['clips'].items() for a in c.get('aliases', [])} | {n: n for n in self.m['game_clips']}
+        names = {a: n for n, c in self.clips.items() for a in [*c.get('aliases', []), n] if a.startswith('Bend_')}
         self.assertEqual(set(names), set(GAME))
         for old, (frames, events, stamina, cooldown) in GAME.items():
             c = self.clips[names[old]]

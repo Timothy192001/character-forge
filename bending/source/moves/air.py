@@ -77,7 +77,7 @@ def gale_push():
     m.k(39, sink=.08, pelvis=(-12, 4, 0), chest=(-14, 9, 0), handL=(.50, .28, -.22), handR=(-.36, .28, -.30), poseL='press', poseR='press')
     m.guard(46, travel=T)
     m.event(9, 'gather').event(26, 'gale', at=(0, 1.1, 1.35))
-    return m.hit(26, 30, (0, 1.3, 1.3), 1.1, reach=8, damage=14, push=5).cancel(34, 46, 'any').cost(16, 2)
+    return m.hit(26, 30, (0, 1.3, 1.3), 1.1, reach=8, damage=14, push=5).cancel(34, 46).cost(16, 2)
 
 
 def cyclone_spin():
@@ -85,7 +85,7 @@ def cyclone_spin():
     m = Air('Air_Cyclone_Spin', 60, 'Cyclone spin')
     T = .35
     m.spiral(6, 49, 2, whips=((13, 22), (30, 41)))
-    m.step('L', 3, 8, (.12, .10, 40), lift=.05, heel=16).pivot('L', 10, 23, 235).free('L', 24, 46, (.175, .15 + T, 720), out=4, into=4)
+    m.step('L', 3, 8, (.12, .10, 40), lift=.05, heel=16).pivot('L', 10, 23, 235).free('L', 24, 46, (.175, .15 + T, 720), out=5, into=4)
     m.free('R', 9, 49, (-.30, -.34, 670), out=5, into=5).step('R', 52, 58, m.home('R', (0, T), 720), lift=.05)
     m.air(24, 46, gravity=.72)
     # wind up against the turn, low
@@ -98,8 +98,8 @@ def cyclone_spin():
     m.k(18, sink=.18, pelvis=(0, 8, 0), chest=(22, 6, 6), **arm('L', (.75, .05, .65), (.4, .2, -.8)), **arm('R', (.9, .3, -.2), (0, .3, -1)), legR=(.48, -.10, -.62))
     # ... and everything screws together and up
     m.k(21, sink=.13, heelL=22, legR=(.16, .28, -.60), **arm('L', (.35, .05, .94), (-.5, .8, 0), 1.1), **arm('R', (.75, .5, .3), (-.1, .6, -.8)))
-    m.k(24, sink=-.02, heelL=46, pelvis=(0, 0, 0), chest=(16, -4, 2), legR=(.04, .44, -.36), **arm('L', (-.05, 0, 1), (-.8, .5, 0), 1.2), **arm('R', (.1, .6, .8), (-.7, .4, -.5), 1.1))
-    m.k(28, tumble=(0, 20, 0), legR=(.02, .24, -.56), legL=(.02, -.20, -.88), flexL=45, **arm('L', (-.22, -.02, 1), (-.8, .5, 0), 1.25), **arm('R', (-.22, .12, 1), (-.8, .5, 0), 1.25))
+    m.k(24, sink=-.02, heelL=46, legL=(.02, -.06, -.90), flexL=45, pelvis=(0, 0, 0), chest=(16, -4, 2), legR=(.04, .44, -.36), **arm('L', (-.05, 0, 1), (-.8, .5, 0), 1.2), **arm('R', (.1, .6, .8), (-.7, .4, -.5), 1.1))
+    m.k(28, tumble=(0, 20, 0), legR=(.02, .24, -.56), legL=(.02, -.12, -.89), flexL=45, **arm('L', (-.22, -.02, 1), (-.8, .5, 0), 1.25), **arm('R', (-.22, .12, 1), (-.8, .5, 0), 1.25))
     # at the top it bursts open
     m.k(32, **arm('L', (.5, 0, .85), (.5, .7, -.4), 1.15), **arm('R', (.55, .05, .8), (.5, .7, -.4), 1.15))
     m.k(36, tumble=(0, 28, 0), chest=(10, 4, 0), legR=(.08, -.24, -.74), legL=(.04, -.46, -.50), **arm('L', (1, 0, .12), (0, .6, -.8)), **arm('R', (1, .05, 0), (0, .5, -.8)),
@@ -111,7 +111,7 @@ def cyclone_spin():
         **arm('L', (.7, .55, -.4), (-.1, .1, -1)), **arm('R', (.95, -.2, .15), (0, .3, -1)))
     m.guard(60, travel=T)
     m.event(34, 'cyclone', bone='pelvis')
-    return m.hit(34, 50, 'pelvis', 2.2, damage=18, push=3).cancel(52, 60, 'any').cost(26, 4)
+    return m.hit(34, 50, 'pelvis', 2.2, damage=18, push=3).cancel(52, 60).cost(26, 4)
 
 
 def scooter():
@@ -127,7 +127,7 @@ def scooter():
     m.wave('pelvis', (4, 0, 6.5), 1, .02).wave('pelvis', (0, 4, 0), 1, .3).wave('chest', (-4, 0, -7), 1, -.06).wave('chest', (0, 3, 0), 1, .15)
     # one hand stirs, the other rides up and down
     m.wave('handL', (.05, 0, 0), 2).wave('handL', (0, .07, .02), 2, .25).wave('handR', (0, .04, .09), 1, .52).wave('pointR', (0, 0, .3), 1, .37)
-    return m.event(1, 'scooter').cancel(1, 49, 'any').cost(0, 0)
+    return m.event(1, 'scooter').cancel(1, 49).cost(0, 0)
 
 
 def wind_leap():
@@ -158,7 +158,7 @@ def wind_leap():
     m.k(48, sink=.10, handL=(.46, .34, -.28), handR=(-.36, .28, -.30), poseL='press', poseR='press')
     m.guard(52, travel=T)
     m.event(14, 'leap', foot='l').event(40, 'land', foot='r')
-    return m.window('immune', 14, 40).cancel(44, 52, 'any').cost(18, 2.5)
+    return m.window('immune', 14, 40).cancel(44, 52).cost(18, 2.5)
 
 
 def dive_slam():
@@ -195,7 +195,7 @@ def dive_slam():
     m.step('L', 49, 56, m.home('L', (0, T))).step('R', 53, 59, m.home('R', (0, T)))
     m.guard(60, travel=T).k(60, tumble=(0, 360, 0))               # upright again, one turn later
     m.event(41, 'slam', hand='r')
-    return m.hit(41, 45, (0, T + .4, .3), 2.4, damage=28, push=3).cancel(51, 60, 'any').cost(28, 5)
+    return m.hit(41, 45, (0, T + .4, .3), 2.4, damage=28, push=3).cancel(51, 60).cost(28, 5)
 
 
 def wind_blade():
@@ -219,7 +219,7 @@ def wind_blade():
     m.k(34, chest=(-16, 6, 0), handL=(.36, .46, .14), handR=(-.24, .42, -.32), poseL='down', poseR='lift')
     m.guard(40, travel=T)
     m.event(16, 'wind_blade', hand='l')
-    return m.hit(15, 18, 'hand_l', .45, reach=9, damage=16, push=1.2).cancel(25, 40, 'any').cost(12, 1.2)
+    return m.hit(15, 18, 'hand_l', .45, reach=9, damage=16, push=1.2).cancel(25, 40).cost(12, 1.2)
 
 
 def vacuum_pull():
@@ -243,7 +243,7 @@ def vacuum_pull():
     m.k(43, sink=.12, weight=.25, pelvis=(-36, 3, 0), chest=(-50, 5, -2), handL=(.42, .44, -.06), handR=(-.40, .24, -.34), poseL='wide', poseR='lift', gripL='water', gripR='water', heelL=0, elbowL=40)
     m.guard(52)
     m.event(20, 'pull')
-    return m.hit(20, 28, (0, 2, 1.3), 1., reach=8, damage=8, push=-4).cancel(40, 52, 'any').cost(16, 3)
+    return m.hit(20, 28, (0, 2, 1.3), 1., reach=8, damage=8, push=-4).cancel(40, 52).cost(16, 3)
 
 
 def deflect_vortex():
@@ -270,7 +270,7 @@ def deflect_vortex():
     m.k(40, sink=.09, pelvis=(-12, 4, 0), chest=(-12, 8, 0), handL=(.56, .30, .12), handR=(-.30, .44, -.10), poseL='wide', poseR='down', gripL='water', gripR='water', heelR=0)
     m.guard(48)
     m.event(8, 'vortex').event(31, 'return', hand='r')
-    return m.window('block', 5, 26).hit(31, 33, (0, .9, 1.3), .5, reach=9, damage=12, push=2).cancel(37, 48, 'any').cost(14, 2)
+    return m.window('block', 5, 26).hit(31, 33, (0, .9, 1.3), .5, reach=9, damage=12, push=2).cancel(37, 48).cost(14, 2)
 
 
 def duel_emote():
@@ -302,7 +302,7 @@ def duel_emote():
     m.k(81, sink=.14, weight=.35, pelvis=(-26, 3, 0), chest=(-34, 5, -2), handL=(.60, .30, .12), handR=(-.44, .16, -.32), poseL='wide', poseR='press')
     m.k(88, sink=.07, weight=.5, chest=(-32, 7, 0), handL=(.42, .36, -.22), handR=(-.32, .30, -.02), poseL='lift', poseR='guard_rear')
     m.guard(96)
-    return m.event(34, 'salute').event(72, 'flourish').cancel(1, 96, 'any').cost(0, 0)
+    return m.event(34, 'salute').event(72, 'flourish').cancel(1, 96).cost(0, 0)
 
 
 CLIPS = dict(Air_Gale_Push=gale_push, Air_Cyclone_Spin=cyclone_spin, Air_Scooter=scooter, Air_Wind_Leap=wind_leap, Air_Dive_Slam=dive_slam, Air_Wind_Blade=wind_blade,

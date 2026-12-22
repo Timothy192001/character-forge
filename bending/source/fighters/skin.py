@@ -13,6 +13,7 @@ import json
 import os
 import tempfile
 from functools import lru_cache
+from pathlib import Path
 
 import numpy as np
 
@@ -22,12 +23,16 @@ from parts import Material, Part, vertex_normals
 from thin import bent, thin
 
 SIZE = 2048
+SOURCE = Path(__file__).read_bytes()                            # finished pictures are kept until this program changes
 SKINS = os.path.join(human.rig.ROOT, 'assets', 'makehuman', 'system', 'skins')
 HEAD, EAR, HAND, NECK, WRIST = range(5)
-MIDDLE_V, HAND_U = .4833, 1.1245                                  # MakeHuman's picture: mirror line of the head, sum of both hands' u
+# MakeHuman's picture: mirror line of the head, sum of both hands' u
+MIDDLE_V, HAND_U = .4833, 1.1245
 EAR_AT, EAR_R = np.array([.846, .625]), .0225
-NAILS = {1: (8182, 8183, 8184, 8185), 2: (7508, 7509, 8230, 7511, 7510, 8231), 3: (7692, 7693, 7694, 7695, 7696, 7697, 8268, 8269),
-         4: (7880, 7881, 7882, 7883, 8306, 8307), 5: (8066, 8067, 8068, 8069, 8344, 8345)}   # quads of the left hand's nails, thumb first ...
+NAILS = {1: (8182, 8183, 8184, 8185), 2: (7508, 7509, 8230, 7511, 7510, 8231),
+         3: (7692, 7693, 7694, 7695, 7696, 7697, 8268, 8269),
+         # quads of the left hand's nails, thumb first ...
+         4: (7880, 7881, 7882, 7883, 8306, 8307), 5: (8066, 8067, 8068, 8069, 8344, 8345)}
 SLIT = 12394                                                      # from this quad on: the dark gap between the lips
 NAIL_EDGE = (8180, 8181, 7506, 7507, 8420, 8421, 7878, 7879, 8064, 8065)                    # ... and of their free white edges
 
@@ -61,7 +66,8 @@ def _stretch(lo, hi, soft, pixels):
 
 @lru_cache(None)
 def layout():
-    """Which quads are ever bare, and where they lie in our picture: (numbers of the quads, piece of each, (q, 4, 2) pixels, y down)."""
+    """Which quads are ever bare, and where they lie in our picture: (numbers of the quads, piece of each, (q, 4, 2) pixels, y
+    down)."""
     v, vt = base_mesh()[:2]
     f, ft = human.skin_faces()
     uv, c, isle = vt[ft], v[f].mean(1), islands()
@@ -77,7 +83,8 @@ def layout():
     trunk = isle == isle[np.argmin(np.linalg.norm(c - v[4116], axis=1))]
     piece[trunk & (c[:, 1] > 5.35) & (np.abs(c[:, 0]) < 1.45)] = NECK
     out = np.zeros((len(f), 4, 2))
-    across, down = _stretch(.1435, .8752, (MIDDLE_V - .125, MIDDLE_V + .125, .06), SIZE - 8), _stretch(.6355, .994, (.765, .994, .05), 1372)
+    across, down = (_stretch(.1435, .8752, (MIDDLE_V - .125, MIDDLE_V + .125, .06), SIZE - 8),
+                    _stretch(.6355, .994, (.765, .994, .05), 1372))
     out[piece == HEAD] = np.stack([4 + across(uv[..., 1]), 4 + down(uv[..., 0])], -1)[piece == HEAD]
     k = piece == EAR
     e = uv[k].copy()
@@ -86,7 +93,8 @@ def layout():
     out[k] = np.stack([1850 + e[..., 1], 1560 + e[..., 0]], -1)
     k = piece == NECK
     n = uv[k]
-    out[k] = np.stack([672 + (n[..., 0] - n[..., 0].min()) / np.ptp(n[..., 0]) * 990, 1384 + (n[..., 1].max() - n[..., 1]) / np.ptp(n[..., 1]) * 412], -1)
+    out[k] = np.stack([672 + (n[..., 0] - n[..., 0].min()) / np.ptp(n[..., 0]) * 990,
+                       1384 + (n[..., 1].max() - n[..., 1]) / np.ptp(n[..., 1]) * 412], -1)
     for s, sg in (('l', 1), ('r', -1)):
         wrist, elbow = J[f'{s}-hand'] * 10 + [0, ground, 0], J[f'{s}-elbow'] * 10 + [0, ground, 0]
         hand = (isle == isle[np.argmin(np.linalg.norm(c - J[f'{s}-finger-3-3'] * 10 - [0, ground, 0], axis=1))])
@@ -102,7 +110,8 @@ def layout():
 
 
 def raster(places, tris, size=SIZE):
-    """For every pixel the triangle that covers it (-1: none) and the shares of its three corners. places: (v, 2) pixels, y down."""
+    """For every pixel the triangle that covers it (-1: none) and the shares of its three corners. places: (v, 2) pixels, y
+    down."""
     owner, share = np.full(size * size, -1, np.int32), np.zeros((size * size, 3), np.float32)
     p = places[tris]
     lo, hi = np.floor(p.min(1)).astype(int).clip(0, size - 1), np.ceil(p.max(1)).astype(int).clip(1, size)
@@ -148,7 +157,8 @@ def blur(x, r, mask=None):
 
 
 def flood(x, mask):
-    """Fill the empty places from their surroundings, near ones first, so that no foreign colour bleeds into the small mip levels."""
+    """Fill the empty places from their surroundings, near ones first, so that no foreign colour bleeds into the small mip
+    levels."""
     x, w = np.where(mask[..., None], x, 0).astype(np.float32), mask.astype(np.float32)
     levels = [(x, w)]
     while x.shape[0] > 1:
@@ -183,7 +193,7 @@ def look_up(picture, uv):
     return (at(j, i) * (1 - a) + at(j, i + 1) * a) * (1 - b) + (at(j + 1, i) * (1 - a) + at(j + 1, i + 1) * a) * b
 
 
-# ------------------------------------------------------------------------------------------------ noise that lives on the body, not in the picture
+# -------------------------------------------------------------------------- noise that lives on the body, not in the picture
 
 def _hash(i, seed):
     h = (i[..., 0].astype(np.uint32) * np.uint32(73856093)) ^ (i[..., 1].astype(np.uint32) * np.uint32(19349663)) ^ (
@@ -211,7 +221,8 @@ def noise(p, size, seed=0, octaves=1):
 
 
 def dots(p, size, seed=0):
-    """Scattered points about `size` metres apart: the distance to the next one (metres) and a random number 0..1 that belongs to it."""
+    """Scattered points about `size` metres apart: the distance to the next one (metres) and a random number 0..1 that belongs to
+    it."""
     x = p / size
     first = np.floor(x - .5).astype(np.int32)
     best, name = np.full(len(p), 9, np.float32), np.zeros(len(p), np.float32)
@@ -227,17 +238,19 @@ def dots(p, size, seed=0):
     return np.sqrt(best) * size, name
 
 
-# ------------------------------------------------------------------------------------------------ what the painter knows about every pixel
+# -------------------------------------------------------------------------- what the painter knows about every pixel
 
 class Canvas:
-    """All covered pixels as flat lists: `on` (their numbers), `piece`, `quad` (of human.skin_faces), `Q` (place on the neutral head or hand, dm), `P` (place on this
-    person, m), `uv` (place in MakeHuman's picture), `shade` (0 open .. 1 hidden), `right` and `down` (one pixel's step on the skin, m)."""
+    """All covered pixels as flat lists: `on` (their numbers), `piece`, `quad` (of human.skin_faces), `Q` (place on the neutral
+    head or hand, dm), `P` (place on this person, m), `uv` (place in MakeHuman's picture), `shade` (0 open .. 1 hidden), `right`
+    and `down` (one pixel's step on the skin, m)."""
 
     def __init__(self, person, hidden):
         v, vt = base_mesh()[:2]
         f, ft = human.skin_faces()
         use, piece, place = layout()
-        once = (piece == HEAD) | (piece == NECK) | (v[f[use]][:, :, 0].mean(1) > 0)   # right ear, hand and wrist share the left one's
+        # right ear, hand and wrist share the left one's
+        once = (piece == HEAD) | (piece == NECK) | (v[f[use]][:, :, 0].mean(1) > 0)
         use, piece, place = use[once], piece[once], place[once]
         corner = np.arange(len(use) * 4).reshape(-1, 4)
         tris = np.concatenate([corner[:, [0, 1, 2]], corner[:, [0, 2, 3]]])
@@ -254,7 +267,8 @@ class Canvas:
         xy, p = place.reshape(-1, 2)[tris], person.design[ids][tris]
         e, g = xy[:, 1:] - xy[:, :1], p[:, 1:] - p[:, :1]         # (t, 2, 2) pixels and (t, 2, 3) metres: g = e @ [right, down]
         det = e[:, 0, 0] * e[:, 1, 1] - e[:, 0, 1] * e[:, 1, 0]
-        inv = np.stack([np.stack([e[:, 1, 1], -e[:, 0, 1]], -1), np.stack([-e[:, 1, 0], e[:, 0, 0]], -1)], 1) / np.where(np.abs(det) < 1e-9, 1, det)[:, None, None]
+        inv = (np.stack([np.stack([e[:, 1, 1], -e[:, 0, 1]], -1), np.stack([-e[:, 1, 0], e[:, 0, 0]], -1)], 1)
+               / np.where(np.abs(det) < 1e-9, 1, det)[:, None, None])
         step_ = (inv @ g).astype(np.float32)
         self.right, self.down = (self.flat(blur(self.image(step_[self.owner, k]), 3, self.mask)) for k in (0, 1))
 
@@ -274,12 +288,13 @@ class Canvas:
 
 
 def hidden_from_sky(points, normals, occluders, reach=.3):
-    """How much of the sky is hidden from every point, 0..1. occluders: [(points, tris)]; their triangles count as small discs. Two
-    rounds, because what is dark itself hides less light."""
+    """How much of the sky is hidden from every point, 0..1. occluders: [(points, tris)]; their triangles count as small discs.
+    Two rounds, because what is dark itself hides less light."""
     c, n = [], []
     for p, t in occluders:
         q = p[t]
-        near = np.abs(q.mean(1)[:, None] - np.array([points.min(0), points.max(0)]).mean(0)).max((1, 2)) < np.ptp(points, 0).max() / 2 + reach
+        near = (np.abs(q.mean(1)[:, None] - np.array([points.min(0), points.max(0)]).mean(0)).max((1, 2))
+                < np.ptp(points, 0).max() / 2 + reach)
         c.append(q.mean(1)[near])
         n.append(np.cross(q[near, 1] - q[near, 0], q[near, 2] - q[near, 0]) / 2)
     c, n = np.concatenate(c), np.concatenate(n)
@@ -308,14 +323,18 @@ def photo(name):
 
 # ------------------------------------------------------------------------------------------------ painting
 
-BLOOD, BROWN = np.array([.10, .46, .36], np.float32), np.array([.34, .60, .92], np.float32)   # what more blood / more pigment takes from the light
-UPPER_LIP = np.array([[-.285, 6.612], [-.25, 6.624], [-.2, 6.652], [-.15, 6.677], [-.1, 6.695], [-.05, 6.701], [0, 6.687], [.05, 6.701], [.1, 6.695],
-                      [.15, 6.677], [.2, 6.652], [.25, 6.624], [.285, 6.612]])
-LOWER_LIP = np.array([[-.285, 6.608], [-.25, 6.590], [-.2, 6.550], [-.15, 6.520], [-.1, 6.502], [-.05, 6.493], [0, 6.491], [.05, 6.493], [.1, 6.502],
-                      [.15, 6.520], [.2, 6.550], [.25, 6.590], [.285, 6.608]])
-HAIRLINE = np.array([[0, 8.05], [12, 8.06], [24, 8.07], [33, 8.03], [41, 7.88], [48, 7.71], [55, 7.58], [61, 7.49], [68, 7.44], [76, 7.44], [92, 7.45], [106, 7.43],
-                     [114, 7.34], [122, 7.12], [135, 6.88], [150, 6.76], [180, 6.72]])   # degrees round the head from the front, height (dm); sideburns extra
-CHEEK_LINE = np.array([[0, 6.83], [9, 6.83], [15, 6.76], [22, 6.70], [32, 6.72], [48, 6.80], [62, 6.92], [74, 7.08], [82, 7.25], [90, 7.3]])
+# what more blood / more pigment takes from the light
+BLOOD, BROWN = np.array([.10, .46, .36], np.float32), np.array([.34, .60, .92], np.float32)
+UPPER_LIP = np.array([[-.285, 6.612], [-.25, 6.624], [-.2, 6.652], [-.15, 6.677], [-.1, 6.695], [-.05, 6.701], [0, 6.687],
+                      [.05, 6.701], [.1, 6.695], [.15, 6.677], [.2, 6.652], [.25, 6.624], [.285, 6.612]])
+LOWER_LIP = np.array([[-.285, 6.608], [-.25, 6.590], [-.2, 6.550], [-.15, 6.520], [-.1, 6.502], [-.05, 6.493], [0, 6.491],
+                      [.05, 6.493], [.1, 6.502], [.15, 6.520], [.2, 6.550], [.25, 6.590], [.285, 6.608]])
+# where things lie on every head: degrees round the head from the front, height on the neutral head (dm); the sideburns come extra
+HAIRLINE = np.array([[0, 8.03], [7, 8.05], [16, 8.08], [26, 8.08], [34, 8.02], [42, 7.87], [49, 7.71], [56, 7.58], [62, 7.47],
+                     [69, 7.39], [76, 7.365], [92, 7.365], [106, 7.35], [114, 7.28], [122, 7.10], [135, 6.88], [150, 6.76],
+                     [180, 6.72]])
+CHEEK_LINE = np.array([[0, 6.83], [9, 6.83], [15, 6.76], [22, 6.70], [32, 6.72], [48, 6.80], [62, 6.92], [74, 7.08], [82, 7.25],
+                       [90, 7.3]])
 JAW_LINE = np.array([[0, 6.13], [30, 6.13], [50, 6.2], [70, 6.36], [82, 6.55], [90, 6.7]])
 
 
@@ -325,7 +344,8 @@ def around(Q):
 
 
 def lines(Q, strokes, axes=(0, 1)):
-    """Distance (dm) to the nearest of some drawn lines [[(a, b), ...], ...] in two of the face's axes, and the place 0..1 along it."""
+    """Distance (dm) to the nearest of some drawn lines [[(a, b), ...], ...] in two of the face's axes, and the place 0..1 along
+    it."""
     best, where = np.full(len(Q), 9, np.float32), np.zeros(len(Q), np.float32)
     q = Q[:, list(axes)]
     for s in strokes:
@@ -349,8 +369,11 @@ def lips(Q, soft=.012):
 
 
 def hairline(degrees, recede=0.):
-    """Height (dm) of the edge of the hair, `degrees` round the head; it draws back at the corners of the forehead with age."""
-    return np.interp(np.abs(degrees), *HAIRLINE.T) + .11 * recede * np.exp(-((np.abs(degrees) - 34) / 9) ** 2)
+    """Height (dm) of the edge of the hair, `degrees` round the head. recede > 0: it draws back at the corners of the forehead, as with
+    men and age; < 0: it is lower and rounder, as with many women."""
+    a = np.abs(degrees)
+    corner = np.exp(-((a - 34) / 9) ** 2) if recede > 0 else np.exp(-((a - 24) / 22) ** 2)
+    return np.interp(a, *HAIRLINE.T) + .11 * recede * corner
 
 
 def hair_zone(Q, wobble=0., recede=0.):
@@ -358,29 +381,35 @@ def hair_zone(Q, wobble=0., recede=0.):
     return step((Q[:, 1] - hairline(around(Q), recede) + wobble) / .2 + .25)
 
 
-def sideburn_zone(Q, wobble=0., low=6.95):
-    """In front of the ear: as wide as the hair above, narrower and thinner towards the beard."""
-    a, down = around(Q) + 60 * wobble, np.clip((7.52 - Q[:, 1]) / (7.52 - low), 0, 1)
-    return step((a - 53 - 14 * down) / 9) * step((80 - 3 * down - a) / 6) * step((7.66 - Q[:, 1]) / .12) * step((1.06 - down + 2 * wobble) / .55)
+def sideburn_zone(Q, low=6.92):
+    """In front of the ear: as wide as the hair above, narrower and thinner towards the beard, without an edge."""
+    a, down = around(Q), np.clip((7.56 - Q[:, 1]) / (7.56 - low), 0, 1)
+    return step((a - 50 - 14 * down) / 16) * step((82 - 4 * down - a) / 11) * step((7.70 - Q[:, 1]) / .12) * step((1 - down) / .7)
 
 
 def beard_zone(Q, wobble=0.):
-    """Where a beard grows: cheeks below a line from the sideburn to the mouth, moustache, chin, down to the throat; not on the lips."""
+    """Where a beard grows: cheeks below a line from the sideburn to the mouth, moustache, chin, down to the throat; not on the
+    lips."""
     a, y = around(Q), Q[:, 1]
-    zone = step((np.interp(a, *CHEEK_LINE.T) - y + wobble) / .20 + .3) * step((y - np.interp(a, *JAW_LINE.T) + wobble) / .14 + .4) * step((92 - a) / 16)
-    bare = np.exp(-((np.abs(Q[:, 0]) - .13) / .06) ** 2 - ((y - 6.44) / .045) ** 2) * .8           # the bald spots beside the soul patch
+    zone = (step((np.interp(a, *CHEEK_LINE.T) - y + wobble) / .20 + .3)
+            * step((y - np.interp(a, *JAW_LINE.T) + wobble) / .14 + .4) * step((92 - a) / 16))
+    # the bald spots beside the soul patch
+    bare = np.exp(-((np.abs(Q[:, 0]) - .13) / .06) ** 2 - ((y - 6.44) / .045) ** 2) * .8
     return zone * (1 - lips(Q, .02)) * (1 - bare) * (1 - .55 * np.exp(-(Q[:, 0] / .025) ** 2) * (y > 6.68))
 
 
-SHAVED = np.array([[0, 7.98], [20, 7.98], [34, 7.85], [44, 7.55], [54, 7.30], [66, 7.14], [80, 7.0], [92, 6.86], [112, 6.8], [128, 6.56], [180, 6.5]])   # where the photos show hair
+# where the photos show hair
+SHAVED = np.array([[0, 7.98], [20, 7.98], [34, 7.85], [44, 7.55], [54, 7.30], [66, 7.14], [80, 7.0], [92, 6.86], [112, 6.8],
+                   [128, 6.56], [180, 6.5]])
 
 
 def photo_tone(c, name, tone, even=.62):
-    """The photo's natural unevenness on the wanted skin colour: its large light and shade are mostly taken out, its large differences of
-    hue and all its small marks stay."""
+    """The photo's natural unevenness on the wanted skin colour: its large light and shade are mostly taken out, its large
+    differences of hue and all its small marks stay."""
     raw = np.log(look_up(photo(name), c.uv) + .004)
     out = np.zeros_like(raw)
-    plain = (c.piece == HEAD) & (c.Q[:, 1] < 7.95) & (c.Q[:, 1] > 6.3) & (c.Q[:, 2] > .9) & (lips(c.Q, .03) < .1) & (c.shade < .25)
+    plain = ((c.piece == HEAD) & (c.Q[:, 1] < 7.95) & (c.Q[:, 1] > 6.3) & (c.Q[:, 2] > .9) & (lips(c.Q, .03) < .1)
+             & (c.shade < .25))
     middle = {k: raw[(c.piece == k) if k > EAR else plain].mean(0) for k in range(5)}
     rare = np.ones(len(raw)) * (1 - lips(c.Q, .03)) * (1 - .9 * (c.shade > .5)) + 1e-3
     small = blur(c.image(np.c_[raw * rare[:, None], rare]), 44)
@@ -398,46 +427,50 @@ def photo_tone(c, name, tone, even=.62):
 def heal(c, values):
     """Where two pieces meet on the body they must have one colour: pull both to the mean, fading out over three centimetres."""
     out = values.copy()
-    for a, b in ((EAR, HEAD), (NECK, HEAD), (WRIST, HAND)):
-        for this, other in ((a, b),):
-            t, o = np.flatnonzero(c.piece == this), np.flatnonzero(c.piece == other)
-            grid = lambda i, s: np.floor(c.P[i] / s).astype(int)
-            cells = {}
-            for i, g in zip(o[::3], map(tuple, grid(o[::3], .002))):
-                cells.setdefault(g, i)
-            border = [(i, cells[g]) for i, g in zip(t[::3], map(tuple, grid(t[::3], .002))) if g in cells]
-            if not border:
-                continue
-            i, k = np.array(border[::max(1, len(border) // 160)]).T
-            gap = values[k] - values[i]
-            for s in range(0, len(t), 100000):
-                j = t[s:s + 100000]
-                d2 = ((c.P[j][:, None] - c.P[i][None]) ** 2).sum(2)
-                w = 1 / (d2 + 1e-6)
-                out[j] += (w @ gap) / w.sum(1, keepdims=True) * np.exp(-np.sqrt(d2.min(1)) / .03)[:, None]
+    for this, other in ((EAR, HEAD), (NECK, HEAD), (WRIST, HAND)):
+        t, o = np.flatnonzero(c.piece == this), np.flatnonzero(c.piece == other)
+        grid = lambda i, s: np.floor(c.P[i] / s).astype(int)
+        cells = {}
+        for i, g in zip(o[::3], map(tuple, grid(o[::3], .002))):
+            cells.setdefault(g, i)
+        border = [(i, cells[g]) for i, g in zip(t[::3], map(tuple, grid(t[::3], .002))) if g in cells]
+        if not border:
+            continue
+        i, k = np.array(border[::max(1, len(border) // 160)]).T
+        gap = values[k] - values[i]
+        for s in range(0, len(t), 100000):
+            j = t[s:s + 100000]
+            d2 = ((c.P[j][:, None] - c.P[i][None]) ** 2).sum(2)
+            w = 1 / (d2 + 1e-6)
+            out[j] += (w @ gap) / w.sum(1, keepdims=True) * np.exp(-np.sqrt(d2.min(1)) / .03)[:, None]
     return out
 
 
-WRINKLES = {                                                      # places on the face (dm) of the lines that age and expression draw: [lines], width (mm), depth (mm)
-    'forehead': ([[(-.36, 7.70), (-.2, 7.665), (0, 7.655), (.2, 7.67), (.35, 7.70)], [(-.4, 7.80), (-.2, 7.77), (0, 7.755), (.22, 7.77), (.39, 7.79)],
-                  [(-.3, 7.89), (-.1, 7.875), (.1, 7.87), (.31, 7.885)]], .75, .13),
-    'frown': ([[(.052, 7.41), (.06, 7.46), (.058, 7.53)], [(-.056, 7.415), (-.064, 7.47), (-.055, 7.52)]], .8, .14),
-    'crow': ([[(s * .47, 7.31), (s * .53, 7.35), (s * .57, 7.365)] for s in (-1, 1)] + [[(s * .475, 7.285), (s * .54, 7.287), (s * .585, 7.275)] for s in (-1, 1)]
+# places on the face (dm) of the lines that age and expression draw: [lines], width (mm), depth (mm)
+WRINKLES = {
+    'forehead': ([[(-.36, 7.70), (-.2, 7.665), (0, 7.655), (.2, 7.67), (.35, 7.70)],
+                  [(-.4, 7.80), (-.2, 7.77), (0, 7.755), (.22, 7.77), (.39, 7.79)],
+                  [(-.3, 7.89), (-.1, 7.875), (.1, 7.87), (.31, 7.885)]], 1.35, .10),
+    'frown': ([[(.052, 7.41), (.06, 7.46), (.058, 7.53)], [(-.056, 7.415), (-.064, 7.47), (-.055, 7.52)]], 1.1, .12),
+    'crow': ([[(s * .47, 7.31), (s * .53, 7.35), (s * .57, 7.365)] for s in (-1, 1)]
+             + [[(s * .475, 7.285), (s * .54, 7.287), (s * .585, 7.275)] for s in (-1, 1)]
              + [[(s * .465, 7.262), (s * .52, 7.235), (s * .56, 7.20)] for s in (-1, 1)], .55, .12),
     'under eye': ([[(s * .185, 7.262), (s * .24, 7.222), (s * .32, 7.203), (s * .41, 7.217), (s * .45, 7.24)] for s in (-1, 1)]
                   + [[(s * .2, 7.215), (s * .27, 7.165), (s * .34, 7.14)] for s in (-1, 1)], .7, .09),
-    'cheek fold': ([[(s * .188, 6.95), (s * .232, 6.87), (s * .282, 6.77), (s * .315, 6.67), (s * .325, 6.6)] for s in (-1, 1)], 1.6, .26),
+    'cheek fold': ([[(s * .188, 6.95), (s * .232, 6.87), (s * .282, 6.77), (s * .315, 6.67), (s * .325, 6.6)] for s in (-1, 1)],
+                   1.6, .26),
     'chin': ([[(-.13, 6.44), (-.06, 6.425), (.05, 6.423), (.12, 6.435)]], 1.4, .12),
 }
-BROW_AT = np.array([.105, .15, .22, .30, .38, .45, .52])          # the eyebrow from the nose outwards: distance from the middle of the face,
+# the eyebrow from the nose outwards: distance from the middle of the face,
+BROW_AT = np.array([.105, .15, .22, .30, .38, .45, .52])
 BROW_FLAT = np.array([7.424, 7.436, 7.450, 7.458, 7.453, 7.437, 7.408])   # height of a straight, low brow,
 BROW_ARCH = np.array([.000, .006, .020, .034, .036, .024, -.004])         # what an arched one has more,
 BROW_WIDTH = np.array([.024, .034, .038, .036, .030, .020, .007])         # and half its width
 
 
 def strokes(c, density, way, length, seed, strength=1., bend=0., loose=.16):
-    """Fine short hairs drawn on the skin. density: hairs per cm2 at every pixel; way: their direction in space (n, 3); length in metres.
-    Returns how much of every pixel they cover, 0..1."""
+    """Fine short hairs drawn on the skin. density: hairs per cm2 at every pixel; way: their direction in space (n, 3); length in
+    metres. Returns how much of every pixel they cover, 0..1."""
     rng = np.random.default_rng(seed)
     cell = np.linalg.norm(np.cross(c.right, c.down), axis=1) * 1e4
     pick = np.flatnonzero(rng.random(len(density)) < density * cell)
@@ -469,23 +502,28 @@ def brow_zone(Q, width=1., arch=.4, wobble=0.):
     """0..1 inside the eyebrows, and how far along them (0 at the nose, 1 at the temple)."""
     x = np.abs(Q[:, 0]) + wobble
     d = np.abs(Q[:, 1] - brow_middle(x, arch)) / np.maximum(np.interp(x, BROW_AT, BROW_WIDTH) * width, 1e-3)
-    return step((1.25 - d) / .7) * step((x - .095) / .03) * step((.53 - x) / .09) * (Q[:, 2] > .9), np.clip((x - .105) / .415, 0, 1)
+    return (step((1.25 - d) / .7) * step((x - .095) / .03) * step((.53 - x) / .09) * (Q[:, 2] > .9),
+            np.clip((x - .105) / .415, 0, 1))
 
 
 def hand_marks(c):
-    """What the painter needs for the left hand, from its joints and nails in the neutral mesh: relief (m) of knuckle folds, tendons and
-    creases; blood; how far a pixel faces the back of the hand (0 palm .. 1 back); nail plates; their free edges."""
+    """What the painter needs for the left hand, from its joints and nails in the neutral mesh: relief (m) of knuckle folds,
+    tendons and creases; blood; how far a pixel faces the back of the hand (0 palm .. 1 back); nail plates; their free edges."""
     m = np.flatnonzero(c.piece == HAND)
     q, n = c.Q[m], c.N[m]
     v, f = base_mesh()[0], human.skin_faces()[0]
     J, ground = human.human_joints(v)
     at = lambda f_, k: J[f'l-finger-{f_}-{k}'] * 10 + [0, ground, 0]
     wrist = J['l-hand'] * 10 + [0, ground, 0]
-    facing = {k: unit(np.cross(v[f[list(g), 2]] - v[f[list(g), 0]], v[f[list(g), 3]] - v[f[list(g), 1]]).sum(0)) for k, g in NAILS.items()}
+    facing = {k: unit(np.cross(v[f[list(g), 2]] - v[f[list(g), 0]], v[f[list(g), 3]] - v[f[list(g), 1]]).sum(0))
+              for k, g in NAILS.items()}
     across, back = unit(at(2, 1) - at(5, 1)), unit(np.cross(unit(at(3, 1) - wrist), unit(at(2, 1) - at(5, 1))))
     back = back if back @ facing[3] > 0 else -back
-    reach = np.stack([np.min([np.linalg.norm(q - at(k, a) - np.clip((q - at(k, a)) @ (at(k, a + 1) - at(k, a)) / ((at(k, a + 1) - at(k, a)) ** 2).sum(), 0, 1)[
-        :, None] * (at(k, a + 1) - at(k, a)), axis=1) for a in (1, 2, 3)], 0) for k in range(1, 6)], 1)
+    reach = np.empty((len(q), 5), np.float32)                     # distance to the bones of each finger
+    for k in range(1, 6):
+        bones = [(at(k, a), at(k, a + 1) - at(k, a)) for a in (1, 2, 3)]
+        reach[:, k - 1] = np.min([np.linalg.norm(q - p - np.clip((q - p) @ w / (w @ w), 0, 1)[:, None] * w, axis=1)
+                                  for p, w in bones], 0)
     own = reach.argmin(1)                                         # the finger a pixel belongs to
     out_ = np.clip(((q - wrist) @ unit(at(3, 1) - wrist)) / np.linalg.norm(at(3, 1) - wrist), 0, 1.4)
     mine = np.where((own == 0)[:, None], step((.2 - reach[:, :1]) / .1 + .3), step((out_ - .9) / .3)[:, None])
@@ -507,7 +545,8 @@ def hand_marks(c):
         if k > 1:                                                 # the tendon from the wrist to the knuckle
             a, b = wrist + across * (3.4 - k) * .045, at(k, 1)
             t = np.clip((q - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)
-            relief += top * np.exp(-(np.linalg.norm(np.cross(q - a, unit(b - a)), axis=1) / .032) ** 2) * step((t - .25) / .4) * step((1 - t) / .12) * .0009
+            relief += (top * np.exp(-(np.linalg.norm(np.cross(q - a, unit(b - a)), axis=1) / .032) ** 2) * step((t - .25) / .4)
+                       * step((1 - t) / .12) * .0009)
     out = [np.zeros(len(c.Q), np.float32) for _ in range(3)]
     for o, x in zip(out, (relief, blood, top)):
         o[m] = x
@@ -516,9 +555,12 @@ def hand_marks(c):
 
 
 def paint(person, look, hidden, hair=(30, 24, 21)):
-    """The three pictures of a person's skin. look: the recipe's `skin` settings; hidden: per skin point how much of the sky is covered."""
-    look = dict(photo='middleage_caucasian_male', tone=(190, 145, 120), lips=(150, 95, 85), red=1., brown=1., age=.4, tired=.3, pores=1., shadow=0., stubble=0., stubble_length=1.4, chin=1., cheek=1., sideburns=0., recede=0., roots=0.,
-                cropped=0., brows=1., brow_width=1., brow_arch=.4, freckles=0., moles=0., scars=(), palm=(200, 150, 126), nails=(205, 160, 140), seed=1) | look
+    """The three pictures of a person's skin. look: the recipe's `skin` settings; hidden: per skin point how much of the sky is
+    covered."""
+    look = dict(photo='middleage_caucasian_male', tone=(190, 145, 120), lips=(150, 95, 85), red=1., brown=1., age=.4, tired=.3,
+                pores=1., shadow=0., stubble=0., stubble_length=1.4, chin=1., cheek=1., sideburns=0., recede=0., roots=0.,
+                fringe=.05, swept=1, cropped=0., brows=1., brow_width=1., brow_arch=.4, freckles=0., moles=0., relief=1.,
+                scars=(), palm=(200, 150, 126), nails=(205, 160, 140), seed=1) | look
     c = Canvas(person, hidden)
     Q, P, seed = c.Q, c.P, look['seed']
     face, ear, hand, x = c.piece == HEAD, c.piece == EAR, c.piece == HAND, np.abs(c.Q[:, 0])
@@ -530,40 +572,50 @@ def paint(person, look, hidden, hair=(30, 24, 21)):
     a[hand] += (1 - top[hand, None]) * palm
     a = heal(c, a)
     mouth, scalp = lips(Q, .02) * face, hair_zone(Q, .02 * soft + .02 * mid, look['recede']) * face
-    beard, (brow, brow_at) = beard_zone(Q, .05 * soft + .03 * mid) * face, brow_zone(Q, look['brow_width'], look['brow_arch'], .01 * soft)
+    beard = beard_zone(Q, .05 * soft + .03 * mid) * face
+    brow, brow_at = brow_zone(Q, look['brow_width'], look['brow_arch'], .01 * soft)
     brow = brow * face
 
     # lips: their own colour, darker towards the corners and the line between them, no hard edge
-    tint = np.log(linear(np.array(look['lips'], np.float32) / 255)) + marks[:, None] * .7 + .07 * (Q[:, 1:2] < 6.6) - .05 * (Q[:, 1:2] > 6.62)
-    tint = tint - .30 * np.exp(-((Q[:, 1:2] - 6.612) / .009) ** 2) - .25 * step((np.abs(Q[:, :1]) - .16) / .12)
+    tint = (np.log(linear(np.array(look['lips'], np.float32) / 255)) + marks[:, None] * .7 + .07 * (Q[:, 1:2] < 6.6)
+            - .05 * (Q[:, 1:2] > 6.62))
+    tint = tint - .30 * np.exp(-((Q[:, 1:2] - 6.612) / .009) ** 2) - .14 * step((np.abs(Q[:, :1]) - .16) / .12)
     a += (mouth * (.86 + .1 * small))[:, None] * (tint - a)
     a -= (c.quad >= SLIT)[:, None] * np.float32([.9, 1.3, 1.3])
 
     # blood: nose, cheeks, ears, chin, knuckles, and blotches everywhere
-    blood = .42 * c.blob(0, 6.93, .19, .12) + .30 * c.blob(.42, 7.03, .2, .17) + .30 * c.blob(.18, 6.9, .045, .07) + .14 * c.blob(0, 6.36, .12, .08) + .22 * c.blob(
-        .32, 7.29, .17, .07) + .5 * step((x - .70) / .12) * (ear | face) * (np.abs(Q[:, 1] - 7.1) < .5) + 1.1 * hand_blood + .12 * soft + .08 * mid
+    blood = (.42 * c.blob(0, 6.93, .19, .12) + .30 * c.blob(.42, 7.03, .2, .17) + .30 * c.blob(.18, 6.9, .045, .07)
+             + .14 * c.blob(0, 6.36, .12, .08) + .13 * c.blob(.32, 7.29, .17, .07)
+             + .5 * step((x - .70) / .12) * (ear | face) * (np.abs(Q[:, 1] - 7.1) < .5) + 1.1 * hand_blood
+             + .12 * soft + .08 * mid)
     a -= (blood * look['red'])[:, None] * BLOOD
 
     # pigment: around the eyes, fine unevenness, freckles, moles
-    brown = .55 * look['tired'] * (c.blob(.30, 7.24, .15, .075) + .8 * c.blob(.215, 7.31, .06, .07) + .5 * c.blob(.33, 7.36, .15, .05)) + .035 * mid + .06 * small
+    brown = .55 * look['tired'] * (c.blob(.30, 7.24, .15, .075) + .8 * c.blob(.215, 7.31, .06, .07)
+                                   + .5 * c.blob(.33, 7.36, .15, .05)) + .035 * mid + .06 * small
     if look['freckles']:
         d, name = dots(P, .0042, seed + 7)
         sun = c.blob(.2, 7.06, .34, .17) + .45 * c.blob(0, 7.7, .4, .2) + .25 * (top * hand) + .15 * front
-        brown += look['freckles'] * step((name - 1 + .75 * np.clip(sun, 0, 1)) / .12) * step((.0011 * (.45 + name % .1 * 9) - d) / .0006 + .3) * (.35 + name % .037 * 12)
+        brown += (look['freckles'] * step((name - 1 + .75 * np.clip(sun, 0, 1)) / .12)
+                  * step((.0011 * (.45 + name % .1 * 9) - d) / .0006 + .3) * (.35 + name % .037 * 12))
     if look['moles']:
         d, name = dots(P, .017, seed + 8)
-        spots = step((.0010 * (.5 + name % .1 * 9) - d) / .0004 + .4) * (name < .16 * look['moles']) * (front | (c.piece == NECK) | hand) * (1 - mouth)
+        spots = (step((.0010 * (.5 + name % .1 * 9) - d) / .0004 + .4) * (name < .16 * look['moles'])
+                 * (front | (c.piece == NECK) | hand) * (1 - mouth))
         brown += .9 * spots
     a -= (brown * look['brown'])[:, None] * BROWN
 
     # relief, in metres
     d, name = dots(P, .00105, seed + 3)
-    oily = .25 + .75 * np.clip(c.blob(0, 6.98, .22, .16) + .75 * c.blob(.3, 6.98, .2, .16) + .5 * c.blob(0, 7.7, .35, .25) + .5 * c.blob(0, 6.35, .2, .12), 0, 1)
+    oily = .25 + .75 * np.clip(c.blob(0, 6.98, .22, .16) + .75 * c.blob(.3, 6.98, .2, .16) + .5 * c.blob(0, 7.7, .35, .25)
+                               + .5 * c.blob(0, 6.35, .2, .12), 0, 1)
     lids = np.clip(c.blob(.32, 7.3, .16, .055), 0, 1)
     pores = oily * (face * (1 - mouth) * (1 - lids) * (1 - .6 * scalp) + .35 * ear + .3 * (c.piece == NECK)) * look['pores']
     height = -pores * np.exp(-(d / (.00024 + .0002 * name)) ** 2) * (.00006 + .00008 * name)
     height += (noise(P, .0009, seed + 4) * .000022 + noise(P, .0021, seed + 5) * .000026) * (1 - mouth) * (1 + .8 * hand)
-    height += np.clip(marks, -.35, .2) * np.where(hand, .00055, .00030) * (1 - .8 * np.maximum(beard * (look['shadow'] > 0), scalp)) * (1 - .5 * mouth)
+    height += (np.clip(marks, -.35, .2) * np.where(hand, .00055, .00030)
+               * (1 - .8 * np.maximum(beard * (look['shadow'] > 0), scalp)) * (1 - .5 * mouth))
+    height *= look['relief']
     warped = Q + np.stack([noise(P, .009, seed + 21), noise(P, .009, seed + 22), np.zeros(len(P), np.float32)], 1) * .008
     for name_, (drawn, width, depth) in WRINKLES.items():
         far, at = lines(warped, drawn)
@@ -572,7 +624,7 @@ def paint(person, look, hidden, hair=(30, 24, 21)):
         height += fold * (.35 * np.exp(-((far - 1.9 * w) / w) ** 2) - np.exp(-(far / w) ** 2))
         a -= (np.exp(-(far / (1.3 * w)) ** 2) * fold * 650)[:, None] * np.float32([.6, .85, .85])
     ridge = np.cos((Q[:, 0] + .006 * noise(P, .006, seed + 23)) / .0135 * 2 * np.pi + 1.5 * mid)
-    height += mouth * (.00007 * ridge * (.6 + .4 * soft) - .00004)
+    height += mouth * (.00004 * ridge * (.5 + .5 * soft) - .00004)
     height += knuckle
 
     # scars: a pale, smooth, slightly raised line without pores or hairs
@@ -582,7 +634,8 @@ def paint(person, look, hidden, hair=(30, 24, 21)):
         w = s.get('width', 1.) * .01 * (.55 + .45 * np.sin(np.pi * np.clip(at, .03, .97))) * (1 + .25 * mid)
         k = np.exp(-(far / w) ** 2) * front
         scar = np.maximum(scar, k)
-        height += (.00013 * np.exp(-(far / w) ** 2) - .00012 * np.exp(-((far - 1.7 * w) / (.7 * w)) ** 2)) * front * step(at / .06) * step((1 - at) / .06)
+        height += ((.00013 * np.exp(-(far / w) ** 2) - .00012 * np.exp(-((far - 1.7 * w) / (.7 * w)) ** 2)) * front
+                   * step(at / .06) * step((1 - at) / .06))
     a += (scar * .8)[:, None] * (np.array([.16, -.04, -.02], np.float32) + .10)
 
     # hairs: shadow under the skin first, then fine strokes
@@ -611,22 +664,26 @@ def paint(person, look, hidden, hair=(30, 24, 21)):
         k = strokes(c, scalp * 260 * look['cropped'], way, .0017, seed + 32, .6, .1)
         a += k[:, None] * (ink - a) * .9
         height += k * .00008
-    if look['roots']:                                             # what lies under modelled hair: a darkened scalp, and single hairs in front of it
-        inside = (Q[:, 1] - hairline(around(Q), look['recede'])) + .07 * soft + .04 * mid
-        near = step(inside / .12) * face
-        a += (near * .75 * look['roots'])[:, None] * (ink - a)
-        first = step((inside + .10) / .16) * step((.35 - inside) / .1) * face
-        k = strokes(c, first * 120 * look['roots'], from_crown * np.float32([1, .6, 1]), .0055, seed + 35, .5, .1)
+    # the first centimetre of the hair is painted; there the modelled hair begins
+    if look['roots']:
+        inside = Q[:, 1] - hairline(around(Q), look['recede']) + .025 * soft
+        # the shade below its edge
+        a -= (step((inside + look['fringe']) / .16) * face * .34)[:, None] * np.float32([.8, 1., 1.05])
+        a += (step((inside + .02) / .15) * face * .80 * look['roots'])[:, None] * (ink - a)
+        first = step((inside + .09) / .17) * step((.35 - inside) / .1) * face
+        k = strokes(c, first * 170 * look['roots'], np.where(Q[:, 1:2] > 7.5, -from_crown, from_crown) if look['swept']
+                    else from_crown, .0060, seed + 35, .5, .1, .12)
         a += k[:, None] * (ink - a) * .85
     if look['sideburns']:
-        burn = sideburn_zone(Q, .05 * soft + .03 * mid) * face
-        a += (burn ** 1.5 * .34 * look['sideburns'])[:, None] * (ink - a)
-        k = strokes(c, burn * 120 * look['sideburns'], down + np.float32([0, 0, -.3]), .0036, seed + 36, .55)
+        burn = sideburn_zone(Q) * face
+        a += (burn ** 2 * .40 * look['sideburns'])[:, None] * (ink - a)
+        k = strokes(c, burn * 130 * look['sideburns'], down + np.float32([0, 0, -.3]), .0036, seed + 36, .55)
         a += k[:, None] * (ink - a) * .88
         height += k * .00006
     if look['brows']:
         lift = np.interp(brow_at, [0, .15, .4, .7, 1], [1.3, .8, .28, -.12, -.5])
-        way = np.stack([side * 1., lift + .5 * np.clip((brow_middle(x, look['brow_arch']) - Q[:, 1]) / .04, -1, 1), -.35 * brow_at], 1).astype(np.float32)
+        way = np.stack([side * 1., lift + .5 * np.clip((brow_middle(x, look['brow_arch']) - Q[:, 1]) / .04, -1, 1),
+                        -.35 * brow_at], 1).astype(np.float32)
         full = brow * clear * look['brows'] * np.interp(brow_at, [0, .12, .6, 1], [.55, 1, 1, .55])
         a += (full * .24)[:, None] * (ink - a)
         k = strokes(c, full * 150, way, .0050, seed + 33, .5, loose=.09)
@@ -639,8 +696,10 @@ def paint(person, look, hidden, hair=(30, 24, 21)):
     # light that has come through the skin: covered places turn red before they turn dark
     a -= (np.clip(c.shade * (1 - .6 * mouth), 0, 1) ** 1.3)[:, None] * np.float32([.10, .50, .52])
 
-    rough = np.where(face, .53, .56) + .05 * mid + .05 * small - .12 * np.clip(c.blob(0, 7.0, .17, .2) + .8 * c.blob(0, 7.72, .4, .2), 0, 1) + .05 * c.blob(
-        .47, 6.85, .2, .2) - .15 * mouth + .12 * beard * (look['stubble'] > 0) + .10 * scalp * (look['cropped'] + look['roots'] > 0) - .06 * lids - .2 * np.clip(nail + nail_edge, 0, 1) + .06 * hand + gloss
+    oily = np.clip(c.blob(0, 7.0, .17, .2) + .8 * c.blob(0, 7.72, .4, .2), 0, 1)
+    rough = (np.where(face, .53, .56) + .05 * mid + .05 * small - .12 * oily + .05 * c.blob(.47, 6.85, .2, .2) - .15 * mouth
+             + .12 * beard * (look['stubble'] > 0) + .10 * scalp * (look['cropped'] + look['roots'] > 0) - .06 * lids
+             - .2 * np.clip(nail + nail_edge, 0, 1) + .06 * hand + gloss)
     rough += .08 * pores * np.exp(-(d / .0004) ** 2) + .06 * soft
     return c, np.exp(a), height, np.clip(rough, .3, .9)
 
@@ -656,22 +715,26 @@ def pictures(c, colour, height, rough):
     normal = unit(np.stack([-slope[0], slope[1], np.ones_like(h)], -1)).astype(np.float32)
     orm = np.stack([1 - .8 * np.clip(c.shade, 0, 1), rough, np.zeros(len(rough), np.float32)], 1)
     as8 = lambda x: np.clip(np.round(x * 255), 0, 255).astype(np.uint8)
-    return as8(srgb(flood(c.image(colour), mask))), as8(np.where(mask[..., None], normal, [0, 0, 1]) * .5 + .5), as8(flood(c.image(orm), mask))
+    return (as8(srgb(flood(c.image(colour), mask))), as8(np.where(mask[..., None], normal, [0, 0, 1]) * .5 + .5),
+            as8(flood(c.image(orm), mask)))
 
 
 # ------------------------------------------------------------------------------------------------ the part for the game file
 
-ARM = [N[f'{b}_{s}'] for s in 'lr' for b in ('lowerarm', 'hand', *(f'{f}_0{k}' for f in ('thumb', 'index', 'middle', 'ring', 'pinky') for k in (1, 2, 3)))]
+ARM = [N[f'{b}_{s}'] for s in 'lr'
+       for b in ('lowerarm', 'hand', *(f'{f}_0{k}' for f in ('thumb', 'index', 'middle', 'ring', 'pinky') for k in (1, 2, 3)))]
 
 
 def shade(person, occluders):
-    """How much light the body itself and the clothes keep off every bare point (0..1). Hands are only shaded by their own arm and cuff,
-    because they are never for long where the rest pose has them."""
+    """How much light the body itself and the clothes keep off every bare point (0..1). Hands are only shaded by their own arm and
+    cuff, because they are never for long where the rest pose has them."""
     use, piece, _ = layout()
     f, out = human.skin_faces()[0][use], np.zeros(SKIN)
-    for pieces, near in (((HEAD, EAR, NECK), lambda j, w: np.ones(len(j), bool)), ((HAND, WRIST), lambda j, w: np.where(np.isin(j, ARM), w, 0).sum(1) > .5)):
+    for pieces, near in (((HEAD, EAR, NECK), lambda j, w: np.ones(len(j), bool)),
+                         ((HAND, WRIST), lambda j, w: np.where(np.isin(j, ARM), w, 0).sum(1) > .5)):
         i = np.unique(f[np.isin(piece, pieces)])
-        things = [(p, t[near(j, w)[t].all(1)]) for p, t, j, w in [(person.design, person.tris, person.joints, person.weights), *occluders]]
+        things = [(p, t[near(j, w)[t].all(1)]) for p, t, j,
+                  w in [(person.design, person.tris, person.joints, person.weights), *occluders]]
         out[i] = hidden_from_sky(person.design[i], person.design_normals[i], [x for x in things if len(x[1])])
     return out
 
@@ -682,12 +745,14 @@ def build(person, look, covered=None, occluders=(), triangles=8600):
     look = dict(look)
     use, piece, place = layout()
     f = human.skin_faces()[0][use]
-    key = hashlib.sha1(json.dumps(look, sort_keys=True).encode() + open(__file__, 'rb').read())
+    key = hashlib.sha1(json.dumps(look, sort_keys=True).encode() + SOURCE)
     for a in (person.design, *(x for o in occluders for x in o[:2])):
         key.update(np.round(a, 5).tobytes())
-    file = os.path.join(tempfile.gettempdir(), f'forge_skin_{key.hexdigest()[:20]}.npz')        # painting takes a minute; the clothes change more often
+    # painting takes a minute; the clothes change more often
+    file = os.path.join(tempfile.gettempdir(), f'forge_skin_{key.hexdigest()[:20]}.npz')
     if not os.path.exists(file):
-        np.savez(file[:-4] + '.new.npz', *pictures(*paint(person, look, shade(person, occluders), look.pop('hair', (30, 24, 21)))))
+        np.savez(file[:-4] + '.new.npz',
+                 *pictures(*paint(person, look, shade(person, occluders), look.pop('hair', (30, 24, 21)))))
         os.replace(file[:-4] + '.new.npz', file)
     done = np.load(file)
     corner = np.arange(len(use) * 4).reshape(-1, 4)
@@ -695,7 +760,8 @@ def build(person, look, covered=None, occluders=(), triangles=8600):
     tris = np.concatenate([corner[bare][:, [0, 1, 2]], corner[bare][:, [0, 2, 3]]])
     ids, uv = f.ravel(), place.reshape(-1, 2) / SIZE
     tris = tris[[len(set(t)) == 3 for t in ids[tris]]]
-    _, first, same = np.unique(np.c_[ids, np.round(uv * 1e5)], axis=0, return_index=True, return_inverse=True)      # one point per place in the picture
+    # one point per place in the picture
+    _, first, same = np.unique(np.c_[ids, np.round(uv * 1e5)], axis=0, return_index=True, return_inverse=True)
     ids, uv, tris = ids[first], uv[first], same.reshape(-1)[tris]
     kind = np.full(SKIN, -1)
     kind[f.ravel()] = np.repeat(piece, 4)
@@ -706,5 +772,6 @@ def build(person, look, covered=None, occluders=(), triangles=8600):
                 np.unique(ids, return_inverse=True)[1], uv, person.design_normals[ids], triangles, matters[ids])
     soft = {'KHR_materials_sheen': {'sheenColorFactor': look.get('sheen', [.05, .03, .025]), 'sheenRoughnessFactor': .45},
             'KHR_materials_specular': {'specularFactor': .6}}
-    return [Part('Skin', person.points[ids], tris, person.joints[ids], person.weights[ids], 'skin', uv=uv, normals=person.normals[ids], kind='skin')], {
+    return [Part('Skin', person.points[ids], tris, person.joints[ids], person.weights[ids], 'skin', uv=uv,
+                 normals=person.normals[ids], kind='skin')], {
         'skin': Material(color=done['arr_0'], normal=done['arr_1'], orm=done['arr_2'], occlusion=True, extensions=soft)}

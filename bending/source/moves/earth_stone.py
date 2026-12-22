@@ -117,7 +117,7 @@ def splitstone():
     key(m, 38, sink=.06, pelvis=(-18, 3, 0), chest=(-22, 8, 0), grip='soft', handL=(.47, .32, -.22), handR=(-.34, .30, -.26), elbow=44,
         pose='down')
     m.event(13, 'dig').event(20, 'wedge', at=(0, 1.55, 0)).event(24, 'split', at=(0, 1.55, 1.15))
-    m.hit(24, 30, (0, 1.55, 1.15), .52, reach=11, damage=16, push=3.).cancel(32, 46, 'any').cost(18, 2)
+    m.hit(24, 30, (0, 1.55, 1.15), .52, reach=11, damage=16, push=3.).cancel(32, 46).combo('Earth_Ground_Fissure', 25, 44).cost(18, 2)
     return m.guard(46)
 
 
@@ -143,7 +143,7 @@ def stone_wall():
     m.step('L', 37, 42, m.home('L'), lift=.05, heel=14).step('R', 42, 47, m.home('R'), lift=.05, heel=14)
     key(m, 44, sink=.04, chest=(-25, 7, 0), handL=(.40, .36, -.20), handR=(-.24, .32, -.26))
     m.event(14, 'stomp', foot='r').event(22, 'wall', at=(0, 1.25, 0)).event(38, 'release', at=(0, 1.25, 0))
-    m.hit(20, 24, (0, 1.25, .5), .8, damage=10, push=1.5).window('block', 22, 38).cancel(40, 49, 'any').cost(22, 4)
+    m.hit(20, 24, (0, 1.25, .5), .8, damage=10, push=1.5).window('block', 22, 38).cancel(40, 49).combo('Earth_Rock_Shield_Push', 23, 47).cost(22, 4)
     return m.guard(49)
 
 
@@ -166,7 +166,7 @@ def slab_quick():
     m.step('L', 26, 32, m.home('L'), lift=.05, heel=14).pivot('R', 26, 33, -34)
     key(m, 30, heelR=0, sink=.10, pelvis=(-10, 4, 0), chest=(-8, 9, 0), handR=(-.22, .40, -.14), handL=(.36, .22, -.22), grip='soft', pose='fist')
     m.event(6, 'slab', foot='l').event(20, 'launch', hand='r')
-    m.hit(20, 26, 'hand_r', .62, reach=14, damage=32, push=4.).cancel(27, 37, 'any').cost(14, 1.5)
+    m.hit(20, 26, 'hand_r', .62, reach=14, damage=32, push=4.).cancel(27, 37).combo('Earth_Boulder_Hurl', 21, 36).cost(14, 1.5)
     return m.guard(37)
 
 
@@ -194,7 +194,7 @@ def slab_charged():
     m.step('R', 51, 58, m.home('R', (0, T)), lift=.06, heel=30).step('L', 56, 61, m.home('L', (0, T)), lift=.03, heel=6)
     key(m, 56, heelR=0, sink=.10, chest=(-20, 9, 0), pelvis=(-16, 4, 0), grip='soft', both=(.32, .38, -.22), pose='guard')
     m.event(9, 'stomp', foot='r').event(17, 'slab', at=(0, .5, .3)).event(33, 'lift').event(46, 'launch', hand='r')
-    m.hit(46, 52, 'hand_r', .8, reach=15, damage=48, push=7.).window('armor', 14, 46).cancel(53, 62, 'any').cost(24, 3.5)
+    m.hit(46, 52, 'hand_r', .8, reach=15, damage=48, push=7.).window('armor', 14, 46).cancel(53, 62).cost(24, 3.5)
     return m.guard(62, travel=T)
 
 
@@ -213,7 +213,7 @@ def equip():
     strike(m, 27, 1, jolt=.9, sink=.20, pelvis=(-16, 4, 0), chest=(-20, 9, 0), both=(.148, .34, -.10), pose=MEET, elbow=84, late=0)
     key(m, 30, both=(.155, .33, -.11), pose=MEET, elbow=80, late=0, pitch=9)
     m.step('L', 29, 35, m.home('L'), lift=.05, heel=12)
-    m.event(11, 'plunge').event(14, 'gloves').event(27, 'clash').cancel(29, 38, 'any').cost(12, 2)
+    m.event(11, 'plunge').event(14, 'gloves').event(27, 'clash').cancel(29, 38).combo('Stone_Gauntlets_Uppercut', 28, 38).cost(12, 2)
     return m.guard(38)
 
 
@@ -233,7 +233,7 @@ def uppercut():
     m.jolt(22.5, .6)
     m.step('R', 22, 29, m.home('R', (0, T)), lift=.05).step('L', 28, 33, m.home('L', (0, T)), lift=.025, heel=6)
     m.k(24, heelR=0)
-    m.event(14, 'uppercut', hand='r').hit(12, 16, 'hand_r', .34, reach=2., damage=18, push=1.2).cancel(20, 36, 'any')
+    m.event(14, 'uppercut', hand='r').hit(12, 16, 'hand_r', .34, reach=2., damage=18, push=1.2).cancel(20, 36)
     return m.combo('Stone_Gauntlets_Hook', 16, 30).cost(10, .4).guard(36, travel=T)
 
 
@@ -252,7 +252,7 @@ def hook():
     key(m, 18, chest=(-80, 8, -3), handL=(.12, .38, -.05), grip='fist', elbowL=80)
     m.step('L', 18, 25, m.home('L'), lift=.04, heel=20)
     key(m, 25, weight=.5, heelL=0, sink=.06, pelvis=(-28, 3, 0), chest=(-38, 8, 0), handL=(.34, .32, -.12), grip='soft', elbowL=40)
-    m.event(11, 'hook', hand='l').hit(10, 13, 'hand_l', .34, reach=1.9, damage=18, push=1.5).cancel(19, 34, 'any')
+    m.event(11, 'hook', hand='l').hit(10, 13, 'hand_l', .34, reach=1.9, damage=18, push=1.5).cancel(19, 34)
     return m.combo('Stone_Gauntlets_Double_Hammer', 14, 28).cost(10, .4).guard(34)
 
 
@@ -271,7 +271,7 @@ def double_hammer():
     key(m, 31, sink=.44, chest=(-8, 62, 0), both=(.11, .28, -.46), pose=((0, .8, -.6), (-1., 0, 0)), grip='fist')
     key(m, 37, sink=.16, pelvis=(-16, 8, 0), chest=(-20, 16, 0), look=(0, 4 + T, 1.55), grip='soft', both=(.32, .30, -.30), pose='guard', elbow=30)
     m.step('R', 32, 39, m.home('R', (0, T)), lift=.05).step('L', 38, 44, m.home('L', (0, T)), lift=.04, heel=8)
-    m.event(26, 'hammer', at=(0, .95, 0)).hit(24, 28, (0, .95, .4), .7, reach=2.4, damage=34, push=3.5).window('armor', 8, 26).cancel(34, 48, 'any')
+    m.event(26, 'hammer', at=(0, .95, 0)).event(36, 'off').hit(24, 28, (0, .95, .4), .7, reach=2.4, damage=34, push=3.5).window('armor', 8, 26).cancel(34, 48)
     return m.cost(18, 1.2).guard(48, travel=T)
 
 
@@ -294,7 +294,7 @@ def earth_block():
     m.step('L', 33, 39, m.home('L'), lift=.05, heel=12)
     key(m, 38, sink=.05, grip='soft', heelR=0)
     m.event(12, 'block', at=(0, .95, 0)).event(22, 'impact', at=(0, .95, 1.1)).event(30, 'push', at=(0, .95, 0)).event(36, 'off')
-    m.window('block', 12, 30).hit(30, 33, (0, .95, 1.1), .7, reach=2.5, damage=6, push=2.).cancel(34, 43, 'any').cost(12, 2)
+    m.window('block', 12, 30).hit(30, 33, (0, .95, 1.1), .7, reach=2.5, damage=6, push=2.).cancel(34, 43).combo('Earth_Pillar_Launch', 31, 42).cost(12, 2)
     return m.guard(43)
 
 
@@ -324,7 +324,7 @@ def twin_fist():
     key(m, 45, sink=.05, chest=(-24, 8, 0), pelvis=(-18, 3, 0), grip='soft', heelR=0, both=(.40, .36, -.16), pose='guard', elbow=36)
     m.event(18, 'spikes', at=(0, 1.6, 0)).event(29, 'wave2', at=(0, 2.6, 0)).event(40, 'off')
     m.hit(18, 22, (0, 1.6, .7), .52, reach=9, damage=22, push=3.).hit(29, 33, (0, 2.6, .7), .52, reach=9, damage=22, push=4.)
-    return m.window('armor', 10, 38).cancel(41, 50, 'any').cost(26, 4).guard(50)
+    return m.window('armor', 10, 38).cancel(41, 50).combo('Stone_Mountain_Spikes_Line', 30, 48).cost(26, 4).guard(50)
 
 
 def spikes_line():
@@ -343,7 +343,7 @@ def spikes_line():
     key(m, 28, sink=.40, chest=(36, 46, 5), handR=(-.06, .50, -.24), poseR=((0, .85, -.5), (1., 0, 0)))
     m.step('R', 29, 37, m.home('R', turn=360), lift=.08, heel=16).step('L', 37, 43, m.home('L', turn=360), lift=.04, heel=8)
     key(m, 37, sink=.10, pelvis=(-14, 6, 0), chest=(-18, 14, 0), handR=(-.24, .36, -.16), handL=(.42, .26, -.14), pose='guard', grip='soft', elbow=36)
-    m.event(21, 'spikes', foot='r').hit(21, 30, (0, 1.2, .6), .6, reach=10, damage=26, push=3.5).cancel(32, 48, 'any').cost(22, 3)
+    m.event(21, 'spikes', foot='r').hit(21, 30, (0, 1.2, .6), .6, reach=10, damage=26, push=3.5).cancel(32, 48).cost(22, 3)
     return m.guard(48)
 
 
@@ -361,11 +361,15 @@ def ride(name, frames, title, **kw):
     return m
 
 
+def bump(u):
+    """The ground that rushes by under the slab: one wave that starts and ends at rest."""
+    return np.sin(2 * np.pi * u) * (1 - np.cos(2 * np.pi * u)) * .77
+
+
 def surf():
     """Rides side on: the knees soak up the ground that rushes by, the arms keep him over the slab, the eyes stay ahead."""
     m = ride('Stone_Ride_Surf', 49, 'Stone ride, surfing', loop=True, start=SURF)
     m.k(1, gripL='balance', gripR='balance').k(49, gripL='balance', gripR='balance')
-    bump = lambda u: np.sin(2 * np.pi * u) * (1 - np.cos(2 * np.pi * u)) * .77                        # starts and ends at rest
     m.wave('root', (.04, 0, 0, 0, 0, 6), 1, 0, bump).wave('root', (0, 0, .025, 0, 3, 0), 3, 0, bump)
     key(m, 13, weight=.60, sink=.41, pelvis=(-60, 18, -5), chest=(-38, 29, -7), handL=(.55, .30, -.10), handR=(-.55, .08, .16))
     key(m, 25, weight=.46, sink=.30, pelvis=(-68, 9, 2), chest=(-58, 13, 4), handL=(.58, .10, .12), handR=(-.50, .02, -.06), poseR=((.9, .35, .30), (.0, .25, -.95)))
@@ -392,39 +396,31 @@ def mount():
     m.k(29, heelL=0, heelR=0)
     key(m, 22, pelvis=(-56, 2, 0), chest=(-44, 2, 2), look=(0, 5, 1.3), handL=(.56, .20, .16), handR=(-.54, .04, .20), pose='balance', grip='balance', elbow=80)
     key(m, 29, weight=.5, sink=.42, chest=(-50, 26, 2), pelvis=(-66, 16, 0), handL=(.58, .24, -.14), handR=(-.52, .02, -.06))
-    return m.event(9, 'stomp', foot='l').event(11, 'ride', at=(0, 0, 0)).hit(9, 12, (0, .6, .2), .8, damage=8, push=1.5).cost(12, 2)
+    m.event(9, 'stomp', foot='l').event(11, 'ride', at=(0, 0, 0)).event(28, 'go', at=(0, 0, 0)).hit(9, 12, (0, .6, .2), .8, damage=8, push=1.5)
+    return m.cancel(32, 33).cost(12, 2)
 
 
-def lean(name, title, side):
-    """Goes deep into a carve and comes out of it again. side: 1 = left, over the heels; -1 = right, over the toes."""
-    N = 37
-    m = ride(name, N, title, start=pose('Stone_Ride_Surf', 1))
-    m.starts, m.finishes, m.still, m.grounded = ('Stone_Ride_Surf', 1), ('Stone_Ride_Surf', 1), [False, False], False
-    arrive(m, N, 'Stone_Ride_Surf', 1)
-    m.k(1, root=(0, 0, SLAB, 0, 0, 0)).k(5, root=(-.02 * side, 0, SLAB, -2 * side, 0, -3 * side)).k(18, root=(.16 * side, .04, SLAB, 24 * side, 0, 24 * side))
-    m.k(23, root=(.18 * side, .04, SLAB, 22 * side, 0, 22 * side)).k(N, root=(0, 0, SLAB, 0, 0, 0))
-    lean = m.keys['lean'][1.]                                     # into the turn: here the slab pushes him round, not only up
-    return m.k(6, lean=lean).k(17, lean=lean + (.30 * side, 0)).k(23, lean=lean + (.26 * side, 0)).k(33, lean=lean)
+def lean(name, title, side, grips, **pose):
+    """Holds a deep carve for as long as the ride turns: a loop as long as the surfing one and on the same bumps, so that the game can go
+    over from one to the other on any beat. side: 1 = left, over the heels; -1 = right, over the toes."""
+    m = ride(name, 49, title, loop=True, start={**SURF, **pose, 'root': (.16 * side, .03, SLAB, 0, 0, 23 * side), 'lean': (.25 * side, 0)})
+    m.blend = .3
+    for f in (1, 49):
+        m.k(f, gripL=grips[0], gripR=grips[1])
+    m.wave('root', (.03 * side, 0, 0, 0, 0, 3.5 * side), 1, 0, bump).wave('root', (0, 0, .025, 0, 3, 0), 3, 0, bump)
+    m.wave('lean', (.035 * side, 0), 1, -.04, bump).wave('sink', .030, 3, .04, bump).wave('weight', .08, 1, .1)
+    m.wave('chest', (4, 3, 3 * side), 1, -.08).wave('pelvis', (2, 1.5, 0), 1, -.02).wave('chest', (0, 2.4, 0), 3, -.06, bump)
+    return m.wave('handL', (.012, .02, .030), 1, .15).wave('handR', (.012, .02, .030), 1, .55).wave('handL', (0, .006, .018), 3, -.10, bump).wave('handR', (0, .006, .018), 3, -.14, bump)
 
 
 def lean_left():
-    m = lean('Stone_Ride_Lean_Left', 'Stone ride, carving left', 1)
-    key(m, 5, sink=.27, chest=(-58, 12, -2), pelvis=(-68, 9, -2))
-    key(m, 18, sink=.46, weight=.55, pelvis=(-60, 4, 10), chest=(-22, 6, 14), look=(2.6, 4, .8), handL=(.50, .10, -.38), handR=(-.44, .28, .28),
-        poseL='press', gripL='splay', poseR='wide', elbowL=60, elbowR=80)
-    key(m, 24, sink=.44, chest=(-24, 8, 14), look=(2.2, 4.4, .9), handL=(.50, .12, -.36), handR=(-.46, .24, .30))
-    key(m, 31, sink=.28, chest=(-46, 14, 0), handL=(.58, .22, -.02), handR=(-.54, .02, .10), poseL='balance', poseR='balance', gripL='balance')
-    return m
+    return lean('Stone_Ride_Lean_Left', 'Stone ride, carving left', 1, ('splay', 'balance'), sink=.45, weight=.55, pelvis=(-60, 5, 10), chest=(-23, 7, 14),
+                look=(2.4, 4.2, .85), handL=(.50, .11, -.37), handR=(-.45, .26, .29), poseL='press', poseR='wide', elbowL=60, elbowR=80)
 
 
 def lean_right():
-    m = lean('Stone_Ride_Lean_Right', 'Stone ride, carving right', -1)
-    key(m, 5, sink=.27, chest=(-42, 12, 2), pelvis=(-62, 9, 2))
-    key(m, 18, sink=.46, weight=.45, pelvis=(-72, 30, -4), chest=(-86, 44, -6), look=(-2.8, 3.6, .7), handL=(.40, .34, .22), handR=(-.40, .22, -.46),
-        poseL='wide', poseR='press', gripR='splay', elbowL=80, elbowR=56)
-    key(m, 24, sink=.44, chest=(-84, 42, -5), look=(-2.4, 4, .8), handL=(.42, .32, .24), handR=(-.40, .22, -.44))
-    key(m, 31, sink=.29, chest=(-60, 20, 2), handL=(.60, .20, .02), handR=(-.52, .0, .02), poseL='balance', poseR='balance', gripR='balance')
-    return m
+    return lean('Stone_Ride_Lean_Right', 'Stone ride, carving right', -1, ('balance', 'splay'), sink=.45, weight=.45, pelvis=(-72, 29, -4), chest=(-85, 43, -6),
+                look=(-2.6, 3.8, .75), handL=(.41, .33, .23), handR=(-.40, .22, -.45), poseL='wide', poseR='press', elbowL=80, elbowR=56)
 
 
 def dismount():
@@ -448,7 +444,7 @@ def dismount():
     key(m, 29, chest=(-26, 20, 0), pelvis=(-20, 8, 0), handL=(.52, .24, .10), handR=(-.44, .20, .12), pose='balance', grip='balance', elbow=70, look=(0, 4 + T, 1.2))
     m.jolt(B, 1.2)
     key(m, 36, chest=(-22, 34, 0), pelvis=(-20, 16, 0), handL=(.44, .30, -.32), handR=(-.36, .28, -.34), pose='press', elbow=50)
-    m.event(A, 'leap').event(B, 'land', at=(0, T, 0)).window('immune', A, B - 4).hit(B, B + 2, (0, T, .3), 1.1, damage=10, push=2.).cancel(B + 5, N, 'any')
+    m.event(A, 'leap').event(B, 'land', at=(0, T, 0)).window('immune', A, B - 4).hit(B, B + 2, (0, T, .3), 1.1, damage=10, push=2.).cancel(B + 5, N)
     return m.cost(0, .5).guard(N, travel=T)
 
 
@@ -471,7 +467,7 @@ def seismic_stomp():
     m.step('L', 31, 37, m.home('L'), lift=.05, heel=12).step('R', 35, 42, m.home('R'), lift=.05, heel=14)
     key(m, 38, sink=.08, pelvis=(-16, 4, 0), chest=(-22, 9, 0), both=(.36, .34, -.22), pose='guard', grip='soft', elbow=34, look=(0, 4, 1.6))
     m.event(18, 'stomp', foot='r').event(26, 'aftershock', at=(0, 0, 0)).hit(18, 23, (0, .1, .2), 3., damage=30, push=4., label='ring')
-    return m.window('armor', 8, 20).cancel(30, 46, 'any').cost(26, 5).guard(46)
+    return m.window('armor', 8, 20).cancel(30, 46).cost(26, 5).guard(46)
 
 
 def boulder_hurl():
@@ -498,9 +494,9 @@ def boulder_hurl():
     key(m, 50, weight=.80, sink=.27, pelvis=(20, 8, 2), chest=(48, 18, 4), handR=(-.06, .52, .0), handL=(.34, -.06, -.12), poseR='push', heelR=36)
     m.step('R', 50, 57, m.home('R', (0, T), 360), lift=.06, heel=24).step('L', 55, 60, m.home('L', (0, T), 360), lift=.03, heel=6)
     key(m, 56, sink=.10, heelR=0, chest=(-10, 10, 0), pelvis=(-12, 5, 0), pose='guard', grip='soft', handL=(.38, .28, -.16), handR=(-.22, .36, -.14))
-    m.event(12, 'boulder', at=(-.6, .1, .2)).event(24, 'swing').event(46, 'launch', hand='r')
+    m.event(12, 'rise', at=(-.6, .1, .2)).event(24, 'swing').event(46, 'launch', hand='r')
     m.hit(26, 36, (0, 0, 1.), 1.3, damage=12, push=3., label='swing').hit(46, 52, 'hand_r', .7, reach=16, damage=40, push=6.)
-    return m.window('armor', 14, 46).cancel(52, 62, 'any').cost(26, 5).guard(62, travel=T)
+    return m.window('armor', 14, 46).cancel(52, 62).cost(26, 5).guard(62, travel=T)
 
 
 def ground_fissure():
@@ -525,7 +521,7 @@ def ground_fissure():
         look=(0, 4, 1.5))
     m.step('L', 36, 44, m.home('L'), lift=.07, heel=14).pivot('R', 36, 44, -34)
     m.k(44, heelR=0, sink=.05)
-    m.event(20, 'fissure', hand='r').hit(20, 34, (0, 1.4, .2), .6, reach=12, damage=28, push=2.5).window('armor', 10, 22).cancel(35, 50, 'any')
+    m.event(20, 'fissure', hand='r').hit(20, 34, (0, 1.4, .2), .6, reach=12, damage=28, push=2.5).window('armor', 10, 22).cancel(35, 50)
     return m.cost(22, 3.5).guard(50)
 
 
@@ -547,7 +543,7 @@ def pillar_launch():
         elbow=48)
     m.step('R', 32, 40, m.home('R'), lift=.07, heel=14)
     m.event(10, 'stomp', foot='r').event(20, 'pillar', at=(0, 1.7, 0)).hit(19, 25, (0, 1.7, 1.), .75, damage=30, push=2., label='launch').window('armor', 10, 22)
-    return m.cancel(33, 50, 'any').cost(24, 4).guard(50)
+    return m.cancel(33, 50).cost(24, 4).guard(50)
 
 
 def rock_shield_push():
@@ -572,7 +568,7 @@ def rock_shield_push():
     m.step('R', 31, 38, m.home('R', (0, T)), lift=.05, heel=26).step('L', 35, 42, m.home('L', (0, T)), lift=.05, heel=10)
     key(m, 38, sink=.09, heelR=0, pelvis=(-16, 5, 0), chest=(-20, 11, 0), both=(.34, .36, -.20), pose='guard', grip='soft')
     m.event(9, 'shield', at=(0, 1.2, 0)).event(18, 'ram', foot='r').event(27, 'push', at=(0, 1.9, 0)).window('block', 9, 27)
-    m.hit(10, 20, (0, 1.2, 1.1), .7, damage=8, push=1.5, label='ram').hit(27, 31, (0, 2., 1.1), .8, reach=5, damage=24, push=6.).cancel(33, 46, 'any')
+    m.hit(10, 20, (0, 1.2, 1.1), .7, damage=8, push=1.5, label='ram').hit(27, 31, (0, 2., 1.1), .8, reach=5, damage=24, push=6.).cancel(33, 46)
     return m.cost(20, 3).guard(46, travel=T)
 
 
@@ -607,7 +603,7 @@ def finisher():
     key(m, 91, sink=.10, heelR=0, chest=(-24, 14, 0), pelvis=(-18, 6, 0), look=(0, 4 + T, 1.6), both=(.36, .34, -.24), pose='guard', grip='soft', elbow=34)
     m.event(14, 'stomp', foot='r').event(18, 'rise', at=(0, .6, 0)).event(40, 'gather').event(A, 'leap').event(78, 'slam', at=(0, 1.7, 0))
     m.hit(14, 18, (0, .1, .2), 2., damage=10, push=2., label='ring').hit(78, 84, (0, 1.9, .3), 3.2, damage=60, push=8., label='slam')
-    return m.window('armor', 10, 80).cancel(88, 96, 'any').cost(40, 12).guard(96, travel=T)
+    return m.window('armor', 10, 80).cancel(88, 96).cost(40, 12).guard(96, travel=T)
 
 
 CLIPS = dict(

@@ -12,16 +12,16 @@ def rock_gauntlets():
     """Both fists go into the ground and come out in rock; the right one goes on into an uppercut, the left one falls like a hammer."""
     m = earth('Bend_E04_RockGauntlets_v01', 58, 'Rock gauntlets', drag=5)
     m.step('L', 2, 9, (.30, .40, 10), lift=.10, heel=-10)
-    key(m, 5, both=(.40, .22, .14), pose=AXE, grip='fist', elbow=64, weight=.3)
+    key(m, 5, both=(.42, .24, .14), pose=AXE, grip='fist', elbow=66, weight=.3)
     drop(m, 3, 12, .52, .03, give=.02)
-    strike(m, 13, 1, jolt=1.2, weight=.55, pelvis=(-12, 42, 0), chest=(-14, 82, 0), look=(0, 2.4, .4), both=(.22, .14, -.55), pose=DOWN, elbow=28)
+    strike(m, 13, 1, jolt=1.2, weight=.55, pelvis=(-12, 42, 0), chest=(-14, 82, 0), look=(0, 2.4, .4), both=(.24, .16, -.55), pose=DOWN, elbow=34)
     key(m, 17, sink=.50, chest=(-24, 74, -6), pelvis=(-24, 36, 0), handL=(.24, .20, -.48), handR=(-.24, .06, -.55), pose=DOWN, elbow=30, weight=.45)
     tremble(m, 13, 20, 1.4)
     key(m, 20.5, handR=(-.30, .16, -.44), poseR=((0, .75, -.65), (-.2, .65, .75)), handL=(.24, .36, -.06), poseL='fist', pitch=42, elbowR=18)
     strike(m, 25, 2, jolt=.6, stop=False, weight=.80, lean=(0, .03), sink=.0, pelvis=(14, -8, 3), chest=(32, -14, 9), look=(0, 4, 1.7), handR=(-.12, .40, .28), handL=(.30, .04, -.22),
            poseR=RISE, poseL=CHAMBER, elbowR=28, heelR=36)
-    key(m, 28, handR=(-.08, .26, .47), poseR=RISE, chest=(42, -17, 10), sink=-.01, heelR=38, handL=(.40, -.10, -.18), elbowL=50)
-    key(m, 33, weight=.30, sink=.10, pelvis=(-22, -4, 0), chest=(-34, -14, -6), handL=(.38, .06, .36), handR=(-.20, .38, .14), poseL=AXE, poseR='fist', elbowL=76, heelR=8)
+    key(m, 28, handR=(-.08, .26, .47), poseR=RISE, chest=(42, -17, 10), sink=-.01, heelR=38, handL=(.44, -.04, -.10), elbowL=62)
+    key(m, 33, weight=.30, sink=.10, pelvis=(-22, -4, 0), chest=(-34, -14, -6), handL=(.44, .08, .34), handR=(-.20, .38, .14), poseL=AXE, poseR='fist', elbowL=76, heelR=8)
     key(m, 36, handL=(.22, .02, .50), poseL=AXE, chest=(-36, -20, -6), elbowL=60)
     m.step('L', 33, 40, (.24, .66, 4), lift=.16, heel=-12, stamp=True)
     strike(m, 41, 1.5, jolt=1.6, weight=.82, lean=(0, .02), sink=.40, pelvis=(-2, 24, 0), chest=(-12, 48, 6), look=(0, 3, .8), handL=(.05, .50, -.16), handR=(-.32, -.08, -.24),
@@ -32,7 +32,7 @@ def rock_gauntlets():
     key(m, 53, sink=.05, both=(.42, .34, -.16), pose='guard', grip='soft', elbow=36, heelR=0)
     m.event(13, 'gloves').event(25, 'uppercut', hand='r').event(41, 'hammer', hand='l').event(49, 'off')
     m.hit(24, 27, 'hand_r', .4, reach=2., damage=18, push=1.2).hit(40, 43, 'hand_l', .45, reach=2., damage=30, push=3.5)
-    return m.window('armor', 8, 41).cancel(46, 58, 'any').cost(22, 3).guard(58)
+    return m.window('armor', 8, 41).cancel(46, 58).cost(22, 3).guard(58)
 
 
 def stone_ride():
@@ -62,7 +62,7 @@ def stone_ride():
     key(m, 60, weight=.5, pelvis=(-30, 4, 0), chest=(-34, 8, 0), both=(.48, .20, .14), pose='balance', elbow=72)
     m.jolt(63, 1.1)
     key(m, 66.5, sink=.27, pelvis=(-22, 12, 0), chest=(-26, 26, 0), look=(0, 4, 1.4), both=(.42, .30, -.32), pose='press', grip='soft', elbow=46)
-    m.event(9, 'stomp', foot='l').event(11, 'ride', at=(0, 0, 0)).event(63, 'land', at=(0, 0, 0)).cancel(66, 73, 'any')
+    m.event(9, 'stomp', foot='l').event(11, 'ride', at=(0, 0, 0)).event(63, 'land', at=(0, 0, 0)).cancel(66, 73)
     return m.window('armor', 11, 62).cost(24, 5).guard(73)
 
 
@@ -82,7 +82,7 @@ def dodge():
     key(m, 20.5, sink=.23, weight=.40, pelvis=(-24, 6, -6), chest=(-32, 8, -12), handL=(.56, .26, .02), handR=(-.42, .28, -.04), pose='balance', grip='balance', elbow=70)
     m.step('L', 21, 26, m.home('L'), lift=.04, heel=8).step('R', 24, 29, m.home('R'), lift=.03, heel=8)
     key(m, 26, sink=.07, pelvis=(-20, 3, 0), chest=(-28, 8, 0), handL=(.42, .34, -.12), handR=(-.20, .34, -.16), pose='guard', grip='soft', elbow=34)
-    m.event(4, 'slip').event(21, 'recover').window('immune', 4, 20).cancel(21, 31, 'any')
+    m.event(4, 'slip').event(21, 'recover').window('immune', 4, 20).cancel(21, 31)
     return m.cost(12, 1.6).guard(31)
 
 

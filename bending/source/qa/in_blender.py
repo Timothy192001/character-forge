@@ -32,14 +32,14 @@ def look(path, manifest):
     rig = rigs[0]
     if len(rig.data.bones) != 65:
         bad.append(f'{len(rig.data.bones)} bones instead of 65')
-    clips = {**manifest['clips'], **manifest.get('game_clips', {})}
+    clips = {**manifest['clips'], **manifest['extra_clips']}
     clips |= {a: c for c in list(clips.values()) for a in c.get('aliases', [])}
     want = None
     for p in manifest['packs'].values():
         if name == p['file']:
             want = p['clips']
     if name.startswith('game'):
-        want = [n for n in clips if not name.endswith('first_version.glb') or n in manifest['game_clips']]
+        want = list(clips)
     if want:
         have = {plain(a, rig) for a in bpy.data.actions}
         if have != set(want):

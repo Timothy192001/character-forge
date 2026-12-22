@@ -47,7 +47,7 @@ def jab_left():
     m.k(20, weight=.45, sink=.05, gripL='soft', gripR='soft', poseL='guard', poseR='guard_rear', heelR=0)
     m.guard(26, travel=T)
     return (m.event(10, 'fire_jab', hand='l').hit(10, 12, 'hand_l', .28, reach=3., damage=8, push=.4)
-            .cancel(15, 26, 'any').combo('Fire_Jab_Right', 11, 24).cost(6, .25))
+            .cancel(15, 26).combo('Fire_Jab_Right', 11, 24).cost(6, .25))
 
 
 def jab_right():
@@ -68,7 +68,7 @@ def jab_right():
     m.k(22, weight=.45, sink=.05, gripL='soft', gripR='soft', poseL='guard', poseR='guard_rear', heelR=0)
     m.guard(28, travel=T)
     return (m.event(11, 'fire_jab', hand='r').hit(11, 13, 'hand_r', .3, reach=3., damage=10, push=.6)
-            .cancel(17, 28, 'any').combo('Fire_Jab_Left', 13, 26).cost(6, .25))
+            .cancel(17, 28).combo('Fire_Jab_Left', 13, 26).cost(6, .25))
 
 
 def spin_kick():
@@ -98,7 +98,7 @@ def spin_kick():
     m.k(43, sink=.10, pelvis=(-388, 4, 0), chest=(-394, 10, 0), gripL='soft', gripR='soft', poseL='guard', poseR='guard_rear')
     m.guard(48, travel=T, pelvis=(-380, 1.5, 0), chest=(-387, 6.4, 0))
     return (m.event(13, 'takeoff', foot='l').event(22, 'fire_kick', foot='r').event(32, 'land', foot='l')
-            .hit(21, 25, 'foot_r', .5, reach=1.6, damage=30, push=3.).window('immune', 14, 20).cancel(39, 48, 'any').cost(22, 2.5))
+            .hit(21, 25, 'foot_r', .5, reach=1.6, damage=30, push=3.).window('immune', 14, 20).cancel(39, 48).cost(22, 2.5))
 
 
 def arc_sweep():
@@ -122,7 +122,7 @@ def arc_sweep():
     m.k(40, sink=.10, pelvis=(-26, 4, 0), chest=(-34, 9, 0), gripL='soft', gripR='soft', poseL='guard', poseR='guard_rear')
     m.guard(46)
     return (m.event(13, 'plant', hand='l').event(16, 'fire_arc', foot='r').event(25, 'fire_arc_end', foot='r')
-            .hit(17, 24, 'foot_r', .45, reach=2.4, damage=20, push=1.5).cancel(34, 46, 'any').cost(18, 2.))
+            .hit(17, 24, 'foot_r', .45, reach=2.4, damage=20, push=1.5).cancel(34, 46).cost(18, 2.))
 
 
 def arc_rising():
@@ -149,7 +149,7 @@ def arc_rising():
     m.k(34, weight=.5, sink=.26, pelvis=(-22, 9, 0), chest=(-18, 20, 0), heelL=0, heelR=0, handR=(-.42, .28, -.20), poseL='guard', gripL='soft', gripR='soft')
     m.guard(44, travel=T)
     return (m.event(13, 'fire_arc', hand='r').event(19, 'fire_arc_end', hand='r').hit(13, 19, 'hand_r', .5, reach=3., damage=20, push=1.5)
-            .cancel(35, 44, 'any').cost(18, 2.))
+            .cancel(35, 44).cost(18, 2.))
 
 
 def jet_dash():
@@ -179,7 +179,7 @@ def jet_dash():
     m.k(31.5, sink=.12, weight=.5, heelR=0, pelvis=(-10, 5, 0), chest=(-8, 10, 0), gripL='soft', gripR='soft', poseL='guard', poseR='guard_rear')
     m.guard(36, travel=T)
     return (m.event(8, 'jet', hand='l').event(8, 'jet', hand='r').event(23, 'land', foot='l').event(26, 'fire_palm', hand='r')
-            .window('immune', 8, 18).cancel(29, 36, 'any').cost(16, 1.8))
+            .window('immune', 8, 18).cancel(29, 36).cost(16, 1.8))
 
 
 def fireball():
@@ -212,7 +212,7 @@ def fireball():
     m.k(41, weight=.48, sink=.07, heelR=0, gripL='soft', gripR='soft', poseL='guard', poseR='guard_rear')
     m.guard(50, travel=T)
     return (m.event(11, 'gather', hand='r').event(26, 'fireball', hand='r').hit(26, 28, 'hand_r', .45, reach=16., damage=26, push=2.)
-            .cancel(37, 50, 'any').cost(20, 2.))
+            .cancel(37, 50).cost(20, 2.))
 
 
 def lightning_draw():
@@ -255,7 +255,7 @@ def lightning_draw():
     m.k(61, weight=.40, sink=.15, pelvis=(-14, 4, 0), chest=(-14, 9, 0), handR=(-.26, .34, .02), gripL='soft', gripR='soft', poseL='guard', poseR='guard_rear')
     m.guard(70, travel=T)
     return (m.event(8, 'charge', hand='l').event(8, 'charge', hand='r').event(51, 'lightning', hand='r').hit(51, 53, 'hand_r', .35, reach=20., damage=48, push=4.)
-            .cancel(60, 70, 'any').cost(34, 6.))
+            .cancel(60, 70).cost(34, 6.))
 
 
 def finisher():
@@ -296,7 +296,7 @@ def finisher():
     m.k(43, sink=.05, weight=1, pelvis=(412, 4, 0), chest=(406, 12, 0), tip_pelvis=(0, 0), tip_chest=(0, 0), heelL=18, legR=(.06, .62, -.62), handL=(.50, .10, -.16), handR=(-.36, .28, -.12))
     # he sinks, coils both fists behind the hip ...
     m.k(47, heelL=0)
-    m.k(52, sink=.38, weight=.62, pelvis=(424, 10, -2), chest=(456, 22, -4), handL=(.36, -.10, -.32), handR=(.13, .25, -.36), elbowL=50, elbowR=46, poseL='fist', poseR='fist',
+    m.k(52, sink=.38, weight=.62, pelvis=(424, 10, -2), chest=(456, 22, -4), handL=(.37, -.10, -.32), handR=(.13, .265, -.36), elbowL=52, elbowR=48, poseL='fist', poseR='fist',
         look=(0, 6, 1.5))
     # ... and goes through the enemy
     m.air(57, 68).free('L', 57, 69, (.17, T - .55, 408), out=4, into=4).free('R', 57, 68, (-.13, T + .30, 354), out=4, into=4)
@@ -315,7 +315,7 @@ def finisher():
             .event(52, 'gather', hand='l').event(70, 'dragon_breath', hand='r').event(82, 'off', hand='r')
             .hit(9, 11, 'hand_l', .3, reach=3., damage=6, push=.4, label='jab').hit(15, 17, 'hand_r', .3, reach=3., damage=6, push=.6, label='cross')
             .hit(33, 36, 'foot_r', .5, reach=1.6, damage=18, push=1.5, label='kick').hit(70, 80, (0, T + 2.2, 1.3), 1.2, reach=10., damage=40, push=5., label='breath')
-            .window('armor', 18, 80).cancel(88, 100, 'any').cost(40, 12))
+            .window('armor', 18, 80).cancel(88, 100).cost(40, 12))
 
 
 CLIPS = {'Fire_Jab_Left': jab_left, 'Fire_Jab_Right': jab_right, 'Fire_Spin_Kick': spin_kick, 'Fire_Arc_Sweep': arc_sweep, 'Fire_Arc_Rising': arc_rising,

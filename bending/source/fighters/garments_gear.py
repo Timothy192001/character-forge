@@ -5,8 +5,9 @@ what they are made of. Edges are real: bands have a thickness and rounded rims.
 """
 import numpy as np
 
-from garments_cloth import nearest, rays
-from garments_cut import bulge, curve, mix, resample, smooth01, unit
+from garments_cloth import border, rays, thin_out
+from garments_cut import N, bulge, curve, mix, smooth01, unit
+from garments_tailor import clip, finish_edges
 from parts import vertex_normals
 
 FLOOR = -.00953                                                   # where the soles stand, see rig.SOLE
@@ -121,7 +122,7 @@ def boot(form, side, top=.405, leather=.0055, columns=32, shaft_rows=20, heel_ro
     return g, dict(shaft_rows=n0, ahead=ahead, ankle=ankle, side=side, crease=crease)
 
 
-def sole(g, info, thick=.0135, lip=.003, columns=36):
+def sole(g, info, thick=.0135, lip=.003, columns=30):
     """The sole: the outline of the boot from above, a little wider, with a welt and a rounded edge."""
     p = g[info['shaft_rows']:].reshape(-1, 3)
     p = p[p[:, 1] < .045]
@@ -129,19 +130,15 @@ def sole(g, info, thick=.0135, lip=.003, columns=36):
     f, s = info['ahead'], np.cross([0, 1, 0], info['ahead'])
     q = np.c_[(p - c) @ f, (p - c) @ s]
     a = np.linspace(0, 2 * np.pi, columns, endpoint=False)
-    # support line of the outline, slightly drawn in at the arch
-    way = np.c_[np.cos(a), np.sin(a)]
     long, wide = np.ptp(q[:, 0]) / 2, np.ptp(q[:, 1]) / 2
-    ell = np.c_[np.cos(a) * long, np.sin(a) * wide]
-    d = unit(ell)
-    hull_a = np.arctan2(d[:, 1], d[:, 0])
-    ra = np.array([((q @ np.array([np.cos(x), np.sin(x)]))[np.abs((np.arctan2(q[:, 1], q[:, 0]) - x + np.pi) % (2 * np.pi) - np.pi) < .14]).max(initial=.03) for x in hull_a])
+    a = np.arctan2(np.sin(a) * wide, np.cos(a) * long)            # closer together at the toe and the heel
+    off = (np.arctan2(q[:, 1], q[:, 0]) - a[:, None] + np.pi) % (2 * np.pi) - np.pi
+    r = (np.where(np.abs(off) < .11, np.linalg.norm(q, axis=1) * np.cos(off), .03)).max(1)
     for _ in range(2):
-        ra = (np.roll(ra, 1) + 2 * ra + np.roll(ra, -1)) / 4
-    ring = lambda grow, y: c * [1, 0, 1] + (f * np.cos(hull_a)[:, None] + s * np.sin(hull_a)[:, None]) * (ra + grow)[:, None] + [0, y, 0]
-    rows = [ring(-ra * .6, FLOOR + thick), ring(-.004, FLOOR + thick + .002), ring(lip * .7, FLOOR + thick + .001), ring(lip, FLOOR + thick - .003), ring(lip * .8, FLOOR + .003), ring(0, FLOOR), ring(-ra * .55, FLOOR),
-            ring(-ra * .999, FLOOR)]
-    m = np.array(rows)
+        r = (np.roll(r, 1) + 2 * r + np.roll(r, -1)) / 4
+    ring = lambda grow, y: c * [1, 0, 1] + (f * np.cos(a)[:, None] + s * np.sin(a)[:, None]) * (r + grow)[:, None] + [0, y, 0]
+    m = np.array([ring(-.012, FLOOR + thick + .001), ring(lip * .7, FLOOR + thick + .001), ring(lip, FLOOR + thick - .003), ring(lip * .8, FLOOR + .003),
+                  ring(0, FLOOR), ring(-r * .55, FLOOR), ring(-r * .999, FLOOR)])
     m = np.concatenate([m, m[:, :1]], 1)
     u = np.r_[0, np.cumsum(np.linalg.norm(np.diff(m[1], axis=0), axis=1))]
     v = np.r_[0, np.cumsum(np.linalg.norm(np.diff(m[:, 0], axis=0), axis=1))]
@@ -184,10 +181,11 @@ def sash(points, tris, centre, low, high, columns=52, seed=3, thick=.004, deep=.
     return orient(grid_mesh(g, np.stack(np.broadcast_arrays(w[:, None], u[None]), -1), True), centre)
 
 
-def belt(points, tris, centre, y, width, thick=.0045, n=60, gap=.001, tilt=0.):
-    """A leather belt pulled tight. Returns the mesh, its middle line and the ways out of the body."""
-    axis = unit(np.array([tilt, 1., 0]))
-    line, ways = girdle(points, tris, centre * [1, 0, 1] + [0, y, 0], axis, [0, 0, 1], width, gap, n)
+def belt(points, tris, centre, y, width, thick=.0045, n=60, gap=.001, axis=(0, 1., 0)):
+    """A leather belt pulled tight around the body (at height y) or a limb (at `centre`, across its axis). Returns the mesh, its middle
+    line and the ways out."""
+    centre = np.asarray(centre, float) if y is None else centre * [1, 0, 1] + [0, y, 0]
+    line, ways = girdle(points, tris, centre, axis, [0, 0, 1], width, gap, n)
     prof, v = strap_profile(width, thick, inside=False)
     return orient(sweep(line, ways, prof, v, closed=True), centre), line, ways
 
@@ -202,7 +200,7 @@ def strap(points, tris, line, ways, width, thick=.0045, gap=.0006, smooth=40, in
     return orient(m, np.repeat((path - ways * .05)[None], len(prof), 0).reshape(-1, 3)), path
 
 
-def wraps(form, points, tris, side, start, end, turns, width=.030, thick=.0016, columns=18, seed=0, gap=.0012, part=('lowerarm', 'hand')):
+def wraps(form, points, tris, side, start, end, turns, width=.030, thick=.0016, columns=18, seed=0, gap=.0070, part=('lowerarm', 'hand')):
     """A bandage wound around a limb from `start` to `end` (shares of the bone), every turn over the edge of the one before."""
     r = np.random.default_rng(seed + (side == 'r'))
     a, b = form.j[f'{part[0]}_{side}'], form.j[f'{part[1]}_{side}']
@@ -226,6 +224,7 @@ def wraps(form, points, tris, side, start, end, turns, width=.030, thick=.0016, 
     u = np.r_[0, np.cumsum(np.linalg.norm(np.diff(mid, axis=0), axis=1))]
     uv = np.stack(np.broadcast_arrays(u[None], (across + k)[:, None]), -1)
     return orient(grid_mesh(g, uv), np.repeat(centre[None], 4, 0).reshape(-1, 3))
+
 
 def around(points, tris, centre, axis, ref, n, reach=.27):
     """A line around a limb or the waist, on the outermost surface: points and the way out."""
@@ -269,23 +268,149 @@ def lay(points, tris, line, ways, gap, smooth=6, lift=.12):
     return line + ways * h[:, None]
 
 
-def rounded_box(size, bevel, uv0=(0, 0)):
-    """A small block with bevelled edges around the origin: x along, y across, z out."""
-    x, y, z = np.array(size) / 2
-    b = bevel
-    rings = [(x - b * 0, y - b * 0, 0.), (x, y, 2 * z - b), (x - b, y - b, 2 * z)]
-    k = [(1, -1), (1, 1), (-1, 1), (-1, -1)]
-    p = np.array([[(sx * rx, sy * ry, rz) for sx, sy in k] for rx, ry, rz in rings]).reshape(-1, 3)
-    t = []
-    for r in range(2):
-        for i in range(4):
-            a, c = r * 4 + i, r * 4 + (i + 1) % 4
-            t += [(a, c, c + 4), (a, c + 4, a + 4)]
-    t += [(8, 9, 10), (8, 10, 11)]
-    t = np.array(t)
-    q = p[t].reshape(-1, 3)                                       # flat faces: every corner on its own
-    t2 = np.arange(len(q)).reshape(-1, 3)
-    return dict(p=q, t=t2, uv=q[:, :2] + uv0 + q[:, 2:], n=vertex_normals(q, t2))
+# ------------------------------------------------------------------------------------------------ plates, guards, bags
+
+def shell(points, tris, frames, angles, lift, thick=.003, tuck=.007, reach=.2, closed=False, dip=None):
+    """A stiff sheet bent around a limb, over whatever is worn. frames: (centre, axis, way out) of every row; angles: its columns, turning
+    around the axis from the way out; lift (rows,): how far it stands off; dip (columns,): moves the columns along the axis.
+    Returns the mesh and the grid of its outside."""
+    way = np.array([np.cos(angles)[:, None] * o + np.sin(angles)[:, None] * np.cross(a, o) for _, a, o in frames])
+    centre, axis = np.array([f[0] for f in frames]), np.array([f[1] for f in frames])
+    r, _ = rays(points, tris, centre[:, None], way, reach, last=True)
+    for row in r:
+        ok = ~np.isnan(row)
+        row[:] = np.interp(angles, angles[ok], row[ok]) if ok.any() else np.nan
+    r = np.where(np.isnan(r), np.nanmedian(r), r)
+    r = bulge(r, angles)
+    for _ in range(12):                                           # stiff: it spans hollows along the limb as well
+        r[1:-1] = np.maximum(r[1:-1], (r[:-2] + r[2:]) / 2)
+        r[:, 1:-1] = (r[:, :-2] + 6 * r[:, 1:-1] + r[:, 2:]) / 8
+        if closed:
+            r[:, [0, -1]] = (r[:, [0, -1]] * 6 + r[:, [-1, -2]] + r[:, [1, 0]]) / 8
+    g = centre[:, None] + way * (r + thick + np.asarray(lift, float)[:, None])[..., None]
+    if dip is not None:
+        g = g + axis[:, None] * dip[None, :, None]
+    if closed:
+        g = np.concatenate([g, g[:, :1]], 1)
+    return sheet(g, np.repeat(centre[:, None], g.shape[1], 1), thick, tuck, closed), g
+
+
+def sheet(g, centre, thick, tuck, closed=False):
+    """A grid (rows, columns, 3) as a stiff sheet with rounded edges; its outside looks away from `centre` (the same shape)."""
+    u = np.r_[0, np.cumsum(np.linalg.norm(np.diff(g[len(g) // 2], axis=0), axis=1))]
+    v = np.r_[0, np.cumsum(np.linalg.norm(np.diff(g.mean(1), axis=0), axis=1))]
+    m = orient(grid_mesh(g, np.stack(np.broadcast_arrays(u[None], v[:, None]), -1), closed), centre.reshape(-1, 3))
+    i = np.arange(g.shape[0] * g.shape[1]).reshape(g.shape[:2])
+    if closed:
+        i[:, -1] = i[:, 0]
+    m = finish_edges({**m, 'id': i.ravel()}, None, thick, tuck)
+    m.pop('id')
+    return m
+
+
+def along(form, part, side, start, end, rows, out=None):
+    """Frames down a limb, for `shell`: from `start` to `end` (shares of the bone). out: which way column 0 looks, the outside by default."""
+    a, b = form.j[f'{part[0]}_{side}'], form.j[f'{part[1]}_{side}']
+    axis = unit(b - a)
+    out = np.array([1. if side == 'l' else -1., .25, 0]) if out is None else np.asarray(out, float)
+    out = unit(out - axis * (axis @ out))
+    return [(mix(a, b, s), axis, out) for s in (np.linspace(start, end, rows) if np.isscalar(start) else start)]
+
+
+def bracer(form, points, tris, side, start=.36, end=.95, gap=.0075, thick=.003, bead=.0022, columns=18):
+    """A tube of stiff leather around the forearm with thicker rims, a little wider at both ends."""
+    k = np.array([0, .025, .05, .075, .28, .52, .76, .925, .95, .975, 1.])
+    lift = gap + np.interp(k, [0, .03, .062, .12, .88, .938, .97, 1], [bead * .8, bead, 0, 0, 0, 0, bead, bead * .8]) + .0025 * np.abs(2 * k - 1) ** 6
+    turn = np.linspace(0, 2 * np.pi, columns, endpoint=False)
+    return shell(points, tris, along(form, ('lowerarm', 'hand'), side, mix(start, end, k), None, 0), turn, lift, thick, reach=.12, closed=True)
+
+
+def plate(points, tris, frames, spread, lift=.002, thick=.0028, columns=9, taper=.75, dish=.0012):
+    """A curved metal plate on a limb, narrower toward its ends, with a raised rim."""
+    a = np.radians(np.linspace(-spread, spread, columns))
+    m, g = shell(points, tris, frames, a, np.full(len(frames), lift), thick)
+    t = np.linspace(-1, 1, len(g))
+    mid = g[:, columns // 2]
+    g = mid[:, None] + (g - mid[:, None]) * mix(taper, 1, 1 - np.abs(t) ** 3)[:, None, None]
+    out = np.array([f[2] for f in frames])
+    rim = np.maximum(np.abs(np.linspace(-1, 1, columns))[None], np.abs(t)[:, None])
+    g = g + out[:, None] * (dish * smooth01((rim - .72) / .2))[..., None]
+    return sheet(g, np.repeat(np.array([f[0] for f in frames])[:, None], columns, 1), thick, .006), g
+
+
+def lames(form, points, tris, side, count=3, start=-.052, long=.064, lap=.016, spread=76, gap=.004, thick=.0036, columns=13, rows=5, dip=.016, flare=.004):
+    """A shoulder guard: curved plates over the shoulder and down the arm, each lying over the next one. Top plate first: [(mesh, grid)]."""
+    a, sg = form.j['upperarm_' + side], 1. if side == 'l' else -1.
+    down, level = unit(form.j['lowerarm_' + side] - a), unit(np.array([sg, -.12, 0]))
+    turn, out = np.radians(np.linspace(-spread, spread, columns)), []
+    for i in range(count):
+        s = start + i * (long - lap) + np.linspace(0, long, rows)
+        frames = []
+        for x in s:
+            axis = unit(mix(level, down, smooth01((x + .05) / .13)))
+            frames.append((a + (level if x < 0 else down) * x, axis, unit(np.array([0, 1., 0]) - axis * axis[1])))
+        t = np.linspace(0, 1, rows)
+        lift = gap + (count - 1 - i) * (thick + .0016) + flare * t ** 2
+        out.append(shell(points, tris, frames, turn, lift, thick, reach=.24, dip=-dip * np.abs(turn / turn[-1]) ** 2.2))
+    return out
+
+
+def pouch(size=(.082, .098, .030), columns=11, rows=8):
+    """A small leather bag with a flap, hanging from y = 0: x along the belt, y up, z out. Returns the bag, the flap and where its stud sits."""
+    w, h, d = size
+    a = np.linspace(0, np.pi, columns)
+    t = np.linspace(0, 1, rows)[:, None]
+    wide, deep = w / 2 * (.92 + .10 * np.sin(np.pi * t ** 1.4)), d * (.62 + .40 * np.sin(np.pi * np.clip(t * .86 + .06, 0, 1)))
+    shut = np.sqrt(np.clip(1 - np.clip((t - .80) / .2, 0, 1) ** 2, 0, 1)) * .8 + .2
+    x = wide * np.sign(np.cos(a)) * np.abs(np.cos(a)) ** .55 * mix(1, shut, .25)
+    g = np.stack([x, np.broadcast_to(-h * t, x.shape), deep * np.sin(a) ** .55 * shut], -1)
+    g = np.concatenate([g, (g[-1:] * [1, 1, 0]) + [0, 0, .002]])
+    bag = orient(grid_mesh(g, np.stack([g[..., 0] + g[..., 2] * np.sign(g[..., 0]), g[..., 1]], -1)), np.array([0, -h / 2, 0]))
+    k = np.linspace(-1, 1, 9)
+    path = np.array([[-.004, .004], [.004, d * .45], [-.002, d * .80], [-.20 * h, d * 1.10], [-.42 * h, d * 1.18], [-.55 * h, d * 1.17]])
+    path = curve(np.c_[path, 0 * path[:, 0]], 9)[:, :2]
+    s = np.linspace(0, 1, len(path))[:, None]
+    f = np.stack([k * w / 2 * (1.06 - .10 * s ** 3), path[:, :1] - .10 * h * s ** 2 * (1 - np.abs(k) ** 2.2) * 1., path[:, 1:] * (1 - .30 * np.abs(k) ** 5)], -1)
+    return bag, sheet(f, np.broadcast_to([0, -h / 2, 0], f.shape), .0026, .005), np.array([0, f[-2, 4, 1] + .004, f[-2, 4, 2]])
+
+
+def blob(size, sides=10, rows=7):
+    """A soft knot: a rounded lump around the origin."""
+    a, b = np.linspace(0, 2 * np.pi, sides + 1), np.linspace(-np.pi / 2, np.pi / 2, rows)[:, None]
+    soft = lambda q: np.sign(q) * np.abs(q) ** .75
+    g = np.stack([soft(np.cos(b)) * soft(np.cos(a)), soft(np.cos(b)) * soft(np.sin(a)), np.broadcast_to(np.sin(b), (rows, sides + 1))], -1)
+    g = g[..., [0, 2, 1]] * np.asarray(size) / 2 * (1 + .06 * np.sin(5 * a + 4 * b))[..., None]
+    return orient(grid_mesh(g, np.stack(np.broadcast_arrays(a * size[0] / 2, b * size[1] / 2), -1), True), np.zeros(3))
+
+
+def medallion(radius=.017, thick=.0045, sides=16):
+    """A small round amulet: a raised rim around a domed middle; it hangs from the origin, z out."""
+    a = np.linspace(0, 2 * np.pi, sides + 1)
+    ring = [(.92, 0), (1, thick * .5), (.94, thick), (.80, thick), (.72, thick * .55), (.40, thick * .95), (.001, thick * 1.2)]
+    g = np.array([np.c_[np.cos(a) * radius * r, np.sin(a) * radius * r - radius, np.full(sides + 1, z)] for r, z in ring])
+    return orient(grid_mesh(g, g[..., :2].copy(), True), np.array([0, -radius, -.02]))
+
+
+def palm(body, side, lift=.0018, goal=200):
+    """Fingerless hand wraps: a copy of the skin of the palm and the back of the hand, just above it, with that skin's weights."""
+    j = {b: body.design_world[N[f'{b}_{side}'], :3, 3] for b in ('hand', 'thumb_01', 'thumb_02', 'index_01', 'middle_01', 'ring_01', 'pinky_01')}
+    p = body.design + body.design_normals * lift
+    axis = unit(j['middle_01'] - j['hand'])
+    spread = unit(j['pinky_01'] - j['index_01'])
+    s = (p - j['hand']) @ axis
+    knuckles = np.interp((p - j['index_01']) @ spread, [(j[b] - j['index_01']) @ spread for b in ('index_01', 'middle_01', 'ring_01', 'pinky_01')],
+                         [(j[b] - j['hand']) @ axis for b in ('index_01', 'middle_01', 'ring_01', 'pinky_01')])
+    thumb = unit(j['thumb_02'] - j['thumb_01'])
+    digit = body.full_weights[:, [N[b] for b in N if b.startswith('thumb') and b.endswith('_' + side)]].sum(1)
+    f = np.minimum(np.minimum(knuckles + .006 - s, s + .030), np.where(digit > .25, .60 * np.linalg.norm(j['thumb_02'] - j['thumb_01']) - (p - j['thumb_01']) @ thumb, 1))
+    mine = (body.regions['hand'] | body.regions['forearm']) & (p[:, 0] * (1 if side == 'l' else -1) > 0)
+    t, (p, n, w, s) = clip(body.tris[mine[body.tris].all(1)], f, p, body.design_normals, body.full_weights, s[:, None])
+    ids, t, _ = thin_out(p, t, np.zeros(len(t)), dict(rim=np.unique(border(t))), goal)
+    out = unit(np.cross(axis, [0, 0, 1.]))
+    c = p[ids] - j['hand'] - s[ids] * axis
+    uv = np.c_[np.arctan2(c @ np.cross(axis, out), c @ out) * .036, s[ids]]
+    m = finish_edges(dict(p=p[ids], t=t, uv=uv, n=unit(n[ids]), id=np.arange(len(ids))), None, .0016, 0.)
+    return {k: m[k] for k in ('p', 't', 'uv', 'n')}, w[ids[m['id']]]
 
 
 def tube(line, radius, sides=6, closed=False, flat=1., ups=None, uv_scale=1.):
@@ -328,16 +453,17 @@ def place(m, origin, x, z):
     return {**m, 'p': m['p'] @ r.T + origin, 'n': m['n'] @ r.T}
 
 
-def buckle(width, height, bar=.0042, prong=True):
-    """A rectangular frame with rounded corners, a middle bar and a prong; x along the belt, y across, z out."""
-    w, h, k = width / 2, height / 2, min(width, height) * .22
-    corner = lambda cx, cy, a0: [(cx + k * np.cos(a), cy + k * np.sin(a), 0) for a in np.radians(np.linspace(a0, a0 + 90, 4))]
+def buckle(width, height, bar=.0042, small=False):
+    """A rectangular frame with rounded corners, a middle bar and a prong; x along the belt, y across, z out. small: with fewer triangles."""
+    w, h, k, sides = width / 2, height / 2, min(width, height) * .22, 4 if small else 6
+    corner = lambda cx, cy, a0: [(cx + k * np.cos(a), cy + k * np.sin(a), 0) for a in np.radians(np.linspace(a0, a0 + 90, 2 if small else 4))]
     ring = np.array(corner(w - k, h - k, 0) + corner(-w + k, h - k, 90) + corner(-w + k, -h + k, 180) + corner(w - k, -h + k, 270))
     ring[:, 2] = bar * .9
-    parts = [tube(ring, bar, 6, True, flat=.8)]
-    parts.append(tube(np.array([(-w * .1, -h, bar * .7), (-w * .1, 0, bar * .7), (-w * .1, h, bar * .7)]), bar * .75, 6))
-    if prong:
-        parts.append(tube(np.array([(-w * .1, 0, bar * 1.5), (w * .4, 0, bar * 2.1), (w + bar * .7, 0, bar * 1.7)]), bar * .6, 5))
+    parts = [tube(ring, bar, sides, True, flat=.8)]
+    if small:
+        return join(parts + [tube(np.array([(-w, 0, bar * 1.4), (w + bar * .7, 0, bar * 1.7)]), bar * .6, 4)])
+    parts.append(tube(np.array([(-w * .1, -h, bar * .7), (-w * .1, 0, bar * .7), (-w * .1, h, bar * .7)]), bar * .75, sides))
+    parts.append(tube(np.array([(-w * .1, 0, bar * 1.5), (w * .4, 0, bar * 2.1), (w + bar * .7, 0, bar * 1.7)]), bar * .6, 5))
     return join(parts)
 
 

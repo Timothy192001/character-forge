@@ -23,27 +23,47 @@ def place(s, at, frames):
     if at is None:
         return None
     if isinstance(at, str):
-        return [round(float(v), 3) for v in AXES @ s.P[at][np.array(frames) - 1].mean(0)]
+        return [round(float(v), 3) + 0. for v in AXES @ s.P[at][np.array(frames) - 1].mean(0)]
     return [round(float(at[0]), 3), round(float(at[2]), 3), round(float(at[1]), 3)]
 
 
-def entry(s, pack):
+def effects(s, name):
+    """Every effect with its frame, time and place: the marks of the move itself, then the words for dust, flames and the like."""
+    out = []
+    for e in sorted(s.clip.events, key=lambda e: e['frame']):
+        bone = f"hand_{e['hand']}" if e.get('hand') in ('l', 'r') else f"foot_{e['foot']}" if e.get('foot') in ('l', 'r') else e.get('bone')
+        more = {k: v for k, v in e.items() if k not in ('frame', 'name', 'hand', 'foot', 'bone', 'at')}
+        out.append(dict(name=e['name'], frame=e['frame'], time=when(e['frame']), bone=bone, position=place(s, bone or e.get('at'), [e['frame']]), **more))
+    for frame, words in sorted(catalog.CUES.get(name, ())):
+        side = next((k for k in ('left', 'right') if k in words), None)
+        bone = f"{'foot' if 'foot' in words else 'hand'}_{side[0]}" if side else None
+        x, y, _, _ = s.root[frame - 1]
+        up = 0. if any(w in words for w in ('dust', 'grit', 'ground', 'step', 'feet')) else 1.1
+        out.append(dict(name=words, frame=frame, time=when(frame), bone=bone, position=place(s, bone or (x, y, up), [frame]), cue=True))
+    return [{k: v for k, v in e.items() if v is not None} for e in out]
+
+
+def entry(s, name, pack):
     """Everything the game has to know about one clip."""
     c, n = s.clip, s.frames
-    (x, y, z, yaw), first = s.root[-1] - s.root[0], s.root[0]
+    (x, y, z, yaw) = s.root[-1] - s.root[0]
     num = lambda v, k=3: round(float(v), k) + 0.
-    out = dict(pack=pack, title=c.title, frames=n, fps=FPS, duration=when(n), loop=bool(c.loop),
-               root_motion=dict(left=num(x), up=num(z), forward=num(y), turn=num(yaw, 1)))
+    out = dict(pack=pack, file=catalog.FILE_OF[pack], role=catalog.ROLE_OF.get(name), title=c.title, frames=n, fps=FPS, duration=when(n),
+               loop=bool(c.loop), root_motion=dict(left=num(x), up=num(z), forward=num(y), yaw_deg=num(yaw, 1)))
+    if out['role'] is None:
+        del out['role']
     if any(c.belt):
         out['speed'] = dict(left=num(c.belt[0]), forward=num(c.belt[1]))
-    fx = []
-    for e in sorted(c.events, key=lambda e: e['frame']):
-        bone = f"hand_{e['hand']}" if e.get('hand') in ('l', 'r') else f"foot_{e['foot']}" if e.get('foot') in ('l', 'r') else e.get('bone')
-        spot = place(s, bone if bone else e.get('at'), [e['frame']])
-        more = {k: v for k, v in e.items() if k not in ('frame', 'name', 'hand', 'foot', 'bone', 'at')}
-        fx.append({k: v for k, v in dict(name=e['name'], frame=e['frame'], time=when(e['frame']), bone=bone, position=spot, **more).items()
-                   if v is not None})
-    out['fx'] = fx
+    out['fx'] = effects(s, name)
+    if c.hits:
+        out['hit'] = [min(h['start'] for h in c.hits), max(h['end'] for h in c.hits)]
+    if c.cancels:
+        out['cancel'] = [min(a for a, _ in c.cancels), max(b for _, b in c.cancels)]
+    if c.follow_up:
+        out['combo'], out['combo_clip'] = [c.follow_up['start'], c.follow_up['end']], c.follow_up['clip']
+    if c.windows:
+        out['windows'] = c.windows
+    out['stamina'], out['cooldown'] = c.stamina, c.cooldown
     out['hitboxes'] = []
     for h in c.hits:
         bone = h['at'] if isinstance(h['at'], str) else None
@@ -51,15 +71,8 @@ def entry(s, pack):
                    position=place(s, h['at'], range(h['start'], h['end'] + 1)), radius=h['size'],
                    **{k: h[k] for k in ('reach', 'damage', 'push') if k in h})
         out['hitboxes'].append({k: v for k, v in box.items() if v is not None})
-    out['cancel'] = [dict(start=w['start'], end=w['end'], time=[when(w['start']), when(w['end'])], into=w['into']) for w in c.cancels]
-    if c.follow_up:
-        w = c.follow_up
-        out['combo'] = dict(clip=w['clip'], start=w['start'], end=w['end'], time=[when(w['start']), when(w['end'])])
-    if c.windows:
-        out['windows'] = c.windows
-    out['stamina'], out['cooldown'] = c.stamina, c.cooldown
-    name = lambda v: 'guard' if v == 'guard' else f'{v[0]}@{v[1]}' if isinstance(v, tuple) else 'own'
-    out['start_pose'], out['end_pose'] = ('own', 'own') if c.loop else (name(c.starts), name(c.finishes))
+    ends = lambda v: 'guard' if v == 'guard' else f'{v[0]}@{v[1]}' if isinstance(v, tuple) else 'own'
+    out['start_pose'], out['end_pose'] = ('own', 'own') if c.loop else (ends(c.starts), ends(c.finishes))
     out['blend_in'] = c.blend
     out['contacts'] = {k: v['planted'] for k, v in c.contacts().items()}
     if s.riding.any():                                            # frames in which a slab, a wave or the air carries the fighter
@@ -77,10 +90,10 @@ def work(name):
         s = clips.get(name)
     except KeyError as e:
         return name, None, None, None, e.args[0]
-    pack = catalog.PACK_OF.get(name, 'game')
+    pack = catalog.PACK_OF.get(name, 'extras')
     track = packs.as_track(s)
     track['rotation'] = {b: q.astype(np.float32) for b, q in track['rotation'].items()}
-    return name, track, entry(s, pack), checks.check(s), None
+    return name, track, entry(s, name, pack), checks.check(s), None
 
 
 def solve_all(names, jobs=None):
@@ -94,32 +107,37 @@ def solve_all(names, jobs=None):
     return out
 
 
+def fighters(folder):
+    """The five fighters the way the game asks for them, from what build_fighters.py has noted down."""
+    path = os.path.join(folder, 'fighters', 'fighters.json')
+    if not os.path.exists(path):
+        return []
+    with open(path) as f:
+        table = json.load(f)['fighters']
+    return [dict(id=k, name=v['title'], file=v['file'], bends=catalog.BENDS[k], scale=v['scale'], height=v['height']) for k, v in table.items()]
+
+
 def build(folder):
     """bending/packs/*.glb and bending/animation-manifest.json from bending/source/moves/."""
-    done = solve_all([*catalog.PACK_OF, *catalog.GAME_ONLY])
+    done = solve_all([*catalog.PACK_OF, *catalog.EXTRAS])
     rows = [done[n][2] for n in done]
     bad = checks.table(rows)
-    table, sizes = {}, {}
-    for d in ('packs', 'game'):
-        os.makedirs(os.path.join(folder, d), exist_ok=True)
-    for pack, (title, names) in catalog.PACKS.items():
+    table = {}
+    os.makedirs(os.path.join(folder, 'packs'), exist_ok=True)
+    for pack, (title, names) in {**catalog.PACKS, 'extras': ('Extras beside the 100', catalog.EXTRAS)}.items():
         have = [n for n in names if n in done]
-        if not have:
-            continue
-        size = packs.write_pack(os.path.join(folder, 'packs', f'{pack}.glb'), [done[n][0] for n in have], title)
-        table[pack] = dict(title=title, file=f'packs/{pack}.glb', bytes=size, clips=have)
-        print(f'packs/{pack}.glb  {len(have)} clips, {size / 1e6:.2f} MB')
+        if have:
+            size = packs.write_pack(os.path.join(folder, catalog.FILE_OF[pack]), [done[n][0] for n in have], title)
+            table[pack] = dict(title=title, file=catalog.FILE_OF[pack], bytes=size, clips=have)
+            print(f'{catalog.FILE_OF[pack]}  {len(have)} clips, {size / 1e6:.2f} MB')
     manifest = dict(
-        version=1, fps=FPS,
-        about='Times are in seconds and frames count from 1: time = (frame - 1) / 30. Places are [left, up, forward] in metres from where the '
-              'fighter stood on frame 1, for a fighter of 1.96 m (scale 1.0909); multiply by scale / 1.0909 for the others.',
-        rig=dict(bones=65, scale=rig.SCALE, files='x left, y up, z forward (glTF)', blender='+Z up, the fighter looks along -Y',
-                 root_motion='on the bone `root`; loops stay in place and give their `speed` in m/s'),
-        packs=table, clips={n: done[n][1] for n in catalog.PACK_OF if n in done})
-    extra = [n for n in catalog.GAME_ONLY if n in done]
-    if extra:                                                     # only for the one-file version of the game as it is today
-        packs.write_pack(os.path.join(folder, 'game', 'first_version.glb'), [done[n][0] for n in extra], 'Clips of the first version')
-        manifest |= dict(game_pack='game/first_version.glb', game_clips={n: done[n][1] for n in extra})
+        version=1, fps=FPS, frame_base=1,
+        about='Frames count from 1: time in seconds = (frame - 1) / 30. Windows are [first frame, last frame]. Places are [left, up, forward] in '
+              'metres from where the fighter stood on frame 1, for a fighter of scale 1.0909; multiply by scale / 1.0909 for the others.',
+        rig=dict(bones=65, scale=rig.SCALE, up='+Y', front='+Z', root_motion='on the bone root; loops stay in place and give their speed in m/s'),
+        characters=fighters(folder), packs=table,
+        clips={n: done[n][1] for n in catalog.PACK_OF if n in done},
+        extra_clips={n: {**done[n][1], 'needed_by_game': False} for n in catalog.EXTRAS if n in done})
     path = os.path.join(folder, 'animation-manifest.json')
     with open(path, 'w') as f:
         f.write(compact(manifest))
@@ -127,7 +145,7 @@ def build(folder):
     here = os.path.join(rig.HERE, 'qa') if os.path.realpath(folder) == os.path.realpath(os.path.join(rig.ROOT, 'bending')) else folder
     with open(os.path.join(here, 'clips.json'), 'w') as f:
         json.dump([keep(r) for r in rows], f, indent=0, default=str)
-    print(f'animation-manifest.json  {len(manifest["clips"])} clips of 100')
+    print(f'animation-manifest.json  {len(manifest["clips"])} clips of 100, {len(manifest["extra_clips"])} extras')
     return done, bad
 
 

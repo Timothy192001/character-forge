@@ -166,7 +166,7 @@ def measure(job):
     for clip in names:
         if only and clip not in only:
             continue
-        info = manifest['clips'][clip]
+        info = {**manifest['clips'], **manifest.get('extra_clips', {})}[clip]
         n = info['frames']
         rot, loc = read_clip(g, clip, n)
         W = rig.pose_world(rot, loc)

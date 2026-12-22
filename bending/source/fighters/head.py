@@ -1,9 +1,9 @@
 """The eyes: wet balls behind the lids, not painted marbles.
 
-A real eye reads as alive because of four things, and each is built here: the cornea bulges and carries a small sharp highlight (clear
-coat over smooth geometry), the iris lies deeper and catches the light on its far side (a hollow normal map under that coat), the lids
-throw a soft shadow over the ball (painted from this person's own lid edges), and nothing is pure white: the ball greys and reddens
-towards the corners. A thin wet line closes the joint between ball and lower lid.
+A real eye reads as alive because of four things, and each is built here: the cornea bulges and carries a small sharp highlight
+(clear coat over smooth geometry), the iris lies deeper and catches the light on its far side (a hollow normal map under that
+coat), the lids throw a soft shadow over the ball (painted from this person's own lid edges), and nothing is pure white: the ball
+greys and reddens towards the corners. A thin wet line closes the joint between ball and lower lid.
 """
 from functools import lru_cache
 
@@ -35,8 +35,8 @@ def rims():
 
 
 def lid_lines(person, s, middle):
-    """The upper and lower edge of the eye opening seen from the front: two functions of x (metres from the pupil, + is outwards), and
-    the x of both corners."""
+    """The upper and lower edge of the eye opening seen from the front: two functions of x (metres from the pupil, + is outwards),
+    and the x of both corners."""
     d = (person.design[rims()[s]] - middle) * [1 if s == 'l' else -1, 1, 1]
     inner, outer = d[:, 0].argmin(), d[:, 0].argmax()
     level = lambda x: np.interp(x, sorted((d[inner, 0], d[outer, 0])), (d[inner, 1], d[outer, 1]))
@@ -48,12 +48,13 @@ def lid_lines(person, s, middle):
 
 
 def balls(person):
-    """Centre and radius of both eyeballs in the design pose: MakeHuman's own, moved up or down until the pupil sits a little above the
-    middle of the opening, as in a calm look straight ahead, and sized to touch the lids from behind."""
+    """Centre and radius of both eyeballs in the design pose: MakeHuman's own, moved up or down until the pupil sits a little
+    above the middle of the opening, as in a calm look straight ahead, and sized to touch the lids from behind."""
     middle = {s: person.landmarks[f'eye_{s}'] for s in 'lr'}
     up, low = np.mean([[line(0) for line in lid_lines(person, s, middle[s])[:2]] for s in 'lr'], 0)
     shift = np.array([0, np.clip(up - .42 * (up - low), -.002, .002), 0])
-    return {s: (m + shift, np.percentile(np.linalg.norm(person.design[rims()[s]] - m - shift, axis=1), 35)) for s, m in middle.items()}
+    return {s: (m + shift, np.percentile(np.linalg.norm(person.design[rims()[s]] - m - shift, axis=1), 35)) for s,
+            m in middle.items()}
 
 
 def paint(person, look):
@@ -83,7 +84,8 @@ def paint(person, look):
     near = np.exp(-((ring - .46) / .13) ** 2)
     iris = base + near[..., None] * (collar - base) * .8 + (.42 * fibre)[..., None]
     iris -= (1.25 * step((ring - .74) / .27) + .1 * grain(.0012, 14))[..., None]
-    iris += (.34 * step(.5 - y / IRIS * .75 - .1 * x / IRIS) - .22)[..., None]          # light falls through the cornea onto the lower half
+    # light falls through the cornea onto the lower half
+    iris += (.34 * step(.5 - y / IRIS * .75 - .1 * x / IRIS) - .22)[..., None]
     pupil = step((look['pupil'] - ring) / .07 + .5)[..., None]
     iris = iris * (1 - pupil) + np.log(.004) * pupil
     inside = step((1.02 - ring) / .13 + .5)[..., None]
@@ -98,7 +100,8 @@ def paint(person, look):
     colour = colour - (np.minimum(shade, 1.7) * look['shade'])[..., None] * [.80, .97, 1.]
     colour = np.where(((y > top + .0006) | (y < low - .0006))[..., None], colour - .5, colour)
 
-    corner_ = (np.maximum(np.abs(x), np.abs(y)) > half * .93) & (x < 0) & (y > 0)                # an unused corner of the picture: the wet edge of the lower lid
+    # an unused corner of the picture: the wet edge of the lower lid
+    corner_ = (np.maximum(np.abs(x), np.abs(y)) > half * .93) & (x < 0) & (y > 0)
     colour[corner_] = np.log(linear(np.array(look['wet']) / 255.))
 
     # the iris is a shallow bowl under the cornea
@@ -128,7 +131,8 @@ def ball(around=20, rings=(.12, .24, .34, .42, .49, .56, .70, .88, 1.)):
 
 def build(person, look=None):
     """-> ([Part], {name: Material}) for both eyes and the wet lines along the lower lids. look: the recipe's `eyes` settings."""
-    look = dict(iris=(74, 48, 30), collar=(120, 82, 48), white=(176, 163, 152), wet=(150, 96, 84), pupil=.36, shade=1., down=0., inwards=1.5) | (look or {})
+    look = dict(iris=(74, 48, 30), collar=(120, 82, 48), white=(176, 163, 152), wet=(150, 96, 84), pupil=.36, shade=1., down=0.,
+                inwards=1.5) | (look or {})
     colour, normal = paint(person, look)
     shape, tris = ball()
     points, normals, uv, faces, count = [], [], [], [], 0
@@ -156,7 +160,8 @@ def build(person, look=None):
         # wet line: from the lower lid's edge up onto the ball
         rim = person.design[rims()[s]]
         d = (rim - middle) * [sg, 1, 1]
-        low = np.flatnonzero(d[:, 1] < np.interp(d[:, 0], (d[:, 0].min(), d[:, 0].max()), (d[d[:, 0].argmin(), 1], d[d[:, 0].argmax(), 1])) + 1e-5)
+        low = np.flatnonzero(d[:, 1] < np.interp(d[:, 0], (d[:, 0].min(), d[:, 0].max()),
+                                                 (d[d[:, 0].argmin(), 1], d[d[:, 0].argmax(), 1])) + 1e-5)
         low = low[np.argsort(d[low, 0])]
         a = rim[low]
         b = a + [0, .0008, 0]
@@ -174,6 +179,7 @@ def build(person, look=None):
     joints, weights = np.zeros((len(points), 4), np.uint8), np.zeros((len(points), 4))
     joints[:, 0], weights[:, 0] = N['Head'], 1
     rest, turned = unpose(points, joints, weights, person.design_world, normals)
-    coat = {'KHR_materials_clearcoat': {'clearcoatFactor': .65, 'clearcoatRoughnessFactor': .05}, 'KHR_materials_specular': {'specularFactor': .5}}
+    coat = {'KHR_materials_clearcoat': {'clearcoatFactor': .65, 'clearcoatRoughnessFactor': .05},
+            'KHR_materials_specular': {'specularFactor': .5}}
     return [Part('Eyes', rest, faces, joints, weights, 'eyes', uv=uv, normals=turned, kind='eyes')], {
         'eyes': Material(color=colour, normal=normal, roughness=.38, extensions=coat, quality=92)}

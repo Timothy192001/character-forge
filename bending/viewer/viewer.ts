@@ -11,6 +11,7 @@ const TINT: Record<string, number> = { earth_stone: 0xd09a5a, water_ice: 0x6ccbf
 const HOME_CLIP: Record<FighterName, string> = { stone: 'Earth_Splitstone', earth: 'Earth_Boulder_Hurl', water: 'Water_Whip_1', fire: 'Fire_Spin_Kick', air: 'Air_Cyclone_Spin' }
 
 const lib = await BendingLibrary.load((window as any).BENDING_FILES ?? '../')
+const CLIPS: Record<string, ClipInfo> = { ...lib.manifest.clips, ...lib.manifest.extra_clips }
 const view = $('view'), busy = $('busy'), card = $('card'), list = $('list'), lanes = $('lanes'), play = $('play')
 
 // ---- the stage
@@ -105,7 +106,7 @@ async function pickFighter(name: FighterName, first = '') {
 
 async function pickClip(name: string) {
   if (!fighter) return
-  clip = lib.manifest.clips[name] ? name : Object.keys(lib.manifest.clips)[0]
+  clip = CLIPS[name] ? name : Object.keys(CLIPS)[0]
   info = lib.info(clip)
   busy.textContent = 'Loading moves'
   await fighter.play(clip, { fade: 0 })
@@ -128,7 +129,7 @@ function restart() {
 const signed = (v: number, plus: string, minus: string, unit = ' m') => (Math.abs(v) < 0.005 ? '' : `${Math.abs(v).toFixed(unit === '°' ? 0 : 2)}${unit} ${v > 0 ? plus : minus}`)
 function describe() {
   const c = info!, m = c.root_motion
-  const way = [signed(m.forward, 'forward', 'back'), signed(m.left, 'to the left', 'to the right'), signed(m.up, 'up', 'down'), signed(m.turn, 'turn left', 'turn right', '°')].filter(Boolean).join(', ')
+  const way = [signed(m.forward, 'forward', 'back'), signed(m.left, 'to the left', 'to the right'), signed(m.up, 'up', 'down'), signed(m.yaw_deg, 'turn left', 'turn right', '°')].filter(Boolean).join(', ')
   const speed = c.speed ? `${Math.hypot(c.speed.left, c.speed.forward).toFixed(1)} metres a second` : ''
   const cost = c.stamina > 0 ? `costs ${c.stamina} stamina` : c.stamina < 0 ? `gives back ${-c.stamina} stamina` : 'costs nothing'
   card.innerHTML = '<b></b><br><code></code><p></p><p></p>'
@@ -152,13 +153,14 @@ function describe() {
     e.style.left = x(fx.frame) + '%'
     if (x(fx.frame) - last > 9) (e.textContent = `${fx.name} ${fx.frame}`), (last = x(fx.frame))
     e.title = `${fx.name}, frame ${fx.frame}`
+    if (fx.cue) (e.style.color = '#b8b2a2'), (e.style.borderColor = '#7d7868')
     if (x(fx.frame) > 88) (e.style.transform = 'translateX(-100%)'), (e.style.borderLeft = '0'), (e.style.borderRight = '2px solid #ffcf5a')
     lanes.append(e)
   }
   for (const h of c.hitboxes) span(h.start, h.end, 19, '#ff7a59', `${h.label} ${h.start}–${h.end}`)
   for (const [kind, all] of Object.entries(c.windows ?? {})) for (const [from, to] of all!) span(from, to, 36, '#6fb7ff', `${kind} ${from}–${to}`)
-  for (const w of c.cancel) span(w.start, w.end, 55, '#7fd1ae', `${w.into === 'any' ? 'any move' : w.into} from ${w.start}`)
-  if (c.combo) span(c.combo.start, c.combo.end, 36, '#b79cf0', `${c.combo.clip} ${c.combo.start}–${c.combo.end}`)
+  if (c.cancel) span(...c.cancel, 55, '#7fd1ae', `any move from ${c.cancel[0]}`)
+  if (c.combo) span(...c.combo, 36, '#b79cf0', `${c.combo_clip} ${c.combo[0]}–${c.combo[1]}`)
 }
 
 function setRunning(on: boolean) {

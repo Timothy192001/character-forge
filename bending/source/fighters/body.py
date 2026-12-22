@@ -26,13 +26,17 @@ import rig                                                        # noqa: E402
 from parts import top_four, vertex_normals                        # noqa: E402
 
 MPFB = os.path.join(rig.ROOT, 'assets', 'makehuman', 'mpfb', 'data')
-SKIN = 13380                                                      # the first points of the base mesh are the skin, the rest helpers
+# the first points of the base mesh are the skin, the rest helpers
+SKIN = 13380
 CROWN, CHIN = 881, 732                                            # two of them: top of the skull, underside of the chin
 SPINE = ('pelvis', 'spine_01', 'spine_02', 'spine_03')
 FINGERS = ('thumb', 'index', 'middle', 'ring', 'pinky')
-UPRIGHT = .012                                                    # MakeHuman's people hold the head this much further forward than fighters do
-BARE_SOLE = .003                                                  # the bare foot stands this high: 12 mm are left for the boot's sole
-SIGNS = (('decr', 'incr'), ('down', 'up'), ('in', 'out'), ('backward', 'forward'), ('concave', 'convex'), ('compress', 'uncompress'))
+# MakeHuman's people hold the head this much further forward than fighters do
+UPRIGHT = .012
+# the bare foot stands this high: 12 mm are left for the boot's sole
+BARE_SOLE = .003
+SIGNS = (('decr', 'incr'), ('down', 'up'), ('in', 'out'), ('backward', 'forward'), ('concave', 'convex'),
+         ('compress', 'uncompress'))
 N = {b: i for i, b in enumerate(rig.BONES)}
 
 
@@ -40,7 +44,8 @@ N = {b: i for i, b in enumerate(rig.BONES)}
 
 @lru_cache(None)
 def base_mesh():
-    """MakeHuman's base mesh: points (dm), picture places, quads of points, quads of picture places, and the group of each quad."""
+    """MakeHuman's base mesh: points (dm), picture places, quads of points, quads of picture places, and the group of each
+    quad."""
     v, vt, f, ft, g, group = [], [], [], [], [], ''
     with open(os.path.join(MPFB, '3dobjs', 'base.obj')) as text:
         for line in text:
@@ -92,7 +97,8 @@ def macro_targets(m):
     use = {**dict(gender=1., age=.5, muscle=.5, weight=.5, proportions=.5, height=.5, cupsize=.5, firmness=.5), **m}
     race = use.pop('race', {'caucasian': 1.})
     c = {k: macro_parts(k, np.clip(v, .0001, .9999)) for k, v in use.items()}
-    out = [(f'macrodetails/{r}-{g}-{a}', rw / sum(race.values()) * gw * aw) for r, rw in race.items() for g, gw in c['gender'] for a, aw in c['age']]
+    out = [(f'macrodetails/{r}-{g}-{a}', rw / sum(race.values()) * gw * aw) for r, rw in race.items() for g, gw in c['gender']
+           for a, aw in c['age']]
     for g, gw in c['gender']:
         for a, aw in c['age']:
             for mu, mw in c['muscle']:
@@ -107,12 +113,13 @@ def macro_targets(m):
 
 
 def detail_targets(details):
-    """{'nose/nose-hump': .4, 'cheek/cheek-bones': -.2 ...} -> [(target, weight)]. Many targets come in pairs (decr / incr, down / up,
-    in / out ...): a negative value takes the first of the pair. Names without l- or r- go to both sides, and so does a *."""
+    """{'nose/nose-hump': .4, 'cheek/cheek-bones': -.2 ...} -> [(target, weight)]. Many targets come in pairs (decr / incr, down /
+    up, in / out ...): a negative value takes the first of the pair. Names without l- or r- go to both sides, and so does a *."""
     out = []
     for name, value in details.items():
         folder, part = name.rsplit('/', 1)
-        stems = [f'{folder}/{side}{part}' for side in ('', 'l-', 'r-')] if '*' not in name else [name.replace('*', s) for s in ('left', 'right')]
+        stems = [f'{folder}/{side}{part}' for side in ('', 'l-', 'r-')] if '*' not in name else [name.replace('*', s)
+                for s in ('left', 'right')]
         found = []
         for stem in stems:
             pair = [f'{stem}-{p[value > 0]}' for p in SIGNS if target(f'{stem}-{p[value > 0]}')]
@@ -124,9 +131,9 @@ def detail_targets(details):
 
 
 def shaped(recipe):
-    """MakeHuman's points (dm, all 19158 of them, helpers too) for a recipe's `macro` and `detail` settings, and the `face` on top: a
-    face of its own (other parents, details, a little crookedness) that leaves the skull behind the hairline untouched, so that hoods
-    and hair keep fitting."""
+    """MakeHuman's points (dm, all 19158 of them, helpers too) for a recipe's `macro` and `detail` settings, and the `face` on
+    top: a face of its own (other parents, details, a little crookedness) that leaves the skull behind the hairline untouched, so
+    that hoods and hair keep fitting."""
     def moved(v, targets):
         for name, w in targets:
             if target(name) and abs(w) > 1e-4:
@@ -211,7 +218,8 @@ def human_joints(v):
 
 
 def design_pose(J, natural, neck_length):
-    """Our skeleton in the stance of this MakeHuman person: (65, 4, 4) bone matrices, and how far the head sits above its joint."""
+    """Our skeleton in the stance of this MakeHuman person: (65, 4, 4) bone matrices, and how far the head sits above its
+    joint."""
     turn, place, at = {}, {}, {}
     neck = natural * neck_length * (J['head'] - J['neck']) - [0, 0, UPRIGHT]
     lift = neck - (rig.JOINT['Head'] - rig.JOINT['neck_01'])
@@ -224,7 +232,8 @@ def design_pose(J, natural, neck_length):
         now = p - c
         turn[f'clavicle_{s}'] = frame(want, [0, 0, 1.]) @ frame(now, [0, 0, 1.]).T
         upper, lower = a('elbow') - a('shoulder'), a('hand') - a('elbow')
-        hinge = np.cross(upper, lower)                            # the elbow bends about this axis, in the files about the bone's x
+        # the elbow bends about this axis, in the files about the bone's x
+        hinge = np.cross(upper, lower)
         turn[f'upperarm_{s}'] = frame(upper, hinge) @ frame([sg, 0, 0], [0, -sg, 0]).T
         turn[f'lowerarm_{s}'] = frame(lower, hinge) @ frame([sg, 0, 0], [0, -sg, 0]).T
         ours = np.array([rig.JOINT[f'{f}_01_{s}'] - rig.JOINT[f'hand_{s}'] for f in FINGERS])
@@ -242,7 +251,8 @@ def design_pose(J, natural, neck_length):
         for b, d in ((f'thigh_{s}', a('knee') - a('upper-leg')), (f'calf_{s}', a('ankle') - a('knee'))):
             turn[b] = frame(d, ahead) @ rig.REST[N[b], :3, :3].T
         turn[f'foot_{s}'] = np.array([[np.cos(toe_out), 0, np.sin(toe_out)], [0, 1, 0], [-np.sin(toe_out), 0, np.cos(toe_out)]])
-    for b in rig.ORDER:                                           # the turns away from rest, handed on to the bones that have none
+    # the turns away from rest, handed on to the bones that have none
+    for b in rig.ORDER:
         p = rig.PARENT[b]
         turn.setdefault(b, turn[p] if p else np.eye(3))
         at[b] = at[p] + turn[p] @ (rig.JOINT[b] - rig.JOINT[p]) if p else rig.JOINT[b]
@@ -271,8 +281,8 @@ def human_weights():
 
 
 def spine_weights(w, p, world):
-    """Our spine joints sit at other heights than MakeHuman's: share the trunk out anew, in wide soft steps, so that it bends like a
-    tube and not like a stack of boxes."""
+    """Our spine joints sit at other heights than MakeHuman's: share the trunk out anew, in wide soft steps, so that it bends like
+    a tube and not like a stack of boxes."""
     trunk = w[:, [N[b] for b in SPINE]].sum(1)
     above = [np.ones(len(p))]
     for below, b, half in zip(SPINE, SPINE[1:], (.075, .07, .08)):
@@ -302,7 +312,8 @@ def flesh(v, J, world, natural, lift, girth):
         top - at('neck_01') - natural * np.array([girth['neck'], 1, girth['neck']]) * (J['head'] - J['neck']))
     out['Head'] = top + natural * girth['head'] * (v - J['head'])
     for s in 'lr':
-        limbs = ((f'upperarm_{s}', 'shoulder', 'elbow', f'lowerarm_{s}', 'upperarm'), (f'lowerarm_{s}', 'elbow', 'hand', f'hand_{s}', 'forearm'),
+        limbs = ((f'upperarm_{s}', 'shoulder', 'elbow', f'lowerarm_{s}', 'upperarm'),
+                 (f'lowerarm_{s}', 'elbow', 'hand', f'hand_{s}', 'forearm'),
                  (f'thigh_{s}', 'upper-leg', 'knee', f'calf_{s}', 'thigh'), (f'calf_{s}', 'knee', 'ankle', f'foot_{s}', 'shin'))
         for b, a, e, end, part in limbs:
             y = unit(J[f'{s}-{e}'] - J[f'{s}-{a}'])
@@ -315,7 +326,8 @@ def flesh(v, J, world, natural, lift, girth):
         size = np.mean([np.linalg.norm(at(b) - at(f'hand_{s}')) / np.linalg.norm(j - J[f'{s}-hand']) for b, j in knuckle[1:]])
         hand = at(f'hand_{s}') + size * (v - J[f'{s}-hand'])
         for b, j in knuckle:
-            hand = hand + (at(b) - at(f'hand_{s}') - size * (j - J[f'{s}-hand'])) * np.exp(-((v - j) ** 2).sum(1) / (2 * .014 ** 2))[:, None]
+            hand = (hand + (at(b) - at(f'hand_{s}') - size * (j - J[f'{s}-hand']))
+                    * np.exp(-((v - j) ** 2).sum(1) / (2 * .014 ** 2))[:, None])
         out[f'hand_{s}'] = hand
         for i, f in enumerate(FINGERS):
             for k in (1, 2, 3):
@@ -353,8 +365,8 @@ def pose(points, joints, weights, world, normals=None):
 
 
 def unpose(points, joints, weights, world, normals=None):
-    """The exact way back: where the points of a posed piece must be in the rest pose, for the FINAL four bones and weights of each
-    point. Shading normals too, so that the piece looks untouched again in the pose it was made in."""
+    """The exact way back: where the points of a posed piece must be in the rest pose, for the FINAL four bones and weights of
+    each point. Shading normals too, so that the piece looks untouched again in the pose it was made in."""
     m = np.linalg.inv(blend(joints, weights, world))
     p = np.einsum('vij,vj->vi', m[:, :3, :3], points) + m[:, :3, 3]
     return p if normals is None else (p, unit(np.einsum('vij,vj->vi', m[:, :3, :3], normals)))
@@ -365,10 +377,14 @@ class Body:
     """One person. All arrays go by the 13380 skin points of MakeHuman's base mesh, the same ones for every fighter."""
     name: str
     points: np.ndarray                                            # (v, 3) rest pose (T-pose)
-    design: np.ndarray                                            # (v, 3) design pose: arms hanging in a relaxed A, feet on the floor
-    design_world: np.ndarray                                      # (65, 4, 4) the bones in the design pose, armature space, rig.BONES order
-    tris: np.ndarray                                              # (t, 3) counter-clockwise from outside, without mouth and nose caves
-    uv: np.ndarray                                                # (t, 3, 2) places in MakeHuman's skin pictures (v up), per corner
+    # (v, 3) design pose: arms hanging in a relaxed A, feet on the floor
+    design: np.ndarray
+    # (65, 4, 4) the bones in the design pose, armature space, rig.BONES order
+    design_world: np.ndarray
+    # (t, 3) counter-clockwise from outside, without mouth and nose caves
+    tris: np.ndarray
+    # (t, 3, 2) places in MakeHuman's skin pictures (v up), per corner
+    uv: np.ndarray
     joints: np.ndarray                                            # (v, 4) final bones ...
     weights: np.ndarray                                           # (v, 4) ... and weights
     full_weights: np.ndarray                                      # (v, 65) the smooth weights before they were cut to four
@@ -376,15 +392,16 @@ class Body:
     design_normals: np.ndarray                                    # (v, 3) design pose
     landmarks: dict                                               # design pose: {name: (3,)}: POINTS, eye_l / eye_r, waist, sole
     rest_landmarks: dict                                          # the same places in the rest pose
-    regions: dict                                                 # {head, neck, torso, arm, forearm, hand, thigh, shin, foot: (v,) bool}
+    # {head, neck, torso, arm, forearm, hand, thigh, shin, foot: (v,) bool}
+    regions: dict
     scale: float                                                  # size of the fighter's Armature
     recipe: dict = field(default_factory=dict)
     human: np.ndarray = None                                      # MakeHuman's own points (m, ground at 0), helpers included
     carry: object = None                                          # carry(points, weights65): MakeHuman's space -> design pose
 
     def weights_at(self, points, regions=None, spread=6):
-        """Smooth weights (n, 65) for the points of a garment in the design pose, from the `spread` nearest skin points. `regions` limits
-        the choice (a sleeve must not catch the weights of the chest it touches): ('arm', 'forearm')."""
+        """Smooth weights (n, 65) for the points of a garment in the design pose, from the `spread` nearest skin points. `regions`
+        limits the choice (a sleeve must not catch the weights of the chest it touches): ('arm', 'forearm')."""
         ok = np.arange(SKIN) if regions is None else np.where(np.any([self.regions[r] for r in regions], 0))[0]
         out = np.empty((len(points), len(rig.BONES)))
         src = self.design[ok]
@@ -400,9 +417,9 @@ class Body:
 
 @lru_cache(None)
 def skin_faces():
-    """The quads of the visible skin: (quads of points, quads of picture places). The mouth bag and the eye sockets are left out (they
-    lie in corners of their own in MakeHuman's skin picture); the last ones close the slit between the lips: triangles, so two of their
-    corners are the same."""
+    """The quads of the visible skin: (quads of points, quads of picture places). The mouth bag and the eye sockets are left out
+    (they lie in corners of their own in MakeHuman's skin picture); the last ones close the slit between the lips: triangles, so
+    two of their corners are the same."""
     v, vt, f, ft, g = base_mesh()
     f, ft = f[g == 'body'], ft[g == 'body']
     a, b = vt[ft].mean(1).T
@@ -413,7 +430,8 @@ def skin_faces():
     rim = np.unique(pair[count == 1])
     rim = rim[np.abs(v[rim, 1] - 6.61) < .1]                      # the edge of the lips
     ends = [rim[v[rim, 0].argmax()], rim[v[rim, 0].argmin()]]
-    upper = {i for i in rim if v[np.setdiff1d(f[(f == i).any(1)], rim), 1].mean() < v[i, 1]}   # lips roll inwards: away from the slit
+    # lips roll inwards: away from the slit
+    upper = {i for i in rim if v[np.setdiff1d(f[(f == i).any(1)], rim), 1].mean() < v[i, 1]}
     top, low = ([ends[0]] + sorted((i for i in rim if (i in upper) == side and i not in ends), key=lambda i: -v[i, 0]) + [ends[1]]
                 for side in (True, False))
     strip = []
@@ -432,7 +450,8 @@ def skin_faces():
 
 
 # Places on the skin, by point number of the base mesh (left ones; the right side is their mirror)
-MIDDLE = {'crown': CROWN, 'brow': 227, 'nose': 297, 'mouth': 540, 'chin': CHIN, 'collar_front': 1526, 'collar_back': 1550, 'navel': 4116, 'crotch': 4372}
+MIDDLE = {'crown': CROWN, 'brow': 227, 'nose': 297, 'mouth': 540, 'chin': CHIN, 'collar_front': 1526, 'collar_back': 1550,
+          'navel': 4116, 'crotch': 4372}
 LEFT = {'ear': 12038, 'jaw': 7465, 'temple': 11848, 'mouth_corner': 7249, 'shoulder': 8342, 'shoulder_top': 8236}
 POINTS = MIDDLE | {f'{k}_l': i for k, i in LEFT.items()} | {f'{k}_r': int(mirror()[i]) for k, i in LEFT.items()}
 
@@ -443,7 +462,8 @@ def fit_body(recipe):
     J, ground = human_joints(raw)
     v = (raw - [0, ground, 0]) * .1
     J['l-sole'] = v[:SKIN][v[:SKIN][:, 1].argmin()]
-    girth = {**dict.fromkeys(('neck', 'head', 'upperarm', 'forearm', 'finger', 'thigh', 'shin', 'foot'), 1.), **recipe.get('girth', {})}
+    girth = {**dict.fromkeys(('neck', 'head', 'upperarm', 'forearm', 'finger', 'thigh', 'shin', 'foot'), 1.),
+             **recipe.get('girth', {})}
     hips = (J['l-upper-leg'] + J['r-upper-leg']) / 2
     natural = (rig.JOINT['neck_01'] - rig.JOINT['thigh_l'])[1] / (J['neck'] - hips)[1]
     world, lift = design_pose(J, natural, recipe.get('neck_length', 1.))
@@ -475,7 +495,8 @@ def fit_body(recipe):
     marks |= {f'eye_{s}': carry(J[f'{s}-eye'][None], np.eye(len(rig.BONES))[[N['Head']]])[0] for s in 'lr'}
     most = np.array(rig.BONES)[w.argmax(1)]
     part = lambda *names: np.array([b.rsplit('_', 1)[0] in names or b in names for b in most])
-    regions = {'head': part('Head'), 'neck': part('neck_01', 'neck'), 'torso': part(*SPINE, 'spine', 'clavicle'), 'arm': part('upperarm'),
+    regions = {'head': part('Head'), 'neck': part('neck_01', 'neck'), 'torso': part(*SPINE, 'spine', 'clavicle'),
+               'arm': part('upperarm'),
                'forearm': part('lowerarm'), 'hand': part('hand', *(f'{f}_0{k}' for f in FINGERS for k in (1, 2, 3))),
                'thigh': part('thigh'), 'shin': part('calf'), 'foot': part('foot', 'ball')}
     ring = regions['torso'] & (np.abs(design[:, 0]) < .3)

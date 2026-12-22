@@ -1,9 +1,10 @@
 """Fewer triangles where nobody sees the difference.
 
-The skin mesh has the same small quads everywhere. A game wants them in the face and at the finger joints, not on the back of a hand or
-on a scalp under hair. `thin` takes points away one by one, always the one whose loss changes the least, measured in every pose given
-(so that a finger keeps the rings that let it bend), in the shading and in the place on the picture. What stays are points of the
-original: their weights, normals and picture places are untouched. Edges of the mesh and of picture pieces stay as they are.
+The skin mesh has the same small quads everywhere. A game wants them in the face and at the finger joints, not on the back of a
+hand or on a scalp under hair. `thin` takes points away one by one, always the one whose loss changes the least, measured in every
+pose given (so that a finger keeps the rings that let it bend), in the shading and in the place on the picture. What stays are
+points of the original: their weights, normals and picture places are untouched. Edges of the mesh and of picture pieces stay as
+they are.
 """
 import heapq
 from functools import lru_cache
@@ -16,12 +17,14 @@ from body import N, unit
 
 @lru_cache(None)
 def bent():
-    """The bones with clenched hands and a head that looks down over its shoulder: a pose that the thinned skin must be able to follow."""
+    """The bones with clenched hands and a head that looks down over its shoulder: a pose that the thinned skin must be able to
+    follow."""
     turn = np.tile(np.eye(3), (len(rig.BONES), 1, 1))
 
     def bend(bone, x, y=0):
         a, b = np.radians((x, y))
-        turn[N[bone]] = np.array([[np.cos(b), 0, np.sin(b)], [0, 1, 0], [-np.sin(b), 0, np.cos(b)]]) @ [[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]]
+        turn[N[bone]] = np.array([[np.cos(b), 0, np.sin(b)], [0, 1, 0], [-np.sin(b), 0, np.cos(b)]]) @ [[1, 0, 0],
+                [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]]
     for s in 'lr':
         for f in ('index', 'middle', 'ring', 'pinky'):
             for k in (1, 2, 3):
@@ -34,7 +37,8 @@ def bent():
 
 
 def quadrics(space, tris, weight):
-    """For every point the sum over its triangles of 'squared distance to the plane of this triangle', in a space of any dimension."""
+    """For every point the sum over its triangles of 'squared distance to the plane of this triangle', in a space of any
+    dimension."""
     p = space[tris]
     a, b = p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]
     e1 = a / np.maximum(np.linalg.norm(a, axis=1, keepdims=True), 1e-12)
@@ -52,9 +56,9 @@ def quadrics(space, tris, weight):
 
 
 def thin(poses, tris, same, uv, normals, goal, importance, uv_size=.35, shading=.0035):
-    """-> triangles, at most `goal` of them. poses: [(n, 3)] the points in every pose that counts; same: (n,) number of the place on the body
-    (points that differ only in their picture place share it); importance: (n,) how much an error counts there; uv_size: metres that one
-    picture width stands for; shading: metres that a normal turned by one radian counts as."""
+    """-> triangles, at most `goal` of them. poses: [(n, 3)] the points in every pose that counts; same: (n,) number of the place
+    on the body (points that differ only in their picture place share it); importance: (n,) how much an error counts there;
+    uv_size: metres that one picture width stands for; shading: metres that a normal turned by one radian counts as."""
     place = lambda x: np.stack([np.bincount(same, x[:, k]) / np.bincount(same) for k in range(x.shape[1])], 1)
     body = np.concatenate([place(p) for p in poses], 1) / np.sqrt(len(poses))
     space = np.concatenate([body, place(uv) * uv_size, place(normals) * shading], 1)

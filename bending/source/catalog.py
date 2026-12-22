@@ -1,39 +1,100 @@
-"""The 100 clips: which pack each one is in, and the names the game already knows some of them by.
+"""The 100 clips: which pack each one is in, which of the game's 100 roles it plays, and the effect words the game sets off by itself.
 
-What a clip does and what the game needs to know about it (effects, blows, cancels, stamina) stands next to its motion in
+What a clip does and what the game needs to know about it (effects, blows, windows, stamina) stands next to its motion in
 moves/<pack>.py. This list only says what has to exist, so that a missing or doubled clip is noticed.
 """
-PACKS = {
-    'locomotion': ('Locomotion & footwork', [
-        'Idle_Earth', 'Idle_Stone', 'Idle_Water', 'Idle_Fire', 'Idle_Air',
-        'Walk_Forward', 'Walk_Back', 'Walk_Left', 'Walk_Right', 'Jog_Forward', 'Jog_Back', 'Jog_Left', 'Jog_Right',
-        'Sprint_Loop', 'Sprint_Start', 'Sprint_Stop', 'Pivot_90', 'Pivot_180', 'Jump_Start', 'Jump_Apex', 'Land_Soft', 'Land_Roll']),
-    'defence': ('Dodges, blocks & recoveries', [
-        'Dodge_Torso_Spin', 'Evade_Forward', 'Evade_Back', 'Evade_Left', 'Evade_Right', 'Duck', 'Backflip',
-        'Guard_Earth', 'Parry_Water', 'Guard_Fire', 'Parry_Air', 'Hit_Front', 'Hit_Back', 'Hit_Left', 'Hit_Right',
-        'Knockback', 'Knockdown', 'Kip_Up', 'Break_Free', 'Stamina_Recover']),
-    'earth_stone': ('Earth & stone bending', [
-        'Earth_Splitstone', 'Earth_Stone_Wall', 'Earth_Slab_Shot_Quick', 'Earth_Slab_Shot_Charged',
-        'Stone_Gauntlets_Equip', 'Stone_Gauntlets_Uppercut', 'Stone_Gauntlets_Hook', 'Stone_Gauntlets_Double_Hammer',
-        'Earth_Block', 'Stone_Mountain_Spikes_Twin_Fist', 'Stone_Mountain_Spikes_Line',
-        'Stone_Ride_Mount', 'Stone_Ride_Surf', 'Stone_Ride_Lean_Left', 'Stone_Ride_Lean_Right', 'Stone_Ride_Dismount',
-        'Earth_Seismic_Stomp', 'Earth_Boulder_Hurl', 'Earth_Ground_Fissure', 'Earth_Pillar_Launch', 'Earth_Rock_Shield_Push',
-        'Earth_Finisher']),
-    'water_ice': ('Water & ice bending', [
-        'Water_Jet_Burst', 'Water_Jet_Sweep', 'Ice_Wall', 'Ice_Spikes_Thrust', 'Ice_Spikes_Barrage', 'Water_Tidal_Rush',
-        'Water_Whip_1', 'Water_Whip_2', 'Water_Whip_3', 'Water_Whip_4', 'Water_Rising_Column',
-        'Ice_Frost_Nova', 'Water_Wave_Surf', 'Water_Ring_Shield', 'Water_Healing_Stance', 'Water_Mist_Step', 'Ice_Prison',
-        'Water_Tsunami_Finisher']),
-    'fire': ('Fire bending', [
-        'Fire_Jab_Left', 'Fire_Jab_Right', 'Fire_Spin_Kick', 'Fire_Arc_Sweep', 'Fire_Arc_Rising', 'Fire_Jet_Dash', 'Fire_Fireball',
-        'Fire_Lightning_Draw', 'Fire_Finisher']),
-    'air': ('Air bending', [
-        'Air_Gale_Push', 'Air_Cyclone_Spin', 'Air_Scooter', 'Air_Wind_Leap', 'Air_Dive_Slam', 'Air_Wind_Blade', 'Air_Vacuum_Pull',
-        'Air_Deflect_Vortex', 'Air_Duel_Emote']),
+# pack: (title, {clip: role}). The roles are those of elemental-bastions, docs/forge-drop-in.md.
+LIBRARY = {
+    'locomotion': ('Locomotion & footwork', {
+        'Idle_Earth': 'idle.earth', 'Idle_Stone': 'idle.stone', 'Idle_Water': 'idle.water', 'Idle_Fire': 'idle.fire', 'Idle_Air': 'idle.air',
+        'Walk_Forward': 'walk.f', 'Walk_Back': 'walk.b', 'Walk_Left': 'walk.l', 'Walk_Right': 'walk.r',
+        'Jog_Forward': 'jog.f', 'Jog_Back': 'jog.b', 'Jog_Left': 'jog.l', 'Jog_Right': 'jog.r',
+        'Sprint_Loop': 'sprint', 'Sprint_Start': 'start', 'Sprint_Stop': 'stop', 'Pivot_90': 'pivot.90', 'Pivot_180': 'pivot.180',
+        'Jump_Start': 'jump', 'Jump_Apex': 'apex', 'Land_Soft': 'land.soft', 'Land_Roll': 'land.roll'}),
+    'defence': ('Dodges, blocks & recoveries', {
+        'Dodge_Torso_Spin': 'dodge.spin', 'Evade_Forward': 'dash.f', 'Evade_Back': 'dash.b', 'Evade_Left': 'dash.l', 'Evade_Right': 'dash.r',
+        'Duck': 'duck', 'Backflip': 'backflip',
+        'Guard_Earth': 'guard.earth', 'Guard_Water': 'guard.water', 'Guard_Fire': 'guard.fire', 'Guard_Air': 'guard.air',
+        'Hit_Front': 'hit.front', 'Hit_Back': 'hit.back', 'Hit_Left': 'hit.left', 'Hit_Right': 'hit.right',
+        'Knockback': 'knockback', 'Knockdown': 'knockdown', 'Kip_Up': 'kipup', 'Break_Free': 'breakfree', 'Stamina_Recover': 'recover'}),
+    'earth_stone': ('Earth & stone bending', {
+        'Earth_Splitstone': 'earth.splitstone', 'Earth_Stone_Wall': 'earth.wall',
+        'Earth_Slab_Shot_Quick': 'earth.slab', 'Earth_Slab_Shot_Charged': 'earth.slab.charged',
+        'Stone_Gauntlets_Equip': 'earth.gauntlets', 'Stone_Gauntlets_Uppercut': 'earth.gauntlets.uppercut',
+        'Stone_Gauntlets_Hook': 'earth.gauntlets.hook', 'Stone_Gauntlets_Double_Hammer': 'earth.gauntlets.hammer',
+        'Earth_Block': 'stone.block', 'Stone_Mountain_Spikes_Twin_Fist': 'stone.spikes', 'Stone_Mountain_Spikes_Line': 'stone.spikes.line',
+        'Stone_Ride_Mount': 'stone.ride.mount', 'Stone_Ride_Surf': 'stone.ride.surf', 'Stone_Ride_Lean_Left': 'stone.ride.leanL',
+        'Stone_Ride_Lean_Right': 'stone.ride.leanR', 'Stone_Ride_Dismount': 'stone.ride.dismount',
+        'Earth_Seismic_Stomp': 'earth.stomp', 'Earth_Boulder_Hurl': 'earth.boulder', 'Earth_Ground_Fissure': 'earth.fissure',
+        'Earth_Pillar_Launch': 'earth.pillar', 'Earth_Rock_Shield_Push': 'earth.shield', 'Earth_Finisher': 'earth.finisher'}),
+    'water_ice': ('Water & ice bending', {
+        'Water_Jet_Burst': 'water.jet', 'Water_Jet_Sweep': 'water.jet.sweep', 'Ice_Wall': 'ice.wall',
+        'Ice_Spikes_Thrust': 'ice.spikes', 'Ice_Spikes_Barrage': 'ice.spikes.barrage',
+        'Water_Tidal_Rush_Sphere': 'water.tide.sphere', 'Water_Tidal_Rush_Surge': 'water.tide.surge',
+        'Water_Whip_1': 'water.whip.1', 'Water_Whip_2': 'water.whip.2', 'Water_Whip_3': 'water.whip.3', 'Water_Whip_4': 'water.whip.4',
+        'Ice_Frost_Nova': 'ice.nova', 'Water_Wave_Surf': 'water.surf', 'Water_Ring_Shield': 'water.ring', 'Water_Healing_Stance': 'water.heal',
+        'Water_Mist_Step': 'water.mist', 'Ice_Prison': 'ice.prison', 'Water_Tsunami_Finisher': 'water.finisher'}),
+    'fire': ('Fire bending', {
+        'Fire_Jab_Left': 'fire.jab.l', 'Fire_Jab_Right': 'fire.jab.r', 'Fire_Spin_Kick': 'fire.kick', 'Fire_Arc_Sweep': 'fire.arc.l',
+        'Fire_Arc_Rising': 'fire.arc.r', 'Fire_Jet_Dash': 'fire.dash', 'Fire_Fireball': 'fire.ball', 'Fire_Lightning_Draw': 'fire.lightning',
+        'Fire_Finisher': 'fire.finisher'}),
+    'air': ('Air bending', {
+        'Air_Gale_Push': 'air.push', 'Air_Cyclone_Spin': 'air.cyclone', 'Air_Scooter': 'air.scooter', 'Air_Wind_Leap': 'air.leap',
+        'Air_Dive_Slam': 'air.slam', 'Air_Wind_Blade': 'air.blade', 'Air_Vacuum_Pull': 'air.vacuum', 'Air_Deflect_Vortex': 'air.deflect',
+        'Air_Duel_Emote': 'air.emote'}),
 }
-# Clips that only exist under the names of the game's first version (elemental-bastions, codex/v68-combat). The other names of that
-# version are second names of library clips, see the `aliases` of the clips.
-GAME_ONLY = ['Bend_E04_RockGauntlets_v01', 'Bend_S03_StoneRide_v01', 'Bend_S04_Dodge_v01']
-
+PACKS = {p: (title, list(roles)) for p, (title, roles) in LIBRARY.items()}
 PACK_OF = {n: p for p, (_, names) in PACKS.items() for n in names}
-assert len(PACK_OF) == 100 == sum(len(names) for _, names in PACKS.values()), 'the library has exactly 100 clips'
+# A pack must not have the file name of a fighter: the game would take the two for the same thing.
+FILE_OF = {p: f"packs/{p}{'_bending' if p in ('fire', 'air') else ''}.glb" for p in (*PACKS, 'extras')}
+ROLE_OF = {n: r for _, roles in LIBRARY.values() for n, r in roles.items()}
+assert len(PACK_OF) == 100 == len(set(ROLE_OF.values())), 'the library has exactly 100 clips, each with a role of its own'
+
+# Nine more, in a pack of their own (packs/extras.glb): quick parries to go with the held guards, a rising water column, the whole Tidal Rush
+# in one clip, and three that only exist in the game's first version (elemental-bastions, codex/v68-combat). Its other clips are second names of
+# library clips, see the `aliases` of the clips.
+EXTRAS = ['Parry_Earth', 'Parry_Water', 'Parry_Fire', 'Parry_Air', 'Water_Rising_Column', 'Water_Tidal_Rush',
+          'Bend_E04_RockGauntlets_v01', 'Bend_S03_StoneRide_v01', 'Bend_S04_Dodge_v01']
+HOME_OF = {'Parry': 'defence', 'Water': 'water_ice', 'Bend': 'game'}                  # moves/<this>.py makes an extra clip
+
+
+def source_of(name):
+    """The module in moves/ that makes a clip, or None."""
+    return PACK_OF.get(name) or (HOME_OF[name.split('_')[0]] if name in EXTRAS else None)
+
+
+# Dust, flames, spray, gusts: words that elemental-bastions knows on any clip (its docs/forge-drop-in.md), for the clips it has no effects
+# of its own for. (frame, words); they stand in the manifest beside the effects of the clip, marked "cue".
+CUES = {
+    'Sprint_Loop': [(1, 'small dust'), (10, 'small dust')], 'Sprint_Start': [(4, 'dust'), (4, 'swish')], 'Sprint_Stop': [(14, 'grit')],
+    'Jump_Start': [(14, 'small dust'), (14, 'swish')], 'Land_Soft': [(1, 'dust'), (1, 'step')], 'Land_Roll': [(1, 'dust'), (1, 'step'), (11, 'swish')],
+    'Evade_Forward': [(4, 'swish'), (13, 'small dust')], 'Evade_Back': [(4, 'swish'), (13, 'small dust')],
+    'Evade_Left': [(4, 'swish'), (13, 'small dust')], 'Evade_Right': [(4, 'swish'), (13, 'small dust')],
+    'Duck': [(5, 'swish')], 'Backflip': [(12, 'small dust'), (14, 'swish'), (32, 'dust'), (32, 'step')],
+    'Knockback': [(20, 'dust')], 'Knockdown': [(20, 'big dust'), (20, 'small shake')], 'Kip_Up': [(25, 'small dust'), (25, 'step')],
+    'Earth_Slab_Shot_Charged': [(9, 'dust'), (17, 'grit'), (46, 'dust')],
+    'Earth_Finisher': [(14, 'dust'), (14, 'crack ground'), (18, 'grit'), (78, 'big dust'), (78, 'big crack ground'), (78, 'big shake')],
+    'Water_Whip_1': [(9, 'small splash right hand')], 'Water_Whip_2': [(9, 'small splash right hand')], 'Water_Whip_3': [(9, 'splash right hand')],
+    'Water_Whip_4': [(20, 'big splash right hand')], 'Water_Ring_Shield': [(12, 'splash hands'), (24, 'small splash hands')],
+    'Water_Healing_Stance': [(62, 'mist'), (92, 'small splash hands')], 'Water_Mist_Step': [(21, 'mist')],
+    'Ice_Prison': [(18, 'frost hands'), (28, 'big frost hands'), (28, 'small shake')],
+    'Fire_Jab_Left': [(10, 'flame left hand'), (9, 'swish')], 'Fire_Jab_Right': [(11, 'flame right hand'), (10, 'swish')],
+    'Fire_Spin_Kick': [(13, 'small dust'), (20, 'swish'), (22, 'big flame right foot'), (32, 'dust')],
+    'Fire_Arc_Sweep': [(16, 'flame right foot'), (20, 'big flame right foot'), (24, 'flame right foot')],
+    'Fire_Arc_Rising': [(13, 'flame right hand'), (16, 'big flame right hand'), (19, 'flame right hand')],
+    'Fire_Jet_Dash': [(8, 'big flame hands'), (12, 'flame hands'), (23, 'dust'), (26, 'flame right hand')],
+    'Fire_Fireball': [(11, 'small flame right hand'), (19, 'flame hands'), (26, 'big flame right hand')],
+    'Fire_Lightning_Draw': [(8, 'small spark hands'), (24, 'spark hands'), (38, 'spark hands'), (51, 'big spark right hand')],
+    'Fire_Finisher': [(9, 'flame left hand'), (15, 'flame right hand'), (34, 'big flame right foot'), (43, 'dust'), (52, 'flame left hand'),
+                      (70, 'big flame hands'), (76, 'big flame hands'), (70, 'shake')],
+    'Air_Gale_Push': [(9, 'small gust hands'), (26, 'big gust hands'), (26, 'dust')],
+    'Air_Cyclone_Spin': [(18, 'gust hands'), (34, 'big gust hands'), (34, 'leaves'), (34, 'dust')],
+    'Air_Scooter': [(1, 'gust feet'), (25, 'gust feet')], 'Air_Wind_Leap': [(14, 'big gust feet'), (14, 'dust'), (40, 'small dust')],
+    'Air_Dive_Slam': [(41, 'big gust hands'), (41, 'big dust'), (41, 'crack ground'), (41, 'shake')],
+    'Air_Wind_Blade': [(15, 'swish'), (16, 'gust left hand')], 'Air_Vacuum_Pull': [(20, 'gust hands'), (20, 'leaves')],
+    'Air_Deflect_Vortex': [(8, 'gust hands'), (31, 'gust right hand')], 'Air_Duel_Emote': [(72, 'small gust hands'), (72, 'leaves')],
+}
+assert not set(CUES) - set(PACK_OF)
+
+# Who the fighters are to the game: which bending each of them is shown for.
+BENDS = dict(earth=['earth'], stone=['stone'], water=['water', 'ice'], fire=['fire'], air=['air'])

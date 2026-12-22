@@ -17,7 +17,7 @@ def jab():
     m.k(20, weight=.45, handL=(.30, .32, -.10), gripL='soft', gripR='soft')
     m.guard(30, travel=.28)                                       # the front foot already stands where the guard wants it
     return (m.event(11, 'fire_jab', hand='l').hit(11, 13, 'hand_l', .28, reach=2.2, damage=8, push=.3)
-            .cancel(16, 30, 'any').cost(6, .25))
+            .cancel(16, 30).cost(6, .25))
 
 
 CLIPS = {'Example_Jab': jab}

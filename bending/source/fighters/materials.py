@@ -118,6 +118,12 @@ def spiral(x, y, r, start, turns, shrink=.24, n=40):
     return np.c_[x + q * np.cos(start - a), y + q * np.sin(start - a)]
 
 
+def bezier(a, b, c, d, n=14):
+    """A soft curve from a to d; b and c pull it."""
+    t = np.linspace(0, 1, n)[:, None]
+    return (1 - t) ** 3 * np.array(a) + 3 * t * (1 - t) ** 2 * np.array(b) + 3 * t ** 2 * (1 - t) * np.array(c) + t ** 3 * np.array(d)
+
+
 def motif(name, w):
     """Embroidery as lines (points in metres along x and across y, 0 .. w) with their thickness: [(line, width)], repeating every LENGTH."""
     out = []
@@ -127,16 +133,13 @@ def motif(name, w):
             curl = spiral(x, w * .52, w * .27, np.radians(205), 1.35, .20)
             rise = np.c_[np.linspace(x - p * .78, curl[0, 0], 12), w * (.17 + .27 * np.linspace(0, 1, 12) ** 2.2)]
             out += [(np.r_[rise, curl[1:]], .0020), (np.c_[np.linspace(x - .30 * p, x + .42 * p, 14), w * (.15 + .05 * np.sin(np.linspace(0, np.pi, 14)))], .0012)]
-    elif name == 'flame':                                         # licking tongues, tall and low
-        for k in range(12):
-            x, tall = (k + .5) * LENGTH / 12, w * (.70 if k % 2 == 0 else .42)
-            t = np.linspace(0, 1, 16)
-            lean = .0040 * np.sin(t * np.pi * 1.5) * (1 if k % 4 < 2 else -1)
-            half = .0066 * np.sin(np.pi * np.clip(t * .82 + .18, 0, 1)) ** .8 * (1 - t ** 3)
-            y = w * .15 + tall * t
-            out += [(np.c_[x + lean - half, y], .0013), (np.c_[x + lean + half, y], .0013)]
-            if k % 2 == 0:
-                out.append((np.c_[x + lean[:10] * .8, y[:10]], .0014))
+    elif name == 'flame':                                         # tongues that lean over at their tip, a small one between two tall ones
+        for k in range(6):
+            p = LENGTH / 6
+            for x, wide, tall in (((k + .5) * p, .86, .80), ((k + .5) * p, .44, .46), ((k + 1.) * p, .30, .34)):
+                at = lambda a, b, x=x, wide=wide, tall=tall: (x + a * wide * p, w * (.13 + b * tall))
+                left, right = bezier(at(-.50, 0), at(-.72, .42), at(.02, .50), at(.26, 1)), bezier(at(.26, 1), at(.16, .62), at(.62, .40), at(.44, 0))
+                out.append((np.r_[left, right[1:]], .0013 + .0007 * (wide > .8)))
     elif name == 'mountain':                                      # two ranges, one behind the other
         for k in range(6):
             x, p = (k + .5) * LENGTH / 6, LENGTH / 6

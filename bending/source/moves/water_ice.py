@@ -45,7 +45,7 @@ def water_jet_burst():
                               poseL='down', poseR='down', gripL='soft', gripR='soft', elbowL=32, elbowR=36)
     m.k(37, sink=.06, pelvis=(-15, 2, 0), chest=(-19, 7, 0), heelR=0, handL=(.40, .34, -.22), handR=(-.27, .28, -.28))
     m.event(8, 'gather', hand='r').event(21, 'jet', hand='l').event(29, 'off', hand='l')
-    m.hit(21, 29, 'hand_l', .2, reach=12, damage=10, label='jet').cancel(31, 43, 'any').cost(15, 1.7)
+    m.hit(21, 29, 'hand_l', .2, reach=12, damage=10, label='jet').cancel(31, 43).combo('Water_Jet_Sweep', 22, 40).cost(15, 1.7)
     m.aliases = ('Bend_W01_WaterJet_v01',)
     return m.guard(43)
 
@@ -72,7 +72,7 @@ def water_jet_sweep():
         gripL='soft', gripR='soft', look=(S, 4 + T, 1.55))
     m.k(48, sink=.05, pelvis=(-12, 2, 0), chest=(-14, 7, 0), handL=(.42, .32, -.22), handR=(-.22, .34, -.26))
     m.event(8, 'gather', hand='r').event(16, 'jet', hand='l').event(38, 'off', hand='l')
-    m.hit(16, 38, 'hand_l', .25, reach=12, damage=14, label='jet').cancel(41, 54, 'any').cost(20, 2.5)
+    m.hit(16, 38, 'hand_l', .25, reach=12, damage=14, label='jet').cancel(41, 54).cost(20, 2.5)
     return m.guard(54, travel=T, side=S)
 
 
@@ -98,7 +98,7 @@ def ice_wall():
     for h, ph in (('handL', 0.), ('handR', 1.7)):                 # the wall pushes back while it stands
         m.add(h, shiver(25, 37, ph))
     m.event(8, 'gather', hand='r').event(18, 'waterWall', at=(0, 1.1, 1.2)).event(23, 'freeze', at=(0, 1.1, 1.2)).event(37, 'off', at=(0, 1.1, 1.2))
-    m.window('block', 18, 37).cancel(38, 49, 'any').cost(22, 4)
+    m.window('block', 18, 37).cancel(38, 49).combo('Ice_Frost_Nova', 24, 46).cost(22, 4)
     m.aliases = ('Bend_W02_IceWall_v01',)
     return m.guard(49)
 
@@ -131,7 +131,7 @@ def ice_spikes_thrust():
     for f, h in ((16, 'hand_r'), (22, 'hand_l'), (29, 'hand_r')):
         m.hit(f, f + 2, h, .22, reach=12, damage=13, label='ice spike')
     m.aliases = ('Bend_W03_IceSpikes_v01',)
-    return m.cancel(33, 46, 'any').cost(20, 3).guard(46)
+    return m.cancel(33, 46).combo('Ice_Spikes_Barrage', 30, 45).cost(20, 3).guard(46)
 
 
 def water_whip_1():
@@ -150,7 +150,7 @@ def water_whip_1():
     m.k(21, sink=.06, pelvis=(-8, 3, 0), chest=(-4, 8, 0), heelR=0, handR=(-.12, .46, -.28), handL=(.41, .30, -.18), elbowR=50, gripR='soft',
         poseR=((-.15, .95, .10), (-.50, .05, -.85)))
     m.event(9, 'whip', hand='r').hit(9, 11, 'hand_r', .5, reach=4.5, damage=10, push=.4, label='whip')
-    return m.cancel(12, 28, 'combo').cancel(17, 28, 'any').combo('Water_Whip_2', 12, 26).cost(8, .3).guard(28, travel=T)
+    return m.cancel(17, 28).combo('Water_Whip_2', 12, 26).cost(8, .3).guard(28, travel=T)
 
 
 def water_whip_2():
@@ -169,7 +169,7 @@ def water_whip_2():
     m.k(15.5, sink=.19, pelvis=(-62, 2, -3), chest=(-86, 0, -8), handR=(-.62, .06, .14), handL=(.24, .47, .0), poseL='press', elbowR=48)
     m.k(20.5, sink=.09, pelvis=(-34, 3, 0), chest=(-52, 8, -3), handR=(-.46, .06, -.22), handL=(.35, .40, -.07), gripR='soft', poseR='down', elbowR=38)
     m.event(9, 'whip', hand='r').hit(8, 11, 'hand_r', .5, reach=4.5, damage=10, push=.4, label='whip')
-    return m.cancel(12, 28, 'combo').cancel(16, 28, 'any').combo('Water_Whip_3', 12, 26).cost(8, .3).guard(28, travel=T, side=S)
+    return m.cancel(16, 28).combo('Water_Whip_3', 12, 26).cost(8, .3).guard(28, travel=T, side=S)
 
 
 def water_whip_3():
@@ -190,7 +190,7 @@ def water_whip_3():
     m.k(23.5, weight=.5, sink=.09, pelvis=(6, 4, 0), chest=(14, 9, 0), elbowR=42, handR=(-.08, .45, -.14), handL=(.42, .28, -.20), gripL='soft', gripR='soft', heelL=0,
         poseR='down', poseL='down')
     m.event(9, 'whip', hand='r').hit(9, 12, 'hand_r', .5, reach=4.5, damage=12, push=.3, label='low sweep')
-    return m.cancel(13, 32, 'combo').cancel(18, 32, 'any').combo('Water_Whip_4', 13, 30).cost(9, .4).guard(32, travel=T)
+    return m.cancel(18, 32).combo('Water_Whip_4', 13, 30).cost(9, .4).guard(32, travel=T)
 
 
 def water_whip_4():
@@ -212,11 +212,54 @@ def water_whip_4():
     m.k(25.5, weight=.95, sink=.20, pelvis=(4, 10, 0), chest=(10, 27, 1), handR=(-.06, .50, -.20), elbowR=60)
     m.k(30, sink=.07, pelvis=(-14, 3, 0), chest=(-16, 10, 0), heelR=0, gripR='soft', gripL='soft', handR=(-.16, .39, -.24), elbowR=40, handL=(.42, .28, -.20))
     m.event(5, 'gather', hand='r').event(20, 'crack', hand='r').hit(19, 22, 'hand_r', .6, reach=4.5, damage=22, push=1.2, label='whip crack')
-    return m.cancel(25, 34, 'any').cost(14, .8).guard(34, travel=T)
+    return m.cancel(25, 34).cost(14, .8).guard(34, travel=T)
+
+
+# Wound up under the sphere: all weight on the rear leg, the front heel already light, the water high behind the right shoulder.
+WOUND = dict(weight=.04, sink=.135, pelvis=(-44, 0, -3), chest=(-75, -5, -12), look=(0, 4, 1.65), heelL=18, handL=(.05, .24, .45), handR=(-.43, .01, .37),
+             elbowL=74, elbowR=80, poseL=((-.30, -.05, .95), (-.60, .75, .10)), poseR=((.10, -.35, .93), (-.40, .90, .25)))
+
+
+def water_tidal_sphere():
+    """Scoops the water off the ground, heaves it over his head where it grows into a great sphere, and winds up under it."""
+    N = 29
+    m = water('Water_Tidal_Rush_Sphere', N, 'Tidal rush, the sphere')
+    m.finishes = None
+    m.k(3.6, weight=.80, sink=.10, pelvis=(-20, 9, 0), chest=(-26, 24, 0), look=(0, 3.2, 1.15), handL=(.36, .34, -.34), handR=(-.26, .32, -.38), elbowL=40, elbowR=44,
+        gripL='scoop', gripR='scoop', poseL=((.05, .92, -.38), (-.20, .35, .92)), poseR=((.05, .92, -.38), (-.20, .35, .92)))
+    m.k(9, weight=.35, sink=-.01, pelvis=(-26, -4, 0), chest=(-36, -13, -2), look=(0, 2.6, 2.6), handL=(.25, .17, .45), handR=(-.26, .12, .45), elbowL=66, elbowR=70,
+        heelL=14, heelR=12, gripL='ball', gripR='ball', poseL=((-.10, .25, .96), (-.90, .10, .30)), poseR=((-.10, .20, .97), (-.90, .10, .30)))
+    m.k(15, weight=.45, sink=.045, chest=(-40, -10, 3), handL=(.33, .16, .41), handR=(-.34, .10, .42), heelL=4, heelR=2, look=(0, 2.8, 2.5))
+    m.k(20, weight=.25, sink=.07, pelvis=(-32, -3, -1), chest=(-50, -9, -5), handL=(.24, .20, .45), handR=(-.40, .05, .42), heelR=0, look=(0, 3.6, 2.0))
+    m.k(N, gripL='ball', gripR='ball', **WOUND)
+    m.event(9, 'sphere', at=(0, .1, 2.35)).combo('Water_Tidal_Rush_Surge', 10, N).cancel(N - 1, N)
+    return m.cost(12, .5)
+
+
+def water_tidal_surge():
+    """Drives off the rear leg from under the sphere, the front knee drawn, and pours his whole weight forward behind it."""
+    N = 49
+    m = water('Water_Tidal_Rush_Surge', N, 'Tidal rush, the surge', start={**WOUND, 'gripL': 'ball', 'gripR': 'ball'})
+    m.starts = ('Water_Tidal_Rush_Sphere', 29)
+    m.step('L', 1.6, 9, (.16, .66, 0), lift=.24, heel=-8).pivot('R', 7, 15, -10)
+    m.step('L', 30, 39, m.home('L'), lift=.055, heel=16).pivot('R', 30, 40, -34)
+    m.k(5, weight=.0, sink=.115, chest=(-80, -3, -13), handL=(.03, .24, .44), handR=(-.45, -.02, .33), heelR=8, heelL=8)
+    m.k(9.5, pelvis=(-18, 9, -1), look=(0, 4, 1.45)).k(11.3, chest=(-38, 12, -5), handL=(.08, .42, .36), handR=(-.32, .25, .38))
+    m.k(14, weight=1., sink=.27, pelvis=(6, 14, 1), chest=(8, 30, 0), heelL=0, heelR=30, handL=(.18, .55, .20), handR=(-.16, .56, .18), elbowL=44, elbowR=48,
+        poseL=PALM, poseR=PALM, gripL='splay', gripR='splay')
+    m.k(17.5, chest=(13, 28, 1), handL=(.19, .53, .17), handR=(-.17, .54, .15), gripL='water', gripR='water')
+    m.k(25, weight=1., sink=.28, pelvis=(10, 16, 1), chest=(16, 35, 1), heelR=48, handL=(.22, .55, .21), handR=(-.16, .57, .20))
+    m.k(28, weight=1., sink=.25).k(31, weight=.1, sink=.18, pelvis=(-2, 8, 0), chest=(4, 19, 0), heelR=14, handL=(.34, .47, -.02), handR=(-.27, .45, -.06),
+                                    poseL='down', poseR='down', gripL='soft', gripR='soft', elbowL=36, elbowR=40)
+    m.k(37, sink=.115, pelvis=(-18, 3, 0), chest=(-22, 8, 0), heelR=0, handL=(.44, .30, -.25), handR=(-.33, .25, -.32))
+    m.k(43, sink=.035, handL=(.42, .34, -.18), handR=(-.22, .31, -.23))
+    m.event(15, 'rush', hand='r').event(28, 'off', hand='r').combo('Water_Tsunami_Finisher', 17, 42)
+    m.hit(15, 26, (0, 1.6, 1.0), 1.2, reach=9, damage=45, push=4, label='tidal wave').window('armor', 8, 26).cancel(32, N).cost(20, 6)
+    return m.guard(N)
 
 
 def water_tidal_rush():
-    """Lifts a great sphere of water over his head, winds up under it with the knee drawn, and pours his whole weight forward behind it."""
+    """Both halves in one go, as the game's first version plays them: the sphere, the wind-up with the knee drawn, and the wave."""
     m = water('Water_Tidal_Rush', 61, 'Tidal rush')
     m.step('L', 10.5, 20, (.16, .66, 0), lift=.24, heel=-8).pivot('R', 18, 26, -10)
     m.step('L', 42, 51, m.home('L'), lift=.055, heel=16).pivot('R', 42, 52, -34)
@@ -237,7 +280,7 @@ def water_tidal_rush():
     m.k(49, sink=.09, pelvis=(-18, 3, 0), chest=(-22, 8, 0), heelR=0, handL=(.44, .30, -.25), handR=(-.33, .25, -.32))
     m.k(55, sink=.035, handL=(.42, .34, -.18), handR=(-.22, .31, -.23))
     m.event(8, 'sphere', at=(0, .1, 2.35)).event(27, 'rush', hand='r').event(40, 'off', hand='r')
-    m.hit(27, 38, (0, 1.6, 1.0), 1.2, reach=9, damage=45, push=4, label='tidal wave').window('armor', 20, 38).cancel(44, 61, 'any').cost(32, 6)
+    m.hit(27, 38, (0, 1.6, 1.0), 1.2, reach=9, damage=45, push=4, label='tidal wave').window('armor', 20, 38).cancel(44, 61).cost(32, 6)
     m.aliases = ('Bend_W04_TidalRush_v01',)
     return m.guard(61)
 
@@ -288,7 +331,7 @@ def ice_spikes_barrage():
     for f, s, *_ in flicks:
         m.event(f, 'spike', hand=s.lower()).hit(f, f + 1, 'hand_' + s.lower(), .22, reach=12, damage=9, label='ice spike')
     m.event(48, 'burst', hand='r').hit(48, 50, 'hand_r', .5, reach=12, damage=20, push=.8, label='ice burst')
-    return m.cancel(53, 64, 'any').cost(28, 4).guard(64, travel=T, side=S)
+    return m.cancel(53, 64).cost(28, 4).guard(64, travel=T, side=S)
 
 
 def ice_prison():
@@ -314,7 +357,7 @@ def ice_prison():
         m.add(h, shiver(28, 40, ph, .005))
     m.event(5, 'ring', hand='r').event(18, 'ring_closed', at=(0, 2.5, 1.1)).event(28, 'prison', at=(0, 2.5, 1.1)).event(39, 'off', hand='r')
     m.hit(28, 32, (0, 2.5, 1.0), 1.1, reach=9, damage=14, label='freeze')
-    return m.cancel(42, 54, 'any').cost(24, 7).guard(54)
+    return m.cancel(42, 54).cost(24, 7).guard(54)
 
 
 def water_rising_column():
@@ -323,7 +366,7 @@ def water_rising_column():
     m.extra = [('root', column_height(1.45, (11.6, 9, 17), .014, (56, 15, 9), 92))]
     m.events = []
     m.event(12, 'column', at=(0, 0, .05)).event(36, 'top', at=(0, 0, 1.5)).event(78, 'off', at=(0, 0, .05))
-    return m.window('armor', 14, 74).cancel(82, 92, 'any').cost(24, 5)
+    return m.window('armor', 14, 74).cancel(82, 92).cost(24, 5)
 
 
 def ice_frost_nova():
@@ -352,7 +395,7 @@ def ice_frost_nova():
     m.k(46, sink=.17, pelvis=(338, 9, 0), chest=(334, 20, 0), look=(S, 4, 1.5), handL=(.40, .38, -.26), handR=(-.31, .35, -.27), elbowL=38, elbowR=44,
         gripL='soft', gripR='soft', poseL='down', poseR='down', heelL=0, heelR=0)
     m.event(6, 'gather', at=(0, 0, 1.1)).event(36, 'nova', at=(S, .4 + T, .05)).hit(36, 40, (S, .2 + T, .4), 3.2, damage=20, push=1.5, label='frost ring')
-    return m.window('armor', 17, 39).cancel(43, 52, 'any').cost(26, 5).guard(52, travel=T, side=S, turn=360)
+    return m.window('armor', 17, 39).cancel(43, 52).cost(26, 5).guard(52, travel=T, side=S, turn=360)
 
 
 def water_wave_surf():
@@ -372,7 +415,7 @@ def water_wave_surf():
 
 def water_healing_stance():
     """Stands and breathes: the hands gather light from both sides up over the head, bring it down past the heart, and pour it into the ground."""
-    m = water('Water_Healing_Stance', 109, 'Healing stance', drag=22., loop=True, start=dict(
+    m = water('Water_Healing_Stance', 121, 'Healing stance', drag=22., loop=True, start=dict(
         sink=.085, pelvis=(-8, 2, 0), chest=(-8, 8, 0), look=(0, 3, 1.0), nod=2, weight=.5, handL=(.13, .30, -.42), handR=(-.11, .29, -.44), elbowL=30, elbowR=32,
         gripL='water', gripR='water', poseL=((-.72, .66, -.10), (.05, .30, .95)), poseR=((-.72, .66, -.10), (.05, .30, .95))))
     m.k(16, handL=(.46, .28, -.34), handR=(-.44, .26, -.36), poseL=((.45, .80, -.35), (-.10, .45, .88)), poseR=((.45, .80, -.35), (-.10, .45, .88)))
@@ -386,9 +429,10 @@ def water_healing_stance():
     m.k(80, handL=(.12, .32, -.08), handR=(-.11, .30, -.11), poseL=((-.85, .50, .10), (-.10, -.35, -.93)), poseR=((-.85, .50, .10), (-.10, -.35, -.93)))
     m.k(95, sink=.105, pelvis=(-8, 4, 0), chest=(-8, 13, 0), look=(0, 2.6, .7), handL=(.15, .31, -.41), handR=(-.14, .30, -.42), elbowL=38, elbowR=40,
         poseL=((-.45, .88, -.05), (.0, -.05, -1.)), poseR=((-.45, .88, -.05), (.0, -.05, -1.)))
+    m.k(108, sink=.10, handL=(.15, .32, -.40), handR=(-.14, .31, -.41), poseL=((-.55, .80, -.06), (-.82, -.55, .05)), poseR=((-.55, .80, -.06), (-.82, -.55, .05)))
     m.wave('weight', .16, 1, .1).wave('pelvis', (2.5, 0, 1.2), 1, .2).wave('chest', (-3., 0, -1.5), 1, .3)
     m.event(20, 'gather', hand='l').event(62, 'heal', bone='spine_03').event(92, 'pour', at=(0, .3, .1))
-    return m.cancel(1, 109, 'any').cost(-20, 0)
+    return m.cancel(1, 121).cost(-20, 0)
 
 
 def water_mist_step():
@@ -407,7 +451,7 @@ def water_mist_step():
     m.k(27, sink=.06, pelvis=(340, 3, 0), chest=(330, 8, 0), handL=(.41, .37, -.14), handR=(-.26, .28, -.24), gripL='soft', gripR='soft')
     m.spot = (9, 18, 360)
     m.event(4, 'mist', bone='spine_02').event(21, 'reform', bone='spine_02')
-    return m.window('immune', 5, 20).cancel(23, 32, 'any').cost(14, 2).guard(32, travel=T, side=S, turn=360)
+    return m.window('immune', 5, 20).cancel(23, 32).cost(14, 2).guard(32, travel=T, side=S, turn=360)
 
 
 def water_ring_shield():
@@ -437,7 +481,7 @@ def water_ring_shield():
     for h, sg in (('handL', 1), ('handR', -1)):                   # while it stands the hands keep the ring turning
         m.add(h, lambda f, sg=sg: .03 * ease((f - 25) / 4) * ease((40 - f) / 4) * np.array([0, sg * np.sin(f * .55), np.cos(f * .55)]))
     m.event(8, 'gather', hand='l').event(12, 'ring', at=(0, 0, 1.1)).event(24, 'shield', at=(0, 0, 1.1)).event(38, 'off', at=(0, 0, 1.1))
-    return m.window('block', 12, 38).cancel(39, 52, 'any').cost(18, 3).guard(52)
+    return m.window('block', 12, 38).cancel(39, 52).cost(18, 3).guard(52)
 
 
 def water_tsunami_finisher():
@@ -473,13 +517,14 @@ def water_tsunami_finisher():
     m.k(92, sink=.11, pelvis=(-17, 6, 0), chest=(-22, 14, 0), look=(0, 4 + T, 1.5), handL=(.50, .22, -.20), handR=(-.38, .18, -.26), gripL='soft', gripR='soft', heelR=0,
         poseL='down', poseR='down')
     m.jolt(72, .9)
-    m.event(6, 'gather', hand='r').event(27, 'draw', at=(0, 1.5, .1)).event(44, 'rise', at=(0, -.6, 2.6)).event(51, 'hold', at=(0, -.4, 2.8)).event(72, 'crash', at=(0, 2., .1))
+    m.event(6, 'gather', hand='r').event(27, 'draw', at=(0, 1.5, .1)).event(44, 'rise', at=(0, -.6, 2.6)).event(51, 'hold', at=(0, -.4, 2.8)).event(72, 'surge', at=(0, 2., .1))
     m.event(84, 'off', at=(0, 4., .1)).hit(72, 80, (0, 3.2, 1.), 2.4, reach=14, damage=60, push=8, label='tsunami').window('armor', 28, 80)
-    return m.cancel(90, 104, 'any').cost(40, 12).guard(104, travel=T)
+    return m.cancel(90, 104).cost(40, 12).guard(104, travel=T)
 
 
 CLIPS = dict(Water_Jet_Burst=water_jet_burst, Water_Jet_Sweep=water_jet_sweep, Ice_Wall=ice_wall, Ice_Spikes_Thrust=ice_spikes_thrust,
-             Ice_Spikes_Barrage=ice_spikes_barrage, Water_Tidal_Rush=water_tidal_rush,
+             Ice_Spikes_Barrage=ice_spikes_barrage, Water_Tidal_Rush_Sphere=water_tidal_sphere,
+             Water_Tidal_Rush_Surge=water_tidal_surge, Water_Tidal_Rush=water_tidal_rush,
              Water_Whip_1=water_whip_1, Water_Whip_2=water_whip_2, Water_Whip_3=water_whip_3, Water_Whip_4=water_whip_4,
              Water_Rising_Column=water_rising_column, Ice_Frost_Nova=ice_frost_nova, Water_Wave_Surf=water_wave_surf,
              Water_Ring_Shield=water_ring_shield, Water_Healing_Stance=water_healing_stance, Water_Mist_Step=water_mist_step,

@@ -4,7 +4,9 @@
   under   how far a foot (or a body that lies) sinks into the ground, in mm: at most 5
   arm     how deep a forearm or hand is inside the dressed body, in mm: at most 0 (the envelope has a little air in it)
   ends    how far the first and last frame are from the pose the clip promises to start and end in, in mm: at most 10
+  twist   the same for the joints themselves, in degrees: at most 3 (a hand can be in its place and still be the wrong way round)
   legs    how deep the shins and feet are in each other, in mm
+  skim    how far the lower than 5 cm feet fly over the ground at once, in mm: a game that reads contacts from the height would see a slide
   jerk    hardest change of speed of the hips and head, and of a hand or foot, in g
   turn    the largest turn of one joint between two frames, in degrees: a jump there is a flip of the solver
 """
@@ -18,8 +20,8 @@ from motion.vec import turn
 from ws_solver import SIDES
 
 FPS = rig.FPS
-LIMIT = dict(slide=20., under=5., arm=2., ends=10.)
-HINT = dict(legs=15., body=9., limb=70., turn=62.)
+LIMIT = dict(slide=20., under=5., arm=2., ends=10., twist=3.)
+HINT = dict(legs=15., body=9., limb=70., turn=62., skim=80.)
 BIG = [b for b in rig.BONES if not any(k in b for k in ('_01_', '_02_', '_03_', '_04_', 'leaf', 'thumb')) and b != 'root']
 
 
@@ -50,6 +52,26 @@ def slide(points, on, belt, loop):
     return worst, at
 
 
+def skim(D, P):
+    """The way elemental-bastions looks for sliding feet (tools/forge/check.ts): a foot counts as down below 5 cm; if every foot that is
+    down moves, the whole figure skates. Returns the longest way in metres and the frame."""
+    low = np.stack([np.minimum(P[f'foot_{s}'][:, 2] - P0[f'foot_{s}'][2], P[f'ball_{s}'][:, 2] - P0[f'ball_{s}'][2]) for s in 'lr'])
+    down = low - low.min() < .05
+    n = down.shape[1]
+    for row in down:
+        for f in range(n):
+            if row[f] != row[f - 1] and row[f] != row[(f + 1) % n]:
+                row[f] = row[f - 1]
+    worst, at, far = 0., 0, 0.
+    for f in range(1, n):
+        way = [min(np.linalg.norm((P[f'{b}_{s}'][f] - P[f'{b}_{s}'][f - 1])[:2]) for b in ('foot', 'ball')) for s, on in zip('lr', down) if on[f] and on[f - 1]]
+        step = min(way, default=0.)
+        far = far + step if step >= .006 else 0.
+        if far > worst:
+            worst, at = far, f + 1
+    return worst, at
+
+
 def check(s):
     """All numbers of one solved clip: {name: value} plus `bad` (limits broken) and `see` (hints)."""
     clip, D, P, n = s.clip, s.D, s.P, s.frames
@@ -74,9 +96,10 @@ def check(s):
         if deep.max() > r['arm']:
             r['arm'], at['arm'] = deep.max(), int(deep.argmax()) + 1
     from motion.solve import ready
-    r['ends'] = 0.
+    r['ends'], r['twist'] = 0., 0.
+    apart = lambda a, b: float(np.degrees(2 * np.arccos(np.clip(np.abs((a * b).sum(-1)), 0, 1))).max())
     if clip.loop:
-        r['ends'] = max(np.linalg.norm(P[b][0] - P[b][-1]) for b in BIG) * 1000
+        r['ends'], r['twist'] = max(np.linalg.norm(P[b][0] - P[b][-1]) for b in BIG) * 1000, apart(s.rot[0], s.rot[-1])
     else:
         for side, what in ((0, clip.starts), (-1, clip.finishes)):
             if what == 'guard':
@@ -84,7 +107,7 @@ def check(s):
                 mine = s.rot[side].copy()
                 mine[rig.INDEX['root']] = q[rig.INDEX['root']]    # which way it faces does not matter
                 pose = rig.pose_world(np.stack([q, mine]), {'pelvis': np.stack([p, s.loc['pelvis'][side]]), 'root': np.zeros((2, 3))})
-                r['ends'] = max(r['ends'], np.linalg.norm(pose[0, :, :3, 3] - pose[1, :, :3, 3], axis=1).max() * 1000 * rig.SCALE)
+                r['ends'], r['twist'] = max(r['ends'], np.linalg.norm(pose[0, :, :3, 3] - pose[1, :, :3, 3], axis=1).max() * 1000 * rig.SCALE), max(r['twist'], apart(q, mine))
     r['legs'] = 0.
     for a, b, wide in (('calf', 'foot', .047), ('foot', 'ball', .036)):
         for c, d, wide2 in (('calf', 'foot', .047), ('foot', 'ball', .036)):
@@ -92,6 +115,8 @@ def check(s):
             deep = (wide + wide2 - from_segment(pts, P[f'{c}_r'], P[f'{d}_r'])).max(1) * 1000
             if deep.max() > r['legs']:
                 r['legs'], at['legs'] = deep.max(), int(deep.argmax()) + 1
+    r['skim'], at['skim'] = (0., 0) if s.riding.any() or any(clip.belt) else skim(D, P)
+    r['skim'] *= 1000
     acc = lambda b: np.linalg.norm(np.diff(P[b], 2, axis=0), axis=1) * FPS ** 2 / 9.81 if n > 2 else np.zeros(1)
     for name, bones in (('body', ('pelvis', 'Head')), ('limb', ('hand_l', 'hand_r', 'foot_l', 'foot_r'))):
         a = np.max([acc(b) for b in bones], 0)
@@ -103,16 +128,17 @@ def check(s):
     r['at'] = at
     for k, lim in LIMIT.items():
         if r[k] > lim:
-            r['bad'].append(f"{k} {r[k]:.0f} mm" + (f" on frame {at[k]}" if k in at else ''))
+            r['bad'].append(f"{k} {r[k]:.0f} {'degrees' if k == 'twist' else 'mm'}" + (f" on frame {at[k]}" if k in at else ''))
     for k, lim in HINT.items():
         if r[k] > lim:
             r['see'].append(f"{k} {r[k]:.0f} at {at.get(k)}")
     for e in clip.events:
         if not 1 <= e['frame'] <= n:
             r['bad'].append(f"event {e['name']} is outside the clip")
-    for w in [*clip.hits, *clip.cancels]:
-        if not 1 <= w['start'] <= w['end'] <= n:
-            r['bad'].append(f'window {w["start"]}-{w["end"]} is outside the clip')
+    combo = clip.follow_up
+    for a, b in [*((h['start'], h['end']) for h in clip.hits), *clip.cancels, *([(combo['start'], combo['end'])] if combo else [])]:
+        if not 1 <= a <= b <= n:
+            r['bad'].append(f'window {a}-{b} is outside the clip')
     x, y, z, yaw = s.root[-1] - s.root[0]
     r['travel'] = (x, y, z, yaw)
     return r

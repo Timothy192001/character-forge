@@ -41,7 +41,7 @@ def dodge_torso_spin():
     m.k(16.5, sink=.25, chest=(-6, 4, 0), tip_chest=(50, -10), tip_pelvis=(17, 0), handL=(.30, .36, .04), handR=(-.42, .14, -.06), elbowL=74, elbowR=66)
     m.k(19.5, handL=(.60, .34, -.02), handR=(-.66, -.12, .06), poseL='wide', poseR='wide', gripL='balance', gripR='balance')
     m.k(23, sink=.17, pelvis=(-14, 5, 0), chest=(-8, 14, 0), tip_chest=(0, 0), tip_pelvis=(0, 0), handL=(.58, .22, -.20), handR=(-.52, .08, -.14))
-    m.event(4, 'slip', foot='r').event(21, 'recover', foot='r').window('immune', 4, 20).cancel(22, 31, 'any').cost(12, 1.6)
+    m.event(4, 'slip', foot='r').event(21, 'recover', foot='r').window('immune', 4, 20).cancel(22, 31).cost(12, 1.6)
     return m.guard(31, side=S, travel=T)
 
 
@@ -66,7 +66,7 @@ def evade_forward():
     m.k(16, sink=.30, pelvis=(-14, 18, 0), chest=(-30, 36, 0), handL=(.30, .36, -.10), handR=(-.24, .20, -.24), legR=(.04, -.10, -.62), flexR=20,
         poseR='guard_rear', gripR='soft', elbowL=36)
     m.k(20, weight=.5, sink=.12, look=(0, 4 + go, 1.6))
-    m.event(4, 'evade', foot='r').event(13, 'land', foot='l').cancel(16, 24, 'any')
+    m.event(4, 'evade', foot='r').event(13, 'land', foot='l').cancel(16, 24)
     return m.guard(24, travel=go)
 
 
@@ -82,7 +82,7 @@ def evade_back():
     m.k(13, sink=.22, weight=0., heelR=34, legL=(.03, .56, -.56), flexL=4, legR=(.08, -.40, -.72))
     m.k(16, sink=.28, heelR=16, pelvis=(-18, 14, 0), chest=(-26, 26, 0), handL=(.44, .38, -.12), handR=(-.36, .34, -.16), legL=(.03, .40, -.66), flexL=10)
     m.k(20, heelR=0, weight=.4, sink=.13, gripL='soft', gripR='soft', look=(0, 4 + go, 1.62))
-    m.event(4, 'evade', foot='l').event(13, 'land', foot='r').cancel(16, 24, 'any')
+    m.event(4, 'evade', foot='l').event(13, 'land', foot='r').cancel(16, 24)
     return m.guard(24, travel=go)
 
 
@@ -102,7 +102,7 @@ def evade_left():
     m.k(16, sink=.36, pelvis=(4, 18, 0), chest=(20, 34, 0), tip_chest=(10, 6), tip_pelvis=(-4, 0), handR=(-.08, .46, -.26), legR=(-.12, -.42, -.56), flexR=30)
     m.k(20, sink=.20, weight=.55, pelvis=(-12, 8, 0), chest=(-14, 16, 0), tip_chest=(0, 0), tip_pelvis=(0, 0), handL=(.50, .22, -.18), handR=(-.24, .30, -.26),
         poseL='guard', poseR='guard_rear', gripL='soft', gripR='soft')
-    m.event(4, 'evade', foot='r').event(13, 'land', foot='l').cancel(17, 25, 'any')
+    m.event(4, 'evade', foot='r').event(13, 'land', foot='l').cancel(17, 25)
     return m.guard(25, side=go)
 
 
@@ -119,7 +119,7 @@ def evade_right():
     m.k(13, sink=.24, weight=1., pelvis=(-76, 16, 0), chest=(-62, 28, 0), legL=(.0, .44, -.66), legR=(.04, -.34, -.56), flexR=30, handR=(-.40, .02, -.36))
     m.k(16, sink=.28, pelvis=(-48, 8, 0), chest=(-34, 14, 0), legR=(.10, .22, -.60), flexR=0, handL=(.34, .34, -.02), handR=(-.44, .12, -.24))
     m.k(19, sink=.24, weight=.25, pelvis=(-24, 8, 0), chest=(-18, 14, 0), handL=(.42, .34, -.10), handR=(-.30, .28, -.20), elbowL=36, poseL='guard', gripL='soft')
-    m.event(4, 'evade', foot='r').event(13, 'land', foot='l').cancel(17, 26, 'any')
+    m.event(4, 'evade', foot='r').event(13, 'land', foot='l').cancel(17, 26)
     return m.guard(26, side=go)
 
 
@@ -139,7 +139,7 @@ def duck():
         gripR='soft')
     m.k(23, weight=.55, sink=.05, heelR=0)
     m.hold('R', 7, 9, (-.74, .10, .24), point=(-.35, .75, -.55), palm=(.1, -.3, -1), into=5, out=6)
-    m.event(5, 'duck').window('immune', 6, 16).cancel(17, 28, 'any').cost(8, .6)
+    m.event(5, 'duck').window('immune', 6, 16).cancel(17, 28).cost(8, .6)
     return m.guard(28)
 
 
@@ -169,13 +169,69 @@ def backflip():
     m.k(32, tumble=(0, -348, 0), pelvis=(-8, 14, 0), chest=(-10, 24, 0), handL=(.50, .30, -.04), handR=(-.48, .22, .02), look=(0, 4 + go, 1.3), poseL='balance', poseR='balance')
     m.k(36, tumble=(0, -360, 0), sink=.56, pelvis=(-14, 28, 0), chest=(-22, 50, 0), handL=(.48, .30, -.24), handR=(-.44, .10, -.34))
     m.k(40.5, sink=.18, look=(0, 4 + go, 1.6))
-    m.event(12, 'leap', foot='r').event(32, 'land', foot='l').window('immune', 8, 31).cancel(37, 44, 'any').cost(16, 1.4)
+    m.event(12, 'leap', foot='r').event(32, 'land', foot='l').window('immune', 8, 31).cancel(37, 44).cost(16, 1.4)
     return m.guard(44, travel=go).k(44, tumble=(0, -360, 0))
 
 
+# ------------------------------------------------------------------------------------------------------------ guards that are held
+def held(name, frames, title, **stance):
+    """A guard for as long as the button is down: a loop that stands on the feet of the shared guard, so that the game can fade into it and
+    out of it at any moment. The parries further down answer a blow that lands on it."""
+    m = Clip(name, frames, title, loop=True, start=stance)
+    m.blend = .1
+    return m.window('block', 1, frames).cancel(1, frames).cost(0, 0)
+
+
 def guard_earth():
+    """A wall: low over both feet, chin down behind crossed forearms, and a slow breath that only makes him heavier."""
+    m = held('Guard_Earth', 91, 'Earth guard', sink=.205, weight=.52, pelvis=(-12, 7, 0), chest=(-10, 17, 0), look=(0, 4, 1.42), nod=5, shrugL=7, shrugR=7,
+             handL=(-.05, .35, .12), handR=(.05, .29, .08), elbowL=30, elbowR=30, gripL='fist', gripR='fist',
+             poseL=((-.66, .34, .67), (-.36, -.92, .11)), poseR=((-.66, .34, .67), (-.36, -.92, .11))).flow(drag=8, alive=.6)
+    m.touch = True
+    m.wave('sink', .016, 2, .55).wave('chest', (0, 2.2, 0), 2, .50).wave('weight', .09, 1, .1).wave('pelvis', (2, 0, 1.2), 1, .05).wave('chest', (3, 0, -1.4), 1, .0)
+    for s, sg in (('L', 1), ('R', -1)):                           # the forearms push against each other, and give again
+        m.wave('hand' + s, (sg * .008, .012, .006), 2, .40).wave('shrug' + s, 3, 2, .45).wave('elbow' + s, 3, 2, .35)
+    return m
+
+
+def guard_water():
+    """Sits back on the rear leg and stirs: the front palm meets whatever comes, the rear one waits under the elbow to lead it past."""
+    m = held('Guard_Water', 97, 'Water guard', sink=.150, weight=.22, pelvis=(-30, 3, 0), chest=(-34, 6, 0), look=(0, 5, 1.55), heelL=8,
+             handL=(.19, .49, .10), handR=(-.06, .36, -.15), elbowL=36, elbowR=40, gripL='water', gripR='water',
+             poseL=((-.16, .50, .85), (-.42, .84, -.34)), poseR=((.06, .86, .50), (-.30, .34, .89))).flow(drag=26, alive=.8)
+    m.wave('weight', .14, 1, .0).wave('pelvis', (6, 0, 1.6), 1, -.03).wave('chest', (11, 0, -2), 1, -.09).wave('sink', .016, 2, .12)
+    for s, sg, ph in (('L', 1, .0), ('R', -1, .5)):               # both palms on one slow circle, half a turn apart
+        m.wave('hand' + s, (sg * .060, .016, 0), 1, ph - .12).wave('hand' + s, (0, .014, .052), 1, ph - .37).wave('elbow' + s, 7, 1, ph - .3)
+    return m.wave('curlL', .07, 1, .55).wave('curlR', .07, 1, .05)
+
+
+def guard_fire():
+    """A tight shell on the balls of the feet: both forearms up, the eyes between the fists, never two beats in one place."""
+    m = held('Guard_Fire', 61, 'Fire guard', sink=.120, weight=.46, lean=(0, .015), pelvis=(-20, 7, 0), chest=(-24, 19, 0), look=(0, 4.5, 1.50), nod=5, shrugL=9, shrugR=9,
+             handL=(.235, .330, .125), handR=(-.150, .265, .150), elbowL=22, elbowR=18, gripL='fist', gripR='fist',
+             poseL=((-.14, .22, .96), (-.86, -.46, -.10)), poseR=((-.12, .22, .96), (-.88, -.42, -.10))).flow(drag=10, alive=.8)
+    m.touch = True
+    hop = lambda u: np.abs(np.sin(np.pi * u)) ** 1.4 - .45        # quick at the ground, a little hang at the top
+    m.k(1, heelL=8, heelR=22).wave('heelL', 7, 5, -.02, hop).wave('heelR', 8, 5, .0, hop).wave('sink', -.022, 5, .0, hop)
+    m.wave('weight', .15, 1, .05).wave('pelvis', (5, 0, 2.2), 1, .0).wave('chest', (9, 0, 5.5), 1, -.05).wave('chest', (0, 1.6, 0), 2, .3)
+    return m.wave('handL', (.004, .010, .012), 5, -.20, hop).wave('handR', (.004, .010, .010), 5, -.26, hop).wave('elbowL', 3, 1, .2).wave('elbowR', 3, 1, .7)
+
+
+def guard_air():
+    """Turned side on and tall, there is hardly anything to hit: the front palm floats far out, the rear one circles behind it."""
+    m = held('Guard_Air', 91, 'Air guard', sink=.060, weight=.34, pelvis=(-40, -1, -1), chest=(-62, -4, -4), look=(0, 6, 1.66), nod=-1, heelL=22, heelR=8,
+             handL=(.11, .50, .13), handR=(-.02, .37, -.06), elbowL=42, elbowR=50, gripL='balance', gripR='balance',
+             poseL=((-.20, .42, .89), (-.62, .74, -.24)), poseR=((.10, .62, .78), (-.52, .70, -.48))).flow(drag=24, alive=.9)
+    m.wave('chest', (9, 0, 2.6), 1, -.05).wave('pelvis', (4, 0, -1.2), 1, .05).wave('weight', .08, 1, .2).wave('sink', .010, 2, .1).wave('heelL', 6, 1, .3)
+    for s, sg, ph in (('L', 1, .0), ('R', -1, .45)):              # a spiral that never quite closes
+        m.wave('hand' + s, (.045, 0, 0), 1, ph - .05).wave('hand' + s, (0, .020, .048), 1, ph - .30).wave('elbow' + s, 8, 1, ph + .1)
+    return m.wave('curlL', .06, 1, .1).wave('curlR', .06, 1, .6)
+
+
+# ------------------------------------------------------------------------------------------------------------ the answer to a blow on the guard
+def parry_earth():
     """Stamps into a horse stance behind crossed forearms, lets the blow run into the ground, then shoves it away with both arms."""
-    m = Clip('Guard_Earth', 38, 'Rooted cross block').flow(drag=8, alive=.6)
+    m = Clip('Parry_Earth', 38, 'Rooted parry').flow(drag=8, alive=.6)
     m.touch = True
     track(m, (9, .04, -.045), (12.5, .03, -.04), (15, .02, -.095), (18, .02, -.09), (22, .04, -.005), (26, .0, -.04), pull=400)
     m.step('L', 3, 8, (.41, .13, 16), lift=.12, heel=4, stamp=True).step('R', 7, 11, (-.38, -.17, -40), lift=.04, heel=8)
@@ -192,7 +248,7 @@ def guard_earth():
     m.k(25, weight=.35, sink=.21, handL=(.28, .47, .0), handR=(-.23, .49, -.04), nod=1.1)
     m.k(31, weight=.75, sink=.08, handL=(.42, .32, -.18), handR=(-.24, .26, -.24), elbowL=30, elbowR=35, gripL='soft', gripR='soft')
     m.jolt(13, 1.4).event(8, 'stamp', foot='l').event(13, 'block', at=(0, .45, 1.4)).event(22, 'push', hand='l')
-    return m.window('block', 9, 24).window('armor', 9, 20).cancel(25, 38, 'any').cost(8, .6).guard(38)
+    return m.window('block', 9, 24).window('armor', 9, 20).cancel(25, 38).cost(8, .6).guard(38)
 
 
 def parry_water():
@@ -210,13 +266,13 @@ def parry_water():
     m.k(30, weight=.55, sink=.12, heelL=0, pelvis=(-30, 3, 0), chest=(-46, 6, -1), look=(0, 4, 1.62), handL=(.26, .34, -.22), handR=(-.34, .30, .06), elbowR=56,
         poseL='down', poseR=((.10, .60, .80), (-.55, .80, -.15)))
     m.k(35, weight=.56, sink=.05, handL=(.36, .36, -.14), handR=(-.20, .38, -.12), elbowL=30, elbowR=38, poseL='guard', poseR='guard_rear')
-    m.event(10, 'catch', hand='l').event(20, 'lead', hand='r').window('block', 7, 24).cancel(24, 40, 'any').cost(8, .6)
+    m.event(10, 'catch', hand='l').event(20, 'lead', hand='r').window('block', 7, 24).cancel(24, 40).cost(8, .6)
     return m.guard(40)
 
 
-def guard_fire():
+def parry_fire():
     """Fists cross low, then both forearms snap outward and split the blow; before it is over the left shoulder drives in."""
-    m, go = Clip('Guard_Fire', 34, 'Splitting block').flow(drag=12, alive=.6), .45
+    m, go = Clip('Parry_Fire', 34, 'Splitting parry').flow(drag=12, alive=.6), .45
     m.touch = True
     m.step('L', 2, 7, (.24, .26, -2), lift=.06, heel=-8).step('L', 12, 17, m.home('L', (0, go)), lift=.05, heel=-8).step('R', 17, 24, m.home('R', (0, go)), lift=.05, heel=18)
     snap = ((.10, .28, .95), (-.35, -.90, .22))
@@ -233,7 +289,7 @@ def guard_fire():
     m.k(26, weight=.5, sink=.07, heelR=0, shrugL=0, tip_chest=(0, 0), tip_pelvis=(0, 0), handL=(.34, .36, -.08), handR=(-.20, .32, -.14), gripL='soft', gripR='soft', poseL='guard',
         poseR='guard_rear')
     m.event(8, 'block', at=(0, .45, 1.45)).event(17, 'bump', bone='upperarm_l').hit(17, 19, 'upperarm_l', size=.4, damage=8, push=.6, label='shoulder')
-    return m.window('block', 6, 16).window('armor', 6, 18).cancel(20, 34, 'any').cost(8, .6).guard(34, travel=go)
+    return m.window('block', 6, 16).window('armor', 6, 18).cancel(20, 34).cost(8, .6).guard(34, travel=go)
 
 
 def parry_air():
@@ -250,7 +306,7 @@ def parry_air():
     m.k(23, weight=.46, sink=.04, heelL=8, heelR=6, pelvis=(-36, 1, 0), chest=(-50, 2, -2), handL=(.24, .32, -.30), handR=(-.44, .34, .06), elbowL=30, elbowR=58,
         poseL='scoop', poseR=((.65, .55, .50), (.0, .75, -.60)))
     m.k(28, weight=.5, heelL=0, heelR=0, sink=.02, handL=(.38, .36, -.16), handR=(-.26, .32, -.12), elbowL=30, elbowR=38, poseL='guard', poseR='guard_rear')
-    m.event(9, 'parry', hand='l').event(14, 'spiral', hand='r').window('block', 6, 20).cancel(20, 34, 'any').cost(8, .6)
+    m.event(9, 'parry', hand='l').event(14, 'spiral', hand='r').window('block', 6, 20).cancel(20, 34).cost(8, .6)
     return m.guard(34)
 
 
@@ -258,7 +314,7 @@ def struck(name, title, frames, speed, cooldown=0.):
     """A hit reaction: no wind-up at all, the body already moves with the blow on frame 1 and the player gets control back late."""
     m = at_once(Clip(name, frames, title).flow(drag=24, alive=.4), speed)
     m.grounded, m.blend = False, .04
-    return m.event(1, 'hurt').cancel(frames - 7, frames, 'any').cost(0, cooldown)
+    return m.event(1, 'hurt').cancel(frames - 7, frames).cost(0, cooldown)
 
 
 def hit_front():
@@ -369,7 +425,7 @@ def knockdown():
     m.k(46, gripL='soft', gripR='soft')
     m.k(39, legL=(.12, -.02, -.91), flexL=30).k(41, legL=(.12, .02, -.90)).k(43.5, legL=(.12, -.02, -.91), flexL=40)
     m.k(62, tumble=(9, -87.5, 0), hips=(.03, -1.58, .1), head=(12, -20, 3))
-    m.event(1, 'hurt').event(17, 'fall', at=(0, -1.4, 0)).event(20, 'slam', at=(0, -1.8, 0)).window('immune', 1, 62).cancel(40, 62, 'any').cost(0, 0)
+    m.event(1, 'hurt').event(17, 'fall', at=(0, -1.4, 0)).event(20, 'slam', at=(0, -1.8, 0)).window('immune', 1, 62).cancel(40, 62).cost(0, 0)
     return m
 
 
@@ -395,7 +451,7 @@ def kip_up():
     m.k(28.5, tumble=(0, 0, 0), sink=.54, weight=.52, pelvis=(-10, 30, 0), chest=(-14, 50, 0), handL=(.38, .44, -.12), handR=(-.36, .34, -.18), heelL=16, heelR=24)
     m.k(33.5, sink=.24, heelL=0, heelR=0, weight=.7, chest=(-22, 24, 0), pelvis=(-16, 10, 0), look=(0, 4, 1.5))
     m.step('R', 32, 37, m.home('R'), lift=.03, heel=10).step('L', 35, 40, m.home('L'), lift=.02, heel=8)
-    m.event(13, 'leap', foot='l').event(25, 'land', foot='l').window('immune', 1, 27).cancel(32, 42, 'any').cost(10, 0)
+    m.event(13, 'leap', foot='l').event(25, 'land', foot='l').window('immune', 1, 27).cancel(32, 42).cost(10, 0)
     return m.guard(42)
 
 
@@ -426,7 +482,7 @@ def break_free():
     m.add('handL', lambda f: shake(f, 1) * .007).add('handR', lambda f: shake(f, 2.4) * .007)
     m.jolt(6, .5).jolt(16, .8).jolt(30, 1.3)
     m.event(1, 'shell').event(6, 'crack').event(16, 'crack').event(26, 'burst').hit(26, 28, (0, 0, 1.2), size=2., damage=12, push=1.5)
-    return m.window('immune', 1, 26).cancel(38, 54, 'any').cost(0, 0).guard(54)
+    return m.window('immune', 1, 26).cancel(38, 54).cost(0, 0).guard(54)
 
 
 def stamina_recover():
@@ -447,11 +503,12 @@ def stamina_recover():
     m.k(77.5, handR=(.06, .22, .13), elbowR=84, poseR=wipe, gripR='soft', look=(.5, 4, 1.4))
     m.k(83, sink=.05, handR=(-.16, .20, .12), elbowR=92, poseR=wipe, chest=(-26, 10, 0), pelvis=(-18, 4, 0), nod=1.1, look=(-.3, 4, 1.6))
     m.k(87.5, handR=(-.36, .30, -.08), elbowR=50, poseR='guard_rear', look=(0, 4, 1.62))
-    m.event(14, 'rest').event(22, 'breath').event(40, 'breath').event(58, 'breath').cost(-35, 0).cancel(20, 98, 'any')
+    m.event(14, 'rest').event(22, 'breath').event(40, 'breath').event(58, 'breath').cost(-35, 0).cancel(20, 98)
     return m.guard(98)
 
 
 CLIPS = {'Dodge_Torso_Spin': dodge_torso_spin, 'Evade_Forward': evade_forward, 'Evade_Back': evade_back, 'Evade_Left': evade_left, 'Evade_Right': evade_right,
-         'Duck': duck, 'Backflip': backflip, 'Guard_Earth': guard_earth, 'Parry_Water': parry_water, 'Guard_Fire': guard_fire, 'Parry_Air': parry_air,
+         'Duck': duck, 'Backflip': backflip, 'Guard_Earth': guard_earth, 'Guard_Water': guard_water, 'Guard_Fire': guard_fire, 'Guard_Air': guard_air,
          'Hit_Front': hit_front, 'Hit_Back': hit_back, 'Hit_Left': hit_left, 'Hit_Right': hit_right, 'Knockback': knockback, 'Knockdown': knockdown,
-         'Kip_Up': kip_up, 'Break_Free': break_free, 'Stamina_Recover': stamina_recover}
+         'Kip_Up': kip_up, 'Break_Free': break_free, 'Stamina_Recover': stamina_recover,
+         'Parry_Earth': parry_earth, 'Parry_Water': parry_water, 'Parry_Fire': parry_fire, 'Parry_Air': parry_air}

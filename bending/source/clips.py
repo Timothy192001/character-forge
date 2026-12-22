@@ -30,7 +30,8 @@ def module(pack):
 
 def find(name):
     """The function that makes a clip, by its name."""
-    for pack in ([catalog.PACK_OF[name]] if name in catalog.PACK_OF else ['game', '_examples', '_tests', *catalog.PACKS]):
+    home = catalog.source_of(name)
+    for pack in ([home] if home else ['_examples', '_tests', 'game', *catalog.PACKS]):
         try:
             table = module(pack).CLIPS
         except ModuleNotFoundError as e:
