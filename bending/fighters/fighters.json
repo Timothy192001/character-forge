@@ -1,0 +1,9 @@
+{
+  "fighters": {
+    "stone": {"title": "Stone", "element": "stone", "file": "fighters/stone.glb", "scale": 1.0909, "height": 1.9267, "eye_height": 1.8077, "triangles": 47639, "materials": 9, "parts": ["Skin", "Eyes", "Hair", "Brows", "Lashes", "Boots", "Wraps", "Sash", "Belt", "BeltBuckle", "Strap", "StrapBuckle", "Trousers", "Tunic", "TunicTrim", "Coat", "CoatTrim", "Hood", "HoodTrim"], "bytes": 7753896},
+    "earth": {"title": "Earth", "element": "earth", "file": "fighters/earth.glb", "scale": 1.06, "height": 1.8805, "eye_height": 1.7605, "triangles": 26890, "materials": 4, "parts": ["Skin", "Eyes", "Hair", "Brows", "Lashes", "Suit"], "bytes": 2609004},
+    "water": {"title": "Water", "element": "water", "file": "fighters/water.glb", "scale": 0.955, "height": 1.7168, "eye_height": 1.6068, "triangles": 27056, "materials": 4, "parts": ["Skin", "Eyes", "Hair", "Brows", "Lashes", "Suit"], "bytes": 2442160},
+    "fire": {"title": "Fire", "element": "fire", "file": "fighters/fire.glb", "scale": 1.01, "height": 1.7911, "eye_height": 1.68, "triangles": 27650, "materials": 4, "parts": ["Skin", "Eyes", "Hair", "Brows", "Lashes", "Suit"], "bytes": 2583328},
+    "air": {"title": "Air", "element": "air", "file": "fighters/air.glb", "scale": 0.97, "height": 1.7431, "eye_height": 1.6293, "triangles": 27650, "materials": 4, "parts": ["Skin", "Eyes", "Hair", "Brows", "Lashes", "Suit"], "bytes": 2453128}
+  }
+}

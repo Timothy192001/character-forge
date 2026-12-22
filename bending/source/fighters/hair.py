@@ -1,4 +1,4 @@
-"""Hair, brows, lashes and beard: thin sheets and cards that carry painted strands (one alpha-tested material for all of it).
+"""Hair, brows and lashes: thin sheets and cards that carry painted strands (one alpha-tested material for all of it).
 
 Every hairstyle starts with `sheet`s: smooth covers that follow the skull a few millimetres above it, laid along the way the hair is
 combed, so the strands of the picture run where real strands would. Their edges thin out into single hairs over a scalp that is
@@ -10,12 +10,13 @@ import os
 import tempfile
 
 import numpy as np
+from PIL import Image
 
 import body as human
 from body import N, base_mesh, step, unit, unpose
 from head import rims
 from parts import Material, Part, vertex_normals
-from skin import blur, brow_middle, flood, hairline, layout, linear, srgb
+from skin import blur, brow_middle, flood, hairline, hidden_from_sky, layout, linear, srgb
 
 SIZE = 1024
 ROWS = {'long': (0, 320), 'tier': (320, 496), 'cards': (496, 736), 'fuzz': (736, 864), 'small': (864, 1024)}   # pixel rows of the picture's parts
@@ -53,8 +54,11 @@ def picture(colour, seed):
     rng = np.random.default_rng(seed)
     light, alpha = np.zeros((SIZE, SIZE)), np.zeros((SIZE, SIZE))
     a, b = ROWS['long']
-    light[a:b], cover = strands(b - a, SIZE, 400, seed, start=(-.03, .10), end=(1.1, 1.2), thick=(1., 1.1), wave=1.1, layers=4, point=.12)
-    alpha[a:b] = np.maximum(cover, step(((np.arange(b - a) + .5)[:, None] / (b - a) - .13) / .10))   # single hairs at the hairline, closed behind it
+    y = (np.arange(b - a) + .5)[:, None] / (b - a)
+    thick, cover = strands(b - a, SIZE, 400, seed, start=(-.02, .12), end=(1.1, 1.2), thick=(1., 1.1), wave=1.1, layers=4, point=.10)
+    fine, single = strands(b - a, SIZE, 420, seed + 1, start=(-.02, .10), end=(.10, .30), thick=(.62, .3), wave=1.1, layers=2, point=.03)
+    light[a:b] = np.where(cover > single, thick, fine)
+    alpha[a:b] = np.maximum(np.maximum(cover, single), step((y - .10) / .08))              # single hairs at the hairline, closed behind it
     a, b = ROWS['tier']
     light[a:b], alpha[a:b] = strands(b - a, SIZE, 380, seed + 5, start=(-.1, .02), end=(.62, 1.04), thick=(1.05, .22), wave=1.2, layers=4)
     a, b = ROWS['cards']
@@ -78,7 +82,7 @@ def picture(colour, seed):
 
 
 def small_cards(h, seed):
-    """Lower right part of the picture. Rows: brow (left half), upper lashes (right half); lower lashes and beard tufts below."""
+    """Lower right part of the picture. Rows: brow (left half), upper lashes (right half); lower lashes below."""
     rng = np.random.default_rng(seed)
     light, alpha = np.zeros((h, SIZE)), np.zeros((h, SIZE))
 
@@ -94,13 +98,13 @@ def small_cards(h, seed):
                     alpha[jj, ii % SIZE] = max(alpha[jj, ii % SIZE], a)
                     if a > .3:
                         light[jj, ii % SIZE] = tone
-    for _ in range(130):                                          # brow: 512 x 96, from the nose (left) to the temple
-        u = rng.random() ** .9
-        half = np.interp(u, [0, .15, .4, .7, 1], [24, 30, 28, 20, 6])
+    for _ in range(120):                                          # brow: 512 x 96, from the nose (left) to the temple
+        u = rng.beta(1.25, 1.7)
+        half = np.interp(u, [0, .15, .4, .7, 1], [24, 30, 28, 18, 5])
         v = rng.uniform(-1, 1)
         up = np.interp(u, [0, .15, .4, .7, 1], [1.2, .75, .3, -.05, -.35]) - .45 * v * (u < .8)
-        d = rng.uniform(34, 52)
-        stroke(14 + u * 440, 50 + v * half * .75, d / np.hypot(1, up), -d * up / np.hypot(1, up), rng.normal(0, .12), rng.uniform(.8, 1.3), tone=rng.normal(0, .15))
+        d = rng.uniform(.75, 1.15) * np.interp(u, [0, .3, .7, 1], [44, 48, 38, 20])
+        stroke(14 + u * 410, 50 + v * half * .75, d / np.hypot(1, up), -d * up / np.hypot(1, up), rng.normal(0, .12), rng.uniform(.65, 1.15), tone=rng.normal(.12, .15))
     y, x = np.mgrid[:h, 512:SIZE] + .5
     for up, root, long, count in ((True, 92, 84, 30), (False, 100, 50, 24)):        # lashes: 512 wide; bunches that join to a dark line at the lid
         t = (root - y if up else y - root) / long
@@ -224,12 +228,13 @@ class Pile:
         self.tris.append(t + self.count)
         self.count += len(q)
 
-    def part(self, person, name, kind='hair'):
+    def part(self, person, name, occluders):
         points, normals, uv, tris = (np.concatenate(a) for a in (self.points, self.normals, self.uv, self.tris))
         joints, weights = np.zeros((len(points), 4), np.uint8), np.zeros((len(points), 4))
         joints[:, 0], weights[:, 0] = N['Head'], 1
         rest, turned = unpose(points, joints, weights, person.design_world, normals)
-        return Part(name, rest, tris, joints, weights, 'hair', uv=uv, normals=turned, kind=kind)
+        light = 1 - hidden_from_sky(points, normals, [(person.design, person.tris), *occluders])
+        return Part(name, rest, tris, joints, weights, 'hair', uv=uv, normals=turned, uv1=np.c_[light * .98 + .01, np.full(len(light), .5)], kind='hair')
 
 
 def rows(part, share):
@@ -238,7 +243,7 @@ def rows(part, share):
     return (a + 1 + np.asarray(share, float) * (b - a - 2)) / SIZE
 
 
-def combed(pile, skull, pole, lift=.005, around=44, along=9, wide=.24, sweep=0.):
+def combed(pile, skull, pole, lift=.005, around=44, along=9, wide=.24):
     """Long hair combed from the whole hairline to one point, where it is tied."""
     turn = np.linspace(-180, 180, around + 1)
     start = skull.hairline(turn, -.02)
@@ -251,22 +256,26 @@ def combed(pile, skull, pole, lift=.005, around=44, along=9, wide=.24, sweep=0.)
     pile.sheet(p, np.stack([u, np.broadcast_to(rows('long', t), u.shape)], -1), way)
 
 
-def tiers(pile, skull, whorl, length, lift, count=9, around=40, wide=.24, first=.04, seed=0, low=.0015):
-    """Short hair in rings from the whorl to the hairline, each overlapping the next like roof tiles."""
+def tiers(pile, skull, whorl, length, lift, count=9, around=40, wide=.24, first=.04, seed=0, low=.0015, sweep=0., quiff=0.):
+    """Short hair in rings from the whorl to the hairline, each overlapping the next like roof tiles. Neighbouring strands keep together in
+    clumps of uneven length. sweep: degrees by which the hair over the forehead is brushed to one side; quiff: metres it stands up there."""
     rng = np.random.default_rng(seed)
     turn = np.linspace(-180, 180, around + 1)
+    ahead = np.exp(-(turn / 62) ** 4)
     end = skull.hairline(turn)
     whorl = np.broadcast_to(whorl, end.shape)
     arc = np.arccos(np.clip((end * whorl).sum(1), -1, 1)) * skull.radius(end)
-    ring = np.r_[1 - (1 - np.linspace(first, 1, count)) ** 1.0]
-    for k, r in enumerate(ring):
+    aside = [skull.hairline((turn + sweep * ahead * k + 180) % 360 - 180) for k in (0, .5, 1)]
+    for k, r in enumerate(np.linspace(first, 1, count)):
+        late = np.interp(k / (count - 1), [0, .6, 1], [0, .3, 1]) * ahead
+        clump = rng.normal(0, 1, around)
+        clump = (clump + .7 * np.roll(clump, 1)) / 1.22
+        clump = np.r_[clump, clump[0]] * (.14 + .16 * late)
         root = r - .5 * length / arc.mean() * (k == count - 1)
-        reach = np.clip(length / arc, 0, .6) * np.interp(k / (count - 1), [0, .8, 1], [1, 1, .55])
-        jitter = np.r_[rng.normal(0, .10, around), 0]
-        jitter[-1] = jitter[0]
-        t = np.stack([np.full(around + 1, root), root + reach * .5, root + reach * (1 + jitter)])
-        way = np.stack([between(whorl, end, x[:, None]) for x in t])
-        up = np.stack([np.full(around + 1, low), low + .75 * lift * (1 + jitter), low + lift * (1 + 1.5 * jitter)])
+        reach = np.clip(length / arc, 0, .6) * (np.interp(k / (count - 1), [0, .8, 1], [1, 1, .55]) + .25 * late * (k == count - 1)) * (1 + clump)
+        t = np.stack([np.full(around + 1, root), root + reach * .5, root + reach])
+        way = np.stack([between(whorl, e, x[:, None]) for e, x in zip(aside, t)])
+        up = np.stack([np.full(around + 1, low), low + .8 * lift * (1 + clump) + .8 * quiff * late, low + lift * (1 + 1.5 * clump) + quiff * late * (1 - .5 * (k == count - 1))])
         p = skull.place(way, up)
         edge = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p[1], axis=0), axis=1))]
         u = np.broadcast_to(np.maximum(np.round(edge[-1] / wide * 4), 1) / 4 * edge / max(edge[-1], 1e-6) + rng.random(), way.shape[:2])
@@ -371,8 +380,8 @@ def on_face(person, places):
 
 def brows(pile, person, width=1., arch=.4):
     """One curved card per eyebrow just above the painted one, with single hairs that stand off the skin."""
-    place = np.linspace(4, 500, 10)
-    x = .105 + (place - 14) / 440 * .425
+    place = np.linspace(4, 480, 10)
+    x = .105 + (place - 14) / 440 * .415
     top = ROWS['small'][0]
     for sg in (1, -1):
         grid, uv, soft = [], [], []
@@ -412,71 +421,49 @@ def lashes(pile, person, upper=.0085, lower=.0042):
             pile.sheet(np.array(grid), np.array(uv), soft)
 
 
-def beard(pile, person, roots, length, wide=.009, seed=0, lift=.003):
-    """Short cards for a chin beard and moustache. roots: [(x, y), ...] on the neutral face; both sides are filled."""
-    rng = np.random.default_rng(seed)
-    spots = np.array([(s * x, y) for x, y in roots for s in ((1, -1) if x > .01 else (1,))]) + rng.normal(0, .006, (sum(2 if r[0] > .01 else 1 for r in roots), 2))
-    p, n = on_face(person, spots)
-    for q, m, (x, y) in zip(p, n, spots):
-        lip = y > 6.62
-        way = unit(np.array([np.sign(x) * (.55 + abs(x)) if lip else -.35 * x, -1., .15 if lip else .25]))
-        way = unit(way - (way @ m) * m * .8)
-        side = unit(np.cross(way, m)) * wide * rng.uniform(.8, 1.2) / 2
-        long = length * (.62 if lip else 1.) * rng.uniform(.8, 1.2)
-        t = np.array([0, .5, 1])[:, None]
-        line = q + way * long * t + m * (.0004 + lift * np.sin(np.pi * t * .8))
-        k = rng.integers(1, 5)
-        u = np.array([k * CARD + 3, (k + 1) * CARD - 3]) / SIZE
-        uv = np.stack([np.broadcast_to(u, (3, 2)), np.broadcast_to(rows('cards', .25 + .75 * t), (3, 2))], -1)
-        pile.sheet(np.stack([line - side, line + side], 1), uv, np.tile(m, (3, 2, 1)))
-
-
 # ------------------------------------------------------------------------------------------------ a whole head of hair
 
-def build(person, look, skin=None):
-    """-> ([Part], {name: Material}). look: the recipe's `hair` settings; skin: its `skin` settings, for the shape of the brows."""
-    look = dict(style='crop', colour=(28, 22, 19), length=.03, lift=.006, seed=1, lashes=(.0075, .0036), beard=0., strands=0) | look
-    skin, top = skin or {}, Pile()
+def build(person, look, skin=None, occluders=()):
+    """-> ([Part], {name: Material}). look: the recipe's `hair` settings; skin: its `skin` settings, for the shape of the brows and the
+    hairline; occluders: [(points, tris)] of the clothes in the design pose, a hood above all, that keep light off the hair."""
+    look = dict(style='crop', colour=(28, 22, 19), length=.03, lift=.006, seed=1, lashes=(.0075, .0036), strands=0, sweep=0., quiff=0.) | look
+    skin, top, face, lids = skin or {}, Pile(), Pile(), Pile()
     skull = Skull(person, skin.get('recede', 0.))
     whorl = skull.spot([180], 8.32)[0]
     if look['style'] == 'crop':
-        shells(top, skull, whorl, (.0018, .0036, .0052))
+        shells(top, skull, whorl, (.0016, .0034))
     elif look['style'] == 'short':
         combed(top, skull, whorl, lift=.0022, around=36, along=6)
-        tiers(top, skull, whorl, look['length'], look['lift'], seed=look['seed'])
+        tiers(top, skull, whorl, look['length'], look['lift'], seed=look['seed'], sweep=look['sweep'], quiff=look['quiff'])
     elif look['style'] == 'bun':
         pole = skull.spot([180], 8.12)[0]
         combed(top, skull, pole, lift=look['lift'])
         bun(top, skull, pole, seed=look['seed'])
-    elif look['style'] == 'parted':
+    else:                                                         # back or parted: gathered at the nape, flat enough for a hood
         pole = skull.spot([180], 6.95)[0]
-        parted(top, skull, pole, lift=look['lift'])
+        (parted if look['style'] == 'parted' else combed)(top, skull, pole, lift=look['lift'])
         bun(top, skull, pole, wide=.034, high=.009, seed=look['seed'])
     rng = np.random.default_rng(look['seed'])
-    for sg in (1, -1):                                            # a few loose strands in front of the ears
+    for sg in (1, -1) if look['strands'] else ():                 # a few loose strands in front of the ears
         n = look['strands']
-        if n:
-            roots = skull.hairline(sg * rng.uniform(46, 62, n), .02)
-            cards(top, skull, roots, unit(np.array([sg * .10, -1., .10]) + rng.normal(0, .05, (n, 3))), .085, .008, .006, look['seed'] + 2 + sg, 5, (5, 8), .1)
-    parts = [top.part(person, 'Hair')]
-    face = Pile()
+        cards(top, skull, skull.hairline(sg * rng.uniform(46, 62, n), .02), unit(np.array([sg * .10, -1., .10]) + rng.normal(0, .05, (n, 3))),
+              .085, .008, .006, look['seed'] + 2 + sg, 5, (5, 8), .1)
     brows(face, person, skin.get('brow_width', 1.), skin.get('brow_arch', .4))
-    parts.append(face.part(person, 'Brows'))
-    face = Pile()
-    lashes(face, person, *look['lashes'])
-    parts.append(face.part(person, 'Lashes'))
-    if look['beard']:
-        face = Pile()
-        spots = [(x, y) for y in (6.755, 6.735) for x in (.03, .07, .11, .155, .20)] + [(x, y) for y in (6.455, 6.41, 6.36, 6.31, 6.27) for x in (0., .035, .07, .105, .14)]
-        beard(face, person, spots, look['beard'], seed=look['seed'] + 5)
-        parts.append(face.part(person, 'Beard'))
-    return parts, {'hair': material(look['colour'], look['seed'])}
+    lashes(lids, person, *look['lashes'])
+    return [pile.part(person, name, occluders) for name, pile in (('Hair', top), ('Brows', face), ('Lashes', lids))], {'hair': material(look['colour'], look['seed'])}
 
 
 def material(colour, seed):
-    from PIL import Image
+    """One picture with see-through places, and a small one for gloss: its rows are those of the hair picture (curls are matt, strands
+    shine a little), its red channel is a ramp from dark to light in which every point looks up how much of the sky it sees."""
     picked = Image.fromarray(picture(colour, seed)).quantize(256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
     file = os.path.join(tempfile.gettempdir(), f'forge_hair_{os.getpid()}_{seed}.png')
     picked.save(file, optimize=True)                              # a palette picture is a quarter of the size
-    shine = {'KHR_materials_anisotropy': {'anisotropyStrength': .55, 'anisotropyRotation': 0.}, 'KHR_materials_specular': {'specularFactor': .6}}
-    return Material(color=file, roughness=.52, alpha='MASK', cutoff=CUTOFF, double=True, extensions=shine)
+    gloss = np.zeros((256, 256, 3), np.uint8)
+    gloss[..., 0] = np.arange(256)
+    gloss[..., 1] = 150
+    for name, rough in (('fuzz', 240), ('small', 190)):
+        gloss[ROWS[name][0] // 4:ROWS[name][1] // 4, :, 1] = rough
+    shine = {'KHR_materials_anisotropy': {'anisotropyStrength': .4, 'anisotropyRotation': 0.},
+             'KHR_materials_specular': {'specularFactor': .45, 'specularColorFactor': [.8, .7, .62]}}
+    return Material(color=file, orm=gloss, occlusion=True, occlusion_uv=1, alpha='MASK', cutoff=CUTOFF, double=True, extensions=shine, quality=95)

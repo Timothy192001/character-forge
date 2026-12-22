@@ -34,18 +34,9 @@ def rims():
     return out
 
 
-def balls(person):
-    """Centre and radius of both eyeballs in the design pose: MakeHuman's own, moved up or down until the lower lid just touches the iris
-    (nobody shows white below it at rest) and sized to touch the lids from behind."""
-    middle = {s: person.landmarks[f'eye_{s}'] for s in 'lr'}
-    below = np.mean([person.design[rims()[s]][:, 1].min() - middle[s][1] for s in 'lr'])
-    shift = np.array([0, np.clip(below + IRIS - .0004, -.0018, .0018), 0])
-    return {s: (m + shift, np.percentile(np.linalg.norm(person.design[rims()[s]] - m - shift, axis=1), 35)) for s, m in middle.items()}
-
-
-def lid_lines(person, s):
-    """The upper and lower edge of the eye opening seen from the front: two functions of x (metres from the pupil, + is outwards)."""
-    middle, _ = balls(person)[s]
+def lid_lines(person, s, middle):
+    """The upper and lower edge of the eye opening seen from the front: two functions of x (metres from the pupil, + is outwards), and
+    the x of both corners."""
     d = (person.design[rims()[s]] - middle) * [1 if s == 'l' else -1, 1, 1]
     inner, outer = d[:, 0].argmin(), d[:, 0].argmax()
     level = lambda x: np.interp(x, sorted((d[inner, 0], d[outer, 0])), (d[inner, 1], d[outer, 1]))
@@ -56,9 +47,19 @@ def lid_lines(person, s):
     return (lambda x: np.interp(x, up[:, 0], up[:, 1])), (lambda x: np.interp(x, low[:, 0], low[:, 1])), (ends[0, 0], ends[1, 0])
 
 
+def balls(person):
+    """Centre and radius of both eyeballs in the design pose: MakeHuman's own, moved up or down until the pupil sits a little above the
+    middle of the opening, as in a calm look straight ahead, and sized to touch the lids from behind."""
+    middle = {s: person.landmarks[f'eye_{s}'] for s in 'lr'}
+    up, low = np.mean([[line(0) for line in lid_lines(person, s, middle[s])[:2]] for s in 'lr'], 0)
+    shift = np.array([0, np.clip(up - .42 * (up - low), -.002, .002), 0])
+    return {s: (m + shift, np.percentile(np.linalg.norm(person.design[rims()[s]] - m - shift, axis=1), 35)) for s, m in middle.items()}
+
+
 def paint(person, look):
     """Colour and normal map of an eye, seen from the front (x outwards): one picture, the right eye wears it mirrored."""
-    radius = np.mean([r for _, r in balls(person).values()])
+    eyes = balls(person)
+    radius = np.mean([r for _, r in eyes.values()])
     half = radius * np.sin(REACH)
     y, x = (np.mgrid[:SIZE, :SIZE] + .5) / SIZE * 2 - 1
     x, y = x * half, -y * half
@@ -89,7 +90,7 @@ def paint(person, look):
     colour = white * (1 - inside) + iris * inside
 
     # the lids' shadow, soft and deep above, thin below, closed in the corners
-    lines_ = [lid_lines(person, s) for s in 'lr']
+    lines_ = [lid_lines(person, s, eyes[s][0]) for s in 'lr']
     top, low = (np.mean([l[k](x) for l in lines_], 0) for k in (0, 1))
     ends = np.mean([l[2] for l in lines_], 0)
     shade = 1.25 * np.exp(-(np.clip(top - y, 0, None) / .0036) ** 1.5) + .5 * np.exp(-np.clip(y - low, 0, None) / .0012)

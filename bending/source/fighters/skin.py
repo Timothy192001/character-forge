@@ -8,14 +8,18 @@ is a pit, a freckle is not.
 
 Pictures: colour (occlusion tinted red, as light bleeds through skin), normal map, and occlusion / roughness.
 """
+import hashlib
+import json
 import os
+import tempfile
 from functools import lru_cache
 
 import numpy as np
 
 import body as human
-from body import SKIN, base_mesh, step, unit
-from parts import Material, vertex_normals
+from body import N, SKIN, base_mesh, step, unit
+from parts import Material, Part, vertex_normals
+from thin import bent, thin
 
 SIZE = 2048
 SKINS = os.path.join(human.rig.ROOT, 'assets', 'makehuman', 'system', 'skins')
@@ -354,15 +358,16 @@ def hair_zone(Q, wobble=0., recede=0.):
     return step((Q[:, 1] - hairline(around(Q), recede) + wobble) / .2 + .25)
 
 
-def sideburn_zone(Q, long=6.98):
-    a = around(Q)
-    return step((a - 60) / 6) * step((77 - a) / 5) * step((7.56 - Q[:, 1]) / .1) * step((Q[:, 1] - long) / .16)
+def sideburn_zone(Q, wobble=0., low=6.95):
+    """In front of the ear: as wide as the hair above, narrower and thinner towards the beard."""
+    a, down = around(Q) + 60 * wobble, np.clip((7.52 - Q[:, 1]) / (7.52 - low), 0, 1)
+    return step((a - 53 - 14 * down) / 9) * step((80 - 3 * down - a) / 6) * step((7.66 - Q[:, 1]) / .12) * step((1.06 - down + 2 * wobble) / .55)
 
 
 def beard_zone(Q, wobble=0.):
     """Where a beard grows: cheeks below a line from the sideburn to the mouth, moustache, chin, down to the throat; not on the lips."""
     a, y = around(Q), Q[:, 1]
-    zone = step((np.interp(a, *CHEEK_LINE.T) - y + wobble) / .16 + .3) * step((y - np.interp(a, *JAW_LINE.T) + wobble) / .14 + .4) * step((92 - a) / 16)
+    zone = step((np.interp(a, *CHEEK_LINE.T) - y + wobble) / .20 + .3) * step((y - np.interp(a, *JAW_LINE.T) + wobble) / .14 + .4) * step((92 - a) / 16)
     bare = np.exp(-((np.abs(Q[:, 0]) - .13) / .06) ** 2 - ((y - 6.44) / .045) ** 2) * .8           # the bald spots beside the soul patch
     return zone * (1 - lips(Q, .02)) * (1 - bare) * (1 - .55 * np.exp(-(Q[:, 0] / .025) ** 2) * (y > 6.68))
 
@@ -424,10 +429,10 @@ WRINKLES = {                                                      # places on th
     'cheek fold': ([[(s * .188, 6.95), (s * .232, 6.87), (s * .282, 6.77), (s * .315, 6.67), (s * .325, 6.6)] for s in (-1, 1)], 1.6, .26),
     'chin': ([[(-.13, 6.44), (-.06, 6.425), (.05, 6.423), (.12, 6.435)]], 1.4, .12),
 }
-BROW_AT = np.array([.105, .15, .22, .30, .38, .45, .53])          # the eyebrow from the nose outwards: distance from the middle of the face,
+BROW_AT = np.array([.105, .15, .22, .30, .38, .45, .52])          # the eyebrow from the nose outwards: distance from the middle of the face,
 BROW_FLAT = np.array([7.424, 7.436, 7.450, 7.458, 7.453, 7.437, 7.408])   # height of a straight, low brow,
 BROW_ARCH = np.array([.000, .006, .020, .034, .036, .024, -.004])         # what an arched one has more,
-BROW_WIDTH = np.array([.024, .034, .038, .036, .030, .021, .008])         # and half its width
+BROW_WIDTH = np.array([.024, .034, .038, .036, .030, .020, .007])         # and half its width
 
 
 def strokes(c, density, way, length, seed, strength=1., bend=0., loose=.16):
@@ -464,7 +469,7 @@ def brow_zone(Q, width=1., arch=.4, wobble=0.):
     """0..1 inside the eyebrows, and how far along them (0 at the nose, 1 at the temple)."""
     x = np.abs(Q[:, 0]) + wobble
     d = np.abs(Q[:, 1] - brow_middle(x, arch)) / np.maximum(np.interp(x, BROW_AT, BROW_WIDTH) * width, 1e-3)
-    return step((1.25 - d) / .7) * step((x - .095) / .03) * step((.55 - x) / .04) * (Q[:, 2] > .9), np.clip((x - .105) / .425, 0, 1)
+    return step((1.25 - d) / .7) * step((x - .095) / .03) * step((.53 - x) / .09) * (Q[:, 2] > .9), np.clip((x - .105) / .415, 0, 1)
 
 
 def hand_marks(c):
@@ -512,7 +517,7 @@ def hand_marks(c):
 
 def paint(person, look, hidden, hair=(30, 24, 21)):
     """The three pictures of a person's skin. look: the recipe's `skin` settings; hidden: per skin point how much of the sky is covered."""
-    look = dict(photo='middleage_caucasian_male', tone=(190, 145, 120), lips=(150, 95, 85), red=1., brown=1., age=.4, tired=.3, pores=1., shadow=0., stubble=0., stubble_length=1.4, chin=1., cheek=1., sideburns=0., recede=0., roots=0., roots_way=1.,
+    look = dict(photo='middleage_caucasian_male', tone=(190, 145, 120), lips=(150, 95, 85), red=1., brown=1., age=.4, tired=.3, pores=1., shadow=0., stubble=0., stubble_length=1.4, chin=1., cheek=1., sideburns=0., recede=0., roots=0.,
                 cropped=0., brows=1., brow_width=1., brow_arch=.4, freckles=0., moles=0., scars=(), palm=(200, 150, 126), nails=(205, 160, 140), seed=1) | look
     c = Canvas(person, hidden)
     Q, P, seed = c.Q, c.P, look['seed']
@@ -606,23 +611,26 @@ def paint(person, look, hidden, hair=(30, 24, 21)):
         k = strokes(c, scalp * 260 * look['cropped'], way, .0017, seed + 32, .6, .1)
         a += k[:, None] * (ink - a) * .9
         height += k * .00008
-    if look['roots']:                                             # what lies under modelled hair: a darkened scalp and the first hairs
-        near = step((Q[:, 1] - hairline(around(Q), look['recede']) + .05 + .02 * mid) / .12) * face
-        a += (near * .72 * look['roots'])[:, None] * (ink - a)
-        k = strokes(c, near * (1 - .7 * step((Q[:, 1] - hairline(around(Q)) - .3) / .1)) * 130, unit(from_crown) * np.float32([1, 1, 1]) * look['roots_way'], .0065, seed + 35, .5)
-        a += k[:, None] * (ink - a) * .9
+    if look['roots']:                                             # what lies under modelled hair: a darkened scalp, and single hairs in front of it
+        inside = (Q[:, 1] - hairline(around(Q), look['recede'])) + .07 * soft + .04 * mid
+        near = step(inside / .12) * face
+        a += (near * .75 * look['roots'])[:, None] * (ink - a)
+        first = step((inside + .10) / .16) * step((.35 - inside) / .1) * face
+        k = strokes(c, first * 120 * look['roots'], from_crown * np.float32([1, .6, 1]), .0055, seed + 35, .5, .1)
+        a += k[:, None] * (ink - a) * .85
     if look['sideburns']:
-        burn = sideburn_zone(Q) * face
-        a += (burn * .28 * look['sideburns'])[:, None] * (ink - a)
-        k = strokes(c, burn * 150 * look['sideburns'], down + np.float32([0, 0, -.25]), .0042, seed + 36, .55)
-        a += k[:, None] * (ink - a) * .9
+        burn = sideburn_zone(Q, .05 * soft + .03 * mid) * face
+        a += (burn ** 1.5 * .34 * look['sideburns'])[:, None] * (ink - a)
+        k = strokes(c, burn * 120 * look['sideburns'], down + np.float32([0, 0, -.3]), .0036, seed + 36, .55)
+        a += k[:, None] * (ink - a) * .88
         height += k * .00006
     if look['brows']:
         lift = np.interp(brow_at, [0, .15, .4, .7, 1], [1.3, .8, .28, -.12, -.5])
         way = np.stack([side * 1., lift + .5 * np.clip((brow_middle(x, look['brow_arch']) - Q[:, 1]) / .04, -1, 1), -.35 * brow_at], 1).astype(np.float32)
-        a += (brow * .30 * look['brows'] * clear)[:, None] * (ink - a)
-        k = strokes(c, brow * clear * 170 * look['brows'], way, .0052, seed + 33, .5, loose=.09)
-        a += k[:, None] * (ink - a) * .93
+        full = brow * clear * look['brows'] * np.interp(brow_at, [0, .12, .6, 1], [.55, 1, 1, .55])
+        a += (full * .24)[:, None] * (ink - a)
+        k = strokes(c, full * 150, way, .0050, seed + 33, .5, loose=.09)
+        a += k[:, None] * (ink - a) * .88
         height += k * .00006
 
     plate = np.log(linear(np.array(look['nails'], np.float32) / 255))
@@ -649,3 +657,54 @@ def pictures(c, colour, height, rough):
     orm = np.stack([1 - .8 * np.clip(c.shade, 0, 1), rough, np.zeros(len(rough), np.float32)], 1)
     as8 = lambda x: np.clip(np.round(x * 255), 0, 255).astype(np.uint8)
     return as8(srgb(flood(c.image(colour), mask))), as8(np.where(mask[..., None], normal, [0, 0, 1]) * .5 + .5), as8(flood(c.image(orm), mask))
+
+
+# ------------------------------------------------------------------------------------------------ the part for the game file
+
+ARM = [N[f'{b}_{s}'] for s in 'lr' for b in ('lowerarm', 'hand', *(f'{f}_0{k}' for f in ('thumb', 'index', 'middle', 'ring', 'pinky') for k in (1, 2, 3)))]
+
+
+def shade(person, occluders):
+    """How much light the body itself and the clothes keep off every bare point (0..1). Hands are only shaded by their own arm and cuff,
+    because they are never for long where the rest pose has them."""
+    use, piece, _ = layout()
+    f, out = human.skin_faces()[0][use], np.zeros(SKIN)
+    for pieces, near in (((HEAD, EAR, NECK), lambda j, w: np.ones(len(j), bool)), ((HAND, WRIST), lambda j, w: np.where(np.isin(j, ARM), w, 0).sum(1) > .5)):
+        i = np.unique(f[np.isin(piece, pieces)])
+        things = [(p, t[near(j, w)[t].all(1)]) for p, t, j, w in [(person.design, person.tris, person.joints, person.weights), *occluders]]
+        out[i] = hidden_from_sky(person.design[i], person.design_normals[i], [x for x in things if len(x[1])])
+    return out
+
+
+def build(person, look, covered=None, occluders=(), triangles=8600):
+    """-> ([Part], {name: Material}). look: the recipe's `skin` settings; covered: (13380,) bool, points that no pose ever shows;
+    occluders: clothes in the design pose as (points, tris, joints, weights)."""
+    look = dict(look)
+    use, piece, place = layout()
+    f = human.skin_faces()[0][use]
+    key = hashlib.sha1(json.dumps(look, sort_keys=True).encode() + open(__file__, 'rb').read())
+    for a in (person.design, *(x for o in occluders for x in o[:2])):
+        key.update(np.round(a, 5).tobytes())
+    file = os.path.join(tempfile.gettempdir(), f'forge_skin_{key.hexdigest()[:20]}.npz')        # painting takes a minute; the clothes change more often
+    if not os.path.exists(file):
+        np.savez(file[:-4] + '.new.npz', *pictures(*paint(person, look, shade(person, occluders), look.pop('hair', (30, 24, 21)))))
+        os.replace(file[:-4] + '.new.npz', file)
+    done = np.load(file)
+    corner = np.arange(len(use) * 4).reshape(-1, 4)
+    bare = np.ones(len(use), bool) if covered is None else ~covered[f].all(1)
+    tris = np.concatenate([corner[bare][:, [0, 1, 2]], corner[bare][:, [0, 2, 3]]])
+    ids, uv = f.ravel(), place.reshape(-1, 2) / SIZE
+    tris = tris[[len(set(t)) == 3 for t in ids[tris]]]
+    _, first, same = np.unique(np.c_[ids, np.round(uv * 1e5)], axis=0, return_index=True, return_inverse=True)      # one point per place in the picture
+    ids, uv, tris = ids[first], uv[first], same.reshape(-1)[tris]
+    kind = np.full(SKIN, -1)
+    kind[f.ravel()] = np.repeat(piece, 4)
+    Q = base_mesh()[0][:SKIN]
+    hairy = hair_zone(Q) * (kind == HEAD)
+    matters = np.choose(kind.clip(0), [1, 1.5, .8, 1, .8]) * np.where((kind == HEAD) & (Q[:, 2] > .6), 4, 1) * (1 - .9 * hairy)
+    tris = thin([person.design[ids], human.pose(person.points[ids], person.joints[ids], person.weights[ids], bent())], tris,
+                np.unique(ids, return_inverse=True)[1], uv, person.design_normals[ids], triangles, matters[ids])
+    soft = {'KHR_materials_sheen': {'sheenColorFactor': look.get('sheen', [.05, .03, .025]), 'sheenRoughnessFactor': .45},
+            'KHR_materials_specular': {'specularFactor': .6}}
+    return [Part('Skin', person.points[ids], tris, person.joints[ids], person.weights[ids], 'skin', uv=uv, normals=person.normals[ids], kind='skin')], {
+        'skin': Material(color=done['arr_0'], normal=done['arr_1'], orm=done['arr_2'], occlusion=True, extensions=soft)}

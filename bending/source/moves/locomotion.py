@@ -240,6 +240,93 @@ def jog_right():
     return skip('Jog_Right', 'Side steps to the right', -1)
 
 
+# ------------------------------------------------------------------------------------------------------------ standing on guard
+def breath(u):
+    """In within the first third of a cycle, slowly out over the rest: 0 to 1 and back."""
+    return np.sin(np.pi * u ** .72) ** 2
+
+
+def idle(name, frames, title, breaths=1, deep=1., late=.0, **stance):
+    """A combat stance to fall back to. The feet stand where they stand in the guard, so that the game can fade between any two of them.
+    The chest opens with every breath (deep: how much), the shoulders and hands ride on it a moment later, the head stays where it was."""
+    m = Clip(name, frames, title, loop=True, start=stance)
+    m.blend = .2
+    m.wave('chest', (0, -2.6 * deep, 0), breaths, late, breath).wave('pelvis', (0, -.7 * deep, 0), breaths, late - .03, breath)
+    m.wave('sink', -.006 * deep, breaths, late, breath).wave('nod', 1.5 * deep, breaths, late - .02, breath)
+    for s, sg, lag in (('L', 1, .05), ('R', -1, .08)):
+        m.wave('hand' + s, (sg * .007 * deep, 0, .017 * deep), breaths, late - lag, breath).wave('shrug' + s, 2.6 * deep, breaths, late - .02, breath)
+        m.wave('elbow' + s, 3.5 * deep, breaths, late - lag, breath)
+    return m.cancel(1, frames, 'any').cost(0, 0)
+
+
+def idle_earth():
+    """Sits low over both feet like a boulder. The open hands lie on the air over the ground, rise with the breath and press it down
+    again; once in the loop the weight grinds from one foot to the other."""
+    m = idle('Idle_Earth', 103, 'Earth idle', 1, 1.5, sink=.175, weight=.5, lean=(0, .005), pelvis=(-19, 6, 0), chest=(-22, 13, 0), look=(0, 5, 1.45), nod=0,
+             handL=(.45, .30, -.31), handR=(-.36, .25, -.36), elbowL=48, elbowR=54, gripL='splay', gripR='splay',
+             poseL=((-.12, .93, .22), (.05, .20, -.97)), poseR=((-.05, .95, .18), (.05, .16, -.98)))
+    m.flow(drag=16, alive=.6)
+    m.wave('weight', .13, 1, .06).wave('pelvis', (2.6, 0, 1.5), 1, .02).wave('chest', (3.4, 0, -1.3), 1, -.07)
+    m.wave('handL', (.012, .022, -.030), 1, .52).wave('handR', (.010, .018, -.032), 1, .47)
+    m.wave('curlL', .10, 1, .30).wave('curlR', .10, 1, .24)
+    return m
+
+
+def idle_stone():
+    """A heavyweight behind his fists: chin down, forearms up, the shoulders roll slowly from side to side and the lead fist measures."""
+    m = idle('Idle_Stone', 91, 'Stone idle', 2, .75, sink=.105, weight=.5, pelvis=(-20, 4, 0), chest=(-26, 14, 0), look=(0, 4.5, 1.5), nod=3,
+             handL=(.27, .345, .035), handR=(-.135, .245, .005), elbowL=24, elbowR=24, gripL='fist', gripR='fist',
+             poseL=((-.10, .42, .90), (-.80, .45, -.30)), poseR=((.02, .36, .93), (-.86, .34, -.30)))
+    m.flow(drag=11, alive=.6)
+    m.wave('weight', .19, 1, .0).wave('pelvis', (3.5, 0, 2.4), 1, -.03).wave('chest', (6, 0, 3.4), 1, -.08).wave('sink', .017, 2, .10)
+    m.wave('handL', (-.010, .020, .012), 1, .40).wave('handR', (-.008, .016, -.014), 1, .85).wave('elbowL', 5, 1, .2).wave('elbowR', 5, 1, .7)
+    m.k(1, heelR=5).wave('heelR', 5, 1, .0)
+    return m
+
+
+def idle_water():
+    """Never still: the weight pours from foot to foot, and the two hands, one high and one low, follow it round in slow circles."""
+    m = idle('Idle_Water', 103, 'Water idle', 1, 1.1, sink=.095, weight=.45, pelvis=(-22, 3, 0), chest=(-28, 6, 0), look=(0, 5, 1.55),
+             handL=(.36, .42, .10), handR=(-.21, .33, -.27), elbowL=44, elbowR=40, gripL='water', gripR='water',
+             poseL=((-.18, .62, .76), (-.25, .72, -.64)), poseR=((-.42, .90, .05), (-.08, .10, .99)))
+    m.flow(drag=26, alive=.7)
+    m.wave('weight', .25, 1, .0).wave('pelvis', (6, 0, 2.2), 1, -.02).wave('chest', (9, 0, -2.4), 1, -.09).wave('sink', .020, 2, .12)
+    for s, sg, ph in (('L', 1, .0), ('R', -1, .5)):               # circles: up and down a quarter of a turn after to and fro
+        m.wave('hand' + s, (.055, .030, 0), 1, ph - .14).wave('hand' + s, (0, .025, .050), 1, ph - .39).wave('elbow' + s, 8, 1, ph - .3)
+    m.wave('curlL', .07, 1, .55).wave('curlR', .07, 1, .05)
+    m.k(1, heelR=6).wave('heelR', 6, 1, .0)
+    return m
+
+
+def idle_fire():
+    """Coiled on the balls of the feet: small quick bounces, no two alike, tight fists, and now and then the lead hand feints."""
+    m = idle('Idle_Fire', 73, 'Fire idle', 2, .55, sink=.085, weight=.47, lean=(0, .02), pelvis=(-24, 4, 0), chest=(-33, 11, 0), look=(0, 4.5, 1.58), nod=1,
+             handL=(.33, .385, .015), handR=(-.115, .245, .015), elbowL=28, elbowR=22, gripL='fist', gripR='fist',
+             poseL=((-.12, .62, .77), (-.90, .25, -.36)), poseR=((.0, .52, .85), (-.94, .16, -.28)))
+    m.flow(drag=13, alive=.8)
+    hop = lambda u: np.abs(np.sin(np.pi * u)) ** 1.4 - .45        # quick at the ground, a little hang at the top
+    m.wave('sink', -.026, 6, .0, hop).wave('sink', .008, 2, .1).wave('chest', (0, -1.4, 0), 6, -.10, hop)
+    m.k(1, heelL=9, heelR=24).wave('heelL', 8, 6, -.02, hop).wave('heelR', 9, 6, .0, hop)
+    m.wave('handL', (0, .004, .013), 6, -.22, hop).wave('handR', (0, .004, .011), 6, -.28, hop)
+    m.wave('weight', .11, 3, .1).wave('weight', .05, 1, .4).wave('pelvis', (3, 0, 1.4), 3, .08).wave('chest', (4, 0, -1.2), 3, .02).wave('chest', (3, 0, 1.6), 1, .3)
+    feint = lambda u: np.exp(-((u - .60) / .050) ** 2)
+    m.wave('handL', (-.03, .085, .02), 1, 0, feint).wave('chest', (6, 1, 0), 1, .02, feint).wave('handR', (.01, -.03, .01), 1, 0, feint)
+    return m
+
+
+def idle_air():
+    """Tall and light on the rear leg, the front foot only touches the ground with its ball. Open palms, one far out and one at the
+    elbow, turn on the slow spiral that runs up through the spine."""
+    m = idle('Idle_Air', 97, 'Air idle', 1, 1.2, sink=.040, weight=.30, pelvis=(-26, 0, 0), chest=(-34, 1, 0), look=(0, 6, 1.7), nod=0,
+             handL=(.31, .455, .055), handR=(-.03, .325, -.135), elbowL=30, elbowR=46, gripL='balance', gripR='balance',
+             poseL=((-.10, .42, .90), (-.42, .86, -.28)), poseR=((.02, .74, .66), (-.62, .45, -.64)), heelL=30)
+    m.flow(drag=24, alive=.9)
+    m.wave('weight', .07, 1, .2).wave('pelvis', (5, 0, -1.4), 1, .05).wave('chest', (11, 0, 2.6), 1, -.05).wave('chest', (0, 2.0, 0), 1, -.30).wave('sink', .010, 2, .1)
+    m.wave('handL', (.020, .012, .030), 1, -.20).wave('handR', (.026, .012, -.026), 1, -.26).wave('heelL', 6, 1, .3).wave('elbowL', 6, 1, .1).wave('elbowR', 7, 1, .5)
+    m.wave('curlL', .06, 1, .1).wave('curlR', .06, 1, .6)
+    return m
+
+
 # ------------------------------------------------------------------------------------------------------------ in the air
 HANGING = dict(poseL=((-.05, .20, -.97), (-.98, .1, 0)), poseR=((-.05, .20, -.97), (-.98, .1, 0)))         # hands that swing past the thighs
 
@@ -441,6 +528,7 @@ def pivot_180():
                       ((4, 62, 8, 2), (8, 118, 48, 26), (13, 168, 104, 78), (18, 184, 152, 132), (24, 180, 184, 180)))
 
 
-CLIPS = dict(Walk_Forward=walk, Walk_Back=walk_back, Walk_Left=walk_left, Walk_Right=walk_right, Jog_Forward=jog, Jog_Back=jog_back, Jog_Left=jog_left, Jog_Right=jog_right,
+CLIPS = dict(Idle_Earth=idle_earth, Idle_Stone=idle_stone, Idle_Water=idle_water, Idle_Fire=idle_fire, Idle_Air=idle_air,
+             Walk_Forward=walk, Walk_Back=walk_back, Walk_Left=walk_left, Walk_Right=walk_right, Jog_Forward=jog, Jog_Back=jog_back, Jog_Left=jog_left, Jog_Right=jog_right,
              Sprint_Loop=sprint, Jump_Apex=apex, Jump_Start=jump, Land_Soft=land, Land_Roll=roll, Sprint_Start=sprint_start, Sprint_Stop=sprint_stop,
              Pivot_90=pivot_90, Pivot_180=pivot_180)

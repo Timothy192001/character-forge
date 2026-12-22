@@ -241,7 +241,7 @@ def lightning_draw():
         m.k(f, weight=.20, sink=.25, pelvis=(-48, 3, 0), chest=aim, handR=(-.17, .22, .10), poseR=((-1, .1, 0), (0, 0, -1)), elbowR=92,
             **arm('L', aim, (.02, 1, .06), elbow=50))
         m.stop(f, 'handL', 'handR', 'chest', 'pelvis', 'poseL', 'poseR', 'sink')
-    m.step('L', 45, 50, (.18, .74, 2), lift=.05, heel=-12)
+    m.step('L', 45, 50, (.18, .74, 2), lift=.05, heel=-12).pivot('R', 45, 50, -26)             # the rear heel turns out as the hip drives
     for f, fwd, pull in ((41, -.01, 0), (45, -.01, 1500), (47, .06, 1500), (50, .33, 1500), (52, .41, 1500), (54, .37, 1500), (57, .17, 1500), (61, .03, 1000), (65, .03, 0)):
         m.k(f, aim=(.02, fwd, pull))
     m.k(48.5, pelvis=(34, 2, 0))
@@ -258,5 +258,65 @@ def lightning_draw():
             .cancel(60, 70, 'any').cost(34, 6.))
 
 
+def finisher():
+    """Lead and rear fist with no breath between them; the cross pulls the back leg through into a tornado kick; and out of the landing one
+    long, low leap into a deep stance that throws all he has left from both fists: the dragon's breath."""
+    m, T = Clip('Fire_Finisher', 100, 'Dragon breath').flow(drag=14, alive=.8), 1.62
+    m.grounded = False
+    m.k(1, tip_pelvis=(0, 0), tip_chest=(0, 0))
+    for f, lat, fwd, pull in ((1, 0, -.05, 0), (3, 0, -.05, 400), (6, .01, .03, 900), (10, .03, .24, 1600), (15, .03, .33, 1600), (20, .02, .60, 1600), (26, .05, .80, 1600),
+                              (27, .05, .82, 0), (42, .07, 1.08, 0), (45, .07, 1.12, 900), (51, .06, 1.17, 1500), (56, .04, 1.30, 1500), (57, .04, 1.32, 0), (67, .02, 1.62, 0),
+                              (70, .01, 1.70, 1500), (82, .0, 1.72, 1500), (92, .0, 1.62, 0)):
+        m.k(f, aim=(lat, fwd, pull))
+    # the fists
+    load, one, two = (-4, 5, 5), (-68, 5, -7), (62, 10, 7)
+    m.k(3.6, weight=.35, sink=.08, pelvis=(-4, 3, 0), chest=load, handL=(.21, .23, .02), handR=(-.12, .24, .03), elbowL=16, elbowR=20,
+        gripL='fist', gripR='fist', poseL='fist', poseR='fist')
+    m.step('L', 3, 9, (.175, .50, 0), lift=.05, heel=-12)
+    m.k(8, pelvis=(-44, -2, 0), heelR=12)
+    m.k(9, weight=.70, sink=.09, chest=one, handR=(-.10, .22, .05), elbowR=14, **arm('L', one, (0, 1, .08), elbow=62))
+    m.pivot('R', 10, 15, 18)
+    m.k(14, pelvis=(34, 0, 0), heelR=30)
+    m.k(15, weight=.80, sink=.115, heelR=42, chest=two, handL=(.11, .20, .07), elbowL=14, poseL='fist', **arm('R', two, (.02, 1, .06), elbow=62))
+    m.jolt(10, .4).jolt(16, .5)
+    # the back leg comes through, the back turns to the enemy, the knee pulls him off the ground
+    m.step('R', 15, 22, (-.05, .84, 92), lift=.06, heel=20).pivot('L', 17, 24, 80).pivot('R', 22, 27, 176)
+    m.air(27, 43).free('L', 22, 43, (.13, 1.06, 436), out=4, into=4).free('R', 27, 46, (-.09, 1.52, 392), out=4, into=5)
+    m.spot = (19, 31, 360)
+    m.k(20, sink=.17, weight=.5, pelvis=(66, 6, 0), chest=(100, 16, 0), handL=(.30, .12, -.18), handR=(-.02, .40, -.20), elbowL=40, elbowR=44, poseR='fist', heelL=20)
+    m.k(24, sink=.24, weight=0, pelvis=(134, 10, 0), chest=(168, 20, 0), handL=(.42, -.04, -.30), handR=(-.10, .38, -.24), legL=(.12, .10, -.62), flexL=30, heelR=6)
+    m.k(27, sink=-.05, heelR=52, pelvis=(192, 0, 0), chest=(216, 2, 0), handL=(.34, .24, .16), handR=(-.36, .20, .02), legL=(.14, .44, -.34), legR=(.05, -.08, -.88), flexR=48)
+    m.k(30, pelvis=(262, 0, 0), chest=(278, 2, 0), handL=(.20, .30, .06), handR=(-.40, .12, -.10), legL=(.10, .36, -.42), legR=(.34, .34, -.56), flexR=36,
+        tip_pelvis=(0, -8), tip_chest=(0, -14))
+    m.k(32.4, legR=(.52, .66, -.10), flexR=44)
+    m.k(34, pelvis=(342, 0, 0), chest=(326, 0, 0), tip_pelvis=(0, -34), tip_chest=(0, -48), legR=(.02, .89, .10), legL=(.06, .20, -.62), handL=(.44, .22, .02), handR=(-.58, -.08, -.22),
+        elbowL=60, elbowR=50)
+    m.k(36.5, pelvis=(382, 0, 0), chest=(366, 2, 0), legR=(-.24, .84, -.12), handL=(.48, .10, -.12))
+    m.k(40, tip_pelvis=(0, -8), tip_chest=(0, -10), legR=(.0, .70, -.46), legL=(.03, .06, -.88), flexL=16, flexR=12)
+    m.k(43, sink=.05, weight=1, pelvis=(412, 4, 0), chest=(406, 12, 0), tip_pelvis=(0, 0), tip_chest=(0, 0), heelL=18, legR=(.06, .62, -.62), handL=(.50, .10, -.16), handR=(-.36, .28, -.12))
+    # he sinks, coils both fists behind the hip ...
+    m.k(47, heelL=0)
+    m.k(52, sink=.38, weight=.62, pelvis=(424, 10, -2), chest=(456, 22, -4), handL=(.36, -.10, -.32), handR=(.13, .25, -.36), elbowL=50, elbowR=46, poseL='fist', poseR='fist',
+        look=(0, 6, 1.5))
+    # ... and goes through the enemy
+    m.air(57, 68).free('L', 57, 69, (.17, T - .55, 408), out=4, into=4).free('R', 57, 68, (-.13, T + .30, 354), out=4, into=4)
+    m.k(57, sink=.06, pelvis=(398, 16, 0), chest=(436, 24, 0), heelL=48, heelR=40, legL=(.05, -.24, -.84), legR=(.05, .10, -.86), flexL=45, flexR=40, handL=(.38, -.06, -.30), handR=(.10, .27, -.32))
+    m.k(63, pelvis=(378, 16, 0), chest=(412, 20, 0), legL=(.08, -.44, -.70), legR=(.08, .56, -.52), flexL=40, flexR=5, handL=(.36, .0, -.26), handR=(.06, .30, -.26))
+    blow = (358, 20, 0)
+    m.k(68, sink=.22, heelL=30, heelR=-12, legL=(.10, -.52, -.68), legR=(.06, .56, -.66), pelvis=(366, 14, 0))
+    m.k(70, weight=.36, sink=.40, heelR=0, heelL=26, chest=blow, look=(0, 8, 1.4), **arm('R', blow, (.24, 1, .06), UPRIGHT, elbow=34), **arm('L', blow, (-.24, 1, .06), UPRIGHT, elbow=34))
+    m.stop(70, 'handL', 'handR', 'chest').jolt(70, 1.)
+    m.k(80, weight=.34, sink=.43, pelvis=(364, 16, 0), chest=(359, 25, 0), **arm('R', (359, 25, 0), (.24, 1, .05), UPRIGHT, elbow=34), **arm('L', (359, 25, 0), (-.24, 1, .05), UPRIGHT, elbow=34))
+    m.step('R', 82, 89, m.home('R', (0, T), 360), lift=.05, heel=16).step('L', 86, 93, m.home('L', (0, T), 360), lift=.05, heel=14)
+    m.k(88, sink=.17, weight=.5, heelL=0, pelvis=(350, 7, 0), chest=(348, 14, 0), handL=(.40, .33, -.14), handR=(-.26, .30, -.20), elbowL=32, elbowR=38, gripL='soft', gripR='soft',
+        poseL='guard', poseR='guard_rear', look=(0, 4 + T, 1.6))
+    m.guard(100, travel=T, pelvis=(340, 1.5, 0), chest=(333, 6.4, 0))
+    return (m.event(9, 'fire_jab', hand='l').event(15, 'fire_jab', hand='r').event(27, 'takeoff', foot='r').event(34, 'fire_kick', foot='r').event(43, 'land', foot='l')
+            .event(52, 'gather', hand='l').event(70, 'dragon_breath', hand='r').event(82, 'off', hand='r')
+            .hit(9, 11, 'hand_l', .3, reach=3., damage=6, push=.4, label='jab').hit(15, 17, 'hand_r', .3, reach=3., damage=6, push=.6, label='cross')
+            .hit(33, 36, 'foot_r', .5, reach=1.6, damage=18, push=1.5, label='kick').hit(70, 80, (0, T + 2.2, 1.3), 1.2, reach=10., damage=40, push=5., label='breath')
+            .window('armor', 18, 80).cancel(88, 100, 'any').cost(40, 12))
+
+
 CLIPS = {'Fire_Jab_Left': jab_left, 'Fire_Jab_Right': jab_right, 'Fire_Spin_Kick': spin_kick, 'Fire_Arc_Sweep': arc_sweep, 'Fire_Arc_Rising': arc_rising,
-         'Fire_Jet_Dash': jet_dash, 'Fire_Fireball': fireball, 'Fire_Lightning_Draw': lightning_draw}
+         'Fire_Jet_Dash': jet_dash, 'Fire_Fireball': fireball, 'Fire_Lightning_Draw': lightning_draw, 'Fire_Finisher': finisher}

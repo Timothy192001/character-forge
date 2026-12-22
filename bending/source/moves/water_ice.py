@@ -53,7 +53,7 @@ def water_jet_burst():
 def water_jet_sweep():
     """The same jet, let out to the right and swept across to the left: the hips turn it, and the rear foot crosses over in front."""
     m, S, T = water('Water_Jet_Sweep', 54, 'Water jet sweep'), .50, .60
-    m.step('R', 17, 26.5, (-.175 + S, -.15 + T, 26), lift=.085, heel=-6).pivot('R', 34, 45, -34)
+    m.step('R', 17, 26.5, (-.175 + S, -.15 + T, 26), lift=.085, heel=-6, around=157, tuck=.28).pivot('R', 34, 45, -34)
     m.pivot('L', 18, 26, 22).step('L', 28, 37, m.home('L', (S, T)), lift=.10, heel=24, around=-156, tuck=.36)
     m.k(3, weight=.8, sink=.03, handL=(.30, .46, .04), handR=(-.10, .46, .0), poseL='press', poseR='press', gripL='water', gripR='water')
     m.k(7.5, weight=.05, sink=.15, pelvis=(-40, 9, -3), chest=(-60, 24, -8), look=(-1., 2.6, 1.05), nod=3, handL=(.12, .42, -.36),
@@ -349,7 +349,7 @@ def ice_frost_nova():
     m.k(35.6, weight=.52, pelvis=(341, 40, 0), chest=(337, 82, 0), handL=(.18, .42, -.38), handR=(-.16, .42, -.40), heelL=40, heelR=52)
     m.hold('L', 35.4, 41, (.17 + S, .66 + T, .078), point=(.30, 1, 0), palm=W, into=2.6, out=6).hold('R', 35.8, 40, (-.17 + S, .60 + T, .078), point=(-.35, 1, 0), palm=W, into=2.6, out=6)
     m.jolt(36, .9).k(40, weight=.5, sink=.52, pelvis=(340, 37, 0), chest=(336, 74, 0), look=(S, 3.5, .8), heelL=30, heelR=44)
-    m.k(46, sink=.17, pelvis=(338, 9, 0), chest=(334, 20, 0), look=(S, 4, 1.5), handL=(.36, .38, -.28), handR=(-.26, .34, -.30), elbowL=34, elbowR=38,
+    m.k(46, sink=.17, pelvis=(338, 9, 0), chest=(334, 20, 0), look=(S, 4, 1.5), handL=(.40, .38, -.26), handR=(-.31, .35, -.27), elbowL=38, elbowR=44,
         gripL='soft', gripR='soft', poseL='down', poseR='down', heelL=0, heelR=0)
     m.event(6, 'gather', at=(0, 0, 1.1)).event(36, 'nova', at=(S, .4 + T, .05)).hit(36, 40, (S, .2 + T, .4), 3.2, damage=20, push=1.5, label='frost ring')
     return m.window('armor', 17, 39).cancel(43, 52, 'any').cost(26, 5).guard(52, travel=T, side=S, turn=360)
@@ -395,7 +395,7 @@ def water_mist_step():
     """Dissolves: drops low, crosses over to the left and forward, and comes out of a full turn beside the enemy as if poured there."""
     m, S, T = water('Water_Mist_Step', 32, 'Mist step', drag=30.), 1.15, 1.10
     m.blend = .07
-    m.step('R', 3, 12, (.56, .52, 82), lift=.07, heel=-6).pivot('L', 4, 10, 60)
+    m.step('R', 3, 12, (.56, .52, 82), lift=.07, heel=-6, around=177, tuck=.30).pivot('L', 4, 10, 60)
     m.step('L', 11, 21, m.home('L', (S, T), 360), lift=.09, heel=26, around=230, tuck=.34).pivot('R', 11, 20, 250)
     m.step('R', 20.5, 28.5, m.home('R', (S, T), 360), lift=.06, heel=22)
     m.k(1, aim=(0, 0, 0)).k(3, aim=(.06, -.04, 0)).k(6, aim=(.18, .10, 25)).k(12, aim=(.62, .56, 25)).k(19, aim=(1.04, 1.0, 25)).k(24, aim=(S, T, 25)).k(29, aim=(S, T, 0))

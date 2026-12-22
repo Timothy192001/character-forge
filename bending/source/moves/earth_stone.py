@@ -492,7 +492,7 @@ def boulder_hurl():
     key(m, 35, weight=.40, sink=.22, pelvis=(-54, 2, -4), chest=(-78, -4, -12), handL=(.14, .38, .20), handR=(-.30, .12, .12), poseL=((-.3, .6, .7), (-.6, .4, -.5)), poseR=RACK, elbowL=70,
         elbowR=50)
     key(m, 39.5, weight=.14, sink=.32, pelvis=(-62, 6, -6), chest=(-92, 2, -16), look=(0, 5, 1.6), handL=(.10, .44, .22), handR=(-.32, .04, .08), poseR=RACK, gripL='splay')
-    m.step('L', 38, 44, (.20, .74, -2), lift=.10, heel=-12).pivot('R', 40, 46, 350)
+    m.step('L', 38, 44, (.20, .74, 358), lift=.10, heel=-12).pivot('R', 40, 46, 350)
     strike(m, 46, 2.4, jolt=1.1, weight=.88, lean=(0, .03), sink=.22, pelvis=(14, 0, 4), chest=(38, 4, 10), look=(0, 6, 1.5), handR=(-.14, .52, .17), handL=(.32, -.06, -.16), elbowR=60,
            elbowL=34, poseR=((-.05, .35, .94), (.0, .95, -.25)), poseL=CHAMBER, gripR='splay', gripL='fist', heelR=44)
     key(m, 50, weight=.80, sink=.27, pelvis=(20, 8, 2), chest=(48, 18, 4), handR=(-.06, .52, .0), handL=(.34, -.06, -.12), poseR='push', heelR=36)
@@ -513,9 +513,11 @@ def ground_fissure():
     key(m, 5, handL=(.24, .40, -.16), handR=(-.16, .40, -.20), pose='blade', grip='spear', weight=.1, elbow=44)
     key(m, 10.5, pelvis=(-12, -12, 0), chest=(-14, -30, 0), look=(0, 3, 1.2), both=(.055, -.08, .50), pose=((-.05, -.35, .95), (-1., .1, .0)), grip='spear', elbow=52)
     key(m, 14.6, both=(.055, .20, .48), pose=((-.05, .2, 1.), (-1., .1, .0)), chest=(-14, 10, 0), elbow=46)
-    key(m, 17, handR=(-.08, .50, .10), handL=(.16, .46, .16), poseR=((0, .9, .2), (-1., 0, 0)), poseL='blade', pitch=52)
-    strike(m, 19.6, 1, jolt=1.8, weight=.68, pelvis=(2, 42, 0), chest=(22, 84, 0), look=(0, 5, .3), handR=(-.12, .40, -.50), handL=(.50, -.10, .16), poseR=((0, 1., -.1), (0, -.1, -1.)),
-           poseL=((.75, -.45, .45), (.2, -.3, -.9)), gripR='splay', gripL='claw', elbowR=40, elbowL=80, heelR=62)
+    key(m, 17, handR=(-.08, .50, .10), poseR=((0, .9, .2), (-1., 0, 0)), pitch=52)
+    key(m, 16, handL=(.34, .32, .44), elbowL=64, pitch=36)         # the free hand flies out to the side and back, as a counterweight
+    key(m, 17.8, handL=(.57, .12, .30), poseL='wide', elbowL=80, pitch=66)
+    strike(m, 19.6, 1, jolt=1.8, weight=.68, pelvis=(2, 42, 0), chest=(22, 84, 0), look=(0, 5, .3), handR=(-.12, .40, -.50), handL=(.56, -.06, .14), poseR=((0, 1., -.1), (0, -.1, -1.)),
+           poseL=((.75, -.45, .45), (.2, -.3, -.9)), gripR='splay', gripL='claw', elbowR=40, elbowL=30, heelR=62)
     m.hold('R', 20, 32, (-.10, 1.12, .078), (.05, 1, 0), (0, 0, -1), 3, 4)
     key(m, 27, sink=.55, chest=(20, 78, 0), handL=(.52, -.06, .20))
     tremble(m, 20, 31, .8)

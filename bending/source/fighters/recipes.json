@@ -1,5 +1,6 @@
 {
   "stone": {
+    "title": "Stone",
     "element": "stone",
     "scale": 1.0909,
     "macro": {"gender": 1.0, "age": 0.62, "muscle": 0.95, "weight": 0.7, "height": 0.6, "proportions": 1.0, "race": {"african": 1.0}},
@@ -16,8 +17,17 @@
         "mouth/mouth-scale-horiz": 0.08, "mouth/mouth-lowerlip-volume": -0.25, "mouth/mouth-upperlip-volume": -0.2,
         "mouth/mouth-angles-down": 0.08, "chin/chin-width": 0.3, "chin/chin-prominent": 0.25, "chin/chin-bones": 0.3,
         "chin/chin-height": 0.1, "asym/asym-nose-1-l": 0.25, "asym/asym-eye-1-r": 0.2, "asym/asym-jaw-1-l": 0.25,
-        "asym/asym-brown-1-r": 0.3, "asym/asym-mouth-1-l": 0.2, "eyes/eye-height1": 0.5, "eyes/eye-height2": 0.7,
-        "eyes/eye-height3": 0.3}},
+        "asym/asym-brown-1-r": 0.3, "asym/asym-mouth-1-l": 0.2, "eyes/eye-height1": 0.26, "eyes/eye-height2": 0.372,
+        "eyes/eye-height3": 0.186}},
+    "skin": {
+      "photo": "middleage_african_male", "tone": [112, 76, 57], "palm": [168, 118, 94], "lips": [108, 70, 60], "red": 0.7,
+      "brown": 0.8, "age": 0.9, "tired": 0.4, "pores": 1.0, "shadow": 0.35, "stubble": 1.25, "stubble_length": 1.8,
+      "cropped": 1.0, "brows": 1.0, "moles": 0.8, "hair": [30, 25, 22], "nails": [158, 112, 94], "seed": 3,
+      "sheen": [0.02, 0.012, 0.01],
+      "scars": [{"line": [[0.235, 7.56], [0.262, 7.47], [0.27, 7.4]], "width": 0.9}, {"line": [[-0.46, 6.98], [-0.38, 6.87], [-0.33, 6.79]], "width": 1.0}],
+      "brow_arch": 0.15, "brow_width": 1.0, "recede": 0.55, "chin": 1.35, "cheek": 0.95, "sideburns": 1.0},
+    "eyes": {"iris": [52, 33, 22], "collar": [86, 56, 35], "white": [166, 152, 140]},
+    "hair": {"style": "crop", "colour": [34, 28, 25], "seed": 3, "lashes": [0.0065, 0.003]},
     "outfit": {
       "wear": {
         "boots": {}, "trousers": {}, "tunic": {}, "wraps": {}, "coat": {}, "skirt": {}, "sash": {}, "belt": {},
@@ -27,6 +37,7 @@
         "metal": "iron", "trim": {"motif": "stone", "cloth": "#2e2722", "thread": "#7f7058", "stitch": "#b09c78"},
         "dust": "#8a7a62", "dusty": 0.45}}},
   "earth": {
+    "title": "Earth",
     "element": "earth",
     "scale": 1.06,
     "macro": {"gender": 1.0, "age": 0.56, "muscle": 0.88, "weight": 0.86, "height": 0.55, "proportions": 0.8, "race": {"asian": 1.0}},
@@ -42,8 +53,18 @@
         "nose/nose-point-width": 0.2, "cheek/cheek-bones": 0.4, "cheek/cheek-volume": 0.05, "mouth/mouth-laugh-lines-in": 0.2,
         "mouth/mouth-scale-horiz": 0.12, "mouth/mouth-lowerlip-volume": -0.1, "chin/chin-width": 0.35, "chin/chin-prominent": 0.2,
         "chin/chin-bones": 0.35, "chin/chin-height": 0.1, "asym/asym-nose-2-r": 0.3, "asym/asym-eye-2-l": 0.2,
-        "asym/asym-jaw-2-r": 0.25, "asym/asym-brown-2-l": 0.25, "asym/asym-mouth-2-r": 0.2}}},
+        "asym/asym-jaw-2-r": 0.25, "asym/asym-brown-2-l": 0.25, "asym/asym-mouth-2-r": 0.2, "eyes/eye-height1": -0.34,
+        "eyes/eye-height2": -0.48, "eyes/eye-height3": -0.24}},
+    "skin": {
+      "photo": "middleage_asian_male", "tone": [176, 126, 95], "palm": [192, 138, 110], "lips": [142, 90, 78], "red": 0.9,
+      "brown": 0.9, "age": 0.6, "tired": 0.35, "pores": 1.0, "shadow": 0.4, "stubble": 0.8, "stubble_length": 2.2, "brows": 1.0,
+      "moles": 0.6, "hair": [32, 27, 24], "nails": [200, 152, 130], "seed": 7,
+      "scars": [{"line": [[0.1, 6.4], [0.15, 6.33], [0.17, 6.27]], "width": 0.9}], "brow_arch": -0.1, "brow_width": 1.05,
+      "recede": 0.35, "roots": 1.0, "chin": 1.9, "cheek": 0.45, "sideburns": 0.9},
+    "eyes": {"iris": [56, 35, 22], "collar": [92, 60, 36]},
+    "hair": {"style": "bun", "colour": [36, 30, 27], "seed": 7, "lift": 0.005, "lashes": [0.006, 0.0028]}},
   "water": {
+    "title": "Water",
     "element": "water",
     "scale": 0.955,
     "macro": {
@@ -62,8 +83,15 @@
         "mouth/mouth-lowerlip-volume": 0.05, "mouth/mouth-cupidsbow": 0.25, "mouth/mouth-scale-horiz": 0.05,
         "chin/chin-width": -0.1, "chin/chin-prominent": 0.2, "chin/chin-bones": 0.15, "chin/chin-height": 0.1,
         "asym/asym-nose-1-r": 0.2, "asym/asym-eye-4-l": 0.2, "asym/asym-jaw-1-r": 0.15, "asym/asym-brown-2-r": 0.25,
-        "asym/asym-mouth-1-l": 0.15}}},
+        "asym/asym-mouth-1-l": 0.15, "eyes/eye-height1": -0.18, "eyes/eye-height2": -0.26, "eyes/eye-height3": -0.13}},
+    "skin": {
+      "photo": "young_asian_female", "tone": [184, 135, 108], "palm": [200, 148, 122], "lips": [164, 100, 92], "red": 0.9,
+      "brown": 0.8, "age": 0.15, "tired": 0.2, "pores": 0.7, "brows": 0.8, "brow_width": 0.72, "moles": 0.5, "freckles": 0.15,
+      "hair": [36, 28, 24], "nails": [210, 162, 142], "seed": 11, "brow_arch": 0.75, "roots": 0.9, "sideburns": 0.25},
+    "eyes": {"iris": [66, 43, 27], "collar": [108, 72, 42]},
+    "hair": {"style": "parted", "colour": [38, 30, 26], "seed": 11, "lift": 0.005, "strands": 2, "lashes": [0.0092, 0.0044]}},
   "fire": {
+    "title": "Fire",
     "element": "fire",
     "scale": 1.01,
     "macro": {
@@ -81,8 +109,19 @@
         "mouth/mouth-upperlip-volume": -0.15, "mouth/mouth-scale-horiz": 0.05, "chin/chin-prominent": 0.25,
         "chin/chin-bones": 0.35, "chin/chin-cleft": 0.2, "chin/chin-height": 0.1, "ears/ear-wing": 0.15, "asym/asym-nose-3-l": 0.3,
         "asym/asym-eye-3-r": 0.2, "asym/asym-jaw-3-l": 0.2, "asym/asym-brown-1-l": 0.35, "asym/asym-mouth-1-r": 0.25,
-        "eyes/eye-height1": 0.5, "eyes/eye-height2": 0.55, "eyes/eye-height3": 0.2}}},
+        "eyes/eye-height1": 0.198, "eyes/eye-height2": 0.283, "eyes/eye-height3": 0.141}},
+    "skin": {
+      "photo": "young_caucasian_male", "tone": [180, 130, 103], "palm": [196, 142, 118], "lips": [150, 94, 84], "red": 1.1,
+      "brown": 0.8, "age": 0.3, "tired": 0.3, "pores": 0.9, "shadow": 0.3, "stubble": 0.5, "stubble_length": 1.3, "brows": 0.9,
+      "freckles": 0.6, "moles": 0.4, "hair": [62, 44, 33], "nails": [205, 158, 138], "seed": 5,
+      "scars": [{"line": [[-0.3, 7.12], [-0.4, 7.06], [-0.47, 7.03]], "width": 0.8}], "brow_arch": 0.25, "brow_width": 0.9,
+      "recede": 0.25, "roots": 0.9, "chin": 1.1, "cheek": 0.9, "sideburns": 1.0},
+    "eyes": {"iris": [62, 76, 80], "collar": [98, 96, 74], "white": [170, 158, 148]},
+    "hair": {
+      "style": "short", "colour": [64, 46, 34], "seed": 5, "length": 0.04, "lift": 0.01, "lashes": [0.007, 0.0032], "sweep": 22,
+      "quiff": 0.007}},
   "air": {
+    "title": "Air",
     "element": "air",
     "scale": 0.97,
     "macro": {
@@ -102,5 +141,11 @@
         "cheek/cheek-volume": -0.25, "mouth/mouth-lowerlip-volume": 0.1, "mouth/mouth-scale-horiz": 0.1,
         "mouth/mouth-cupidsbow": 0.15, "chin/chin-width": -0.1, "chin/chin-prominent": 0.25, "chin/chin-bones": 0.25,
         "chin/chin-height": 0.05, "asym/asym-nose-4-l": 0.25, "asym/asym-eye-1-l": 0.2, "asym/asym-jaw-2-l": 0.2,
-        "asym/asym-brown-1-l": 0.25, "asym/asym-mouth-2-l": 0.2, "eyes/eye-height2": 0.25}}}
+        "asym/asym-brown-1-l": 0.25, "asym/asym-mouth-2-l": 0.2}},
+    "skin": {
+      "photo": "middleage_caucasian_female", "tone": [158, 108, 80], "palm": [186, 134, 106], "lips": [142, 86, 76], "red": 0.8,
+      "brown": 0.9, "age": 0.3, "tired": 0.35, "pores": 0.8, "brows": 0.95, "brow_width": 0.85, "moles": 0.6,
+      "hair": [34, 27, 23], "nails": [196, 146, 124], "seed": 13, "brow_arch": 0.55, "roots": 0.9, "sideburns": 0.3},
+    "eyes": {"iris": [92, 68, 38], "collar": [134, 100, 54]},
+    "hair": {"style": "back", "colour": [36, 29, 25], "seed": 13, "lift": 0.005, "lashes": [0.009, 0.0042], "strands": 2}}
 }
