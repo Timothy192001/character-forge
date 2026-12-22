@@ -368,10 +368,10 @@ def hit_right():
     track(m, (3, .10, -.06), (6, .22, -.06), (9, .30, -.05), (13, .32, -.05), (19, go + .02, -.057), pull=300)
     m.step('L', 2, 7, (.60, .10, 22), lift=.05, heel=14).step('R', 11, 17, m.home('R', (go, 0)), lift=.04, heel=14).step('L', 16, 22, m.home('L', (go, 0)), lift=.04, heel=10)
     m.k(3, chest=(-20, 14, -17), pelvis=(-18, 2, 7), sink=.05, headown=1, head=(10, 12, -20), handL=(.44, .30, -.02), handR=(-.24, .24, -.22), elbowL=52, elbowR=14, gripL='splay', gripR='strain')
-    m.k(6.5, weight=.75, sink=.18, chest=(-10, 30, -20), pelvis=(-10, 10, 4), head=(14, 20, -8), handL=(.52, .20, .02), handR=(-.12, .20, -.33), elbowL=62, elbowR=10, poseL='wide',
+    m.k(6.5, weight=.75, sink=.18, chest=(-10, 30, -20), pelvis=(-10, 10, 4), head=(14, 20, -8), handL=(.52, .20, .02), handR=(-.14, .235, -.33), elbowL=62, elbowR=16, poseL='wide',
         poseR=((-.70, .60, -.10), (-.30, -.95, .0)), heelR=18, shrugR=-6)
-    m.k(10.5, weight=.86, sink=.25, chest=(-4, 38, -10), pelvis=(-6, 14, 0), head=(4, 8, 4), handL=(.42, .30, -.14), handR=(-.10, .21, -.34), elbowL=40, heelR=24)
-    m.k(15, weight=.70, sink=.16, chest=(-14, 28, -8), pelvis=(-14, 8, 0), headown=0, look=(0, 4, 1.35), handL=(.36, .33, -.08), handR=(-.13, .23, -.30), poseL='guard', gripL='soft', heelR=6)
+    m.k(10.5, weight=.86, sink=.25, chest=(-4, 38, -10), pelvis=(-6, 14, 0), head=(4, 8, 4), handL=(.42, .30, -.14), handR=(-.13, .26, -.33), elbowL=40, elbowR=20, heelR=24)
+    m.k(15, weight=.70, sink=.16, chest=(-14, 28, -8), pelvis=(-14, 8, 0), headown=0, look=(0, 4, 1.35), handL=(.36, .33, -.08), handR=(-.16, .285, -.28), elbowR=26, poseL='guard', gripL='soft', heelR=6)
     m.k(20.5, weight=.5, sink=.05, heelR=0, handL=(.39, .35, -.10), handR=(-.18, .31, -.19), elbowL=28, elbowR=33, poseR='guard_rear', gripR='soft', shrugR=0)
     return m.guard(25, side=go)
 
@@ -492,8 +492,8 @@ def stamina_recover():
     m.step('L', 78, 86, m.home('L'), lift=.03, heel=8).step('R', 84, 92, m.home('R'), lift=.03, heel=10)
     m.k(5, sink=.05, chest=(-24, 14, 0), nod=6, shrugL=6, shrugR=6, handL=(.40, .30, -.24), handR=(-.24, .28, -.30))
     m.k(14, sink=.20, weight=.5, pelvis=(-8, 32, 0), chest=(-6, 58, 0), nod=16, look=(0, 2, .6), handL=(.27, .30, -.34), handR=(-.27, .28, -.36), elbowL=56, elbowR=52, shrugL=0, shrugR=0)
-    m.hold('L', 14, 67, (.265, .067, .818), point=(-.33, .77, -.55), palm=(-.14, -.61, -.78), into=6, out=8)
-    m.hold('R', 14, 66, (-.273, -.071, .825), point=(.12, .77, -.63), palm=(.38, -.62, -.69), into=6, out=8)
+    m.hold('L', 14, 67, (.276, .096, .853), point=(-.33, .77, -.55), palm=(-.14, -.61, -.78), into=6, out=8)
+    m.hold('R', 14, 66, (-.284, -.042, .860), point=(.12, .77, -.63), palm=(.38, -.62, -.69), into=6, out=8)
     for f0, up in ((14, 13.), (32, 9.5), (50, 6.5)):              # breathe in through the back and the shoulders, let it all fall out
         m.k(f0 + 8, sink=.20 - up * .001, pelvis=(-8, 32 - up * .3, 0), chest=(-6, 58 - up, 0), shrugL=up * 1.1, shrugR=up * 1.1, nod=16 - up * .5)
         m.k(f0 + 18, sink=.205, pelvis=(-8, 32, 0), chest=(-6, 58, 0), shrugL=0, shrugR=0, nod=16)

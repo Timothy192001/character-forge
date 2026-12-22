@@ -177,9 +177,9 @@ def dive_slam():
     # a tight ball over the top
     for f, turned in ((13, 8), (16, 45), (21.5, 190), (27, 338), (32, 394), (35, 398), (38, 372), (42, 360)):
         m.k(f, tumble=(0, turned, 0))
-    m.k(19, pelvis=(0, -14, 0), chest=(0, 44, 0), legL=(.07, .36, -.22), legR=(.07, .34, -.24), kneeL=14, kneeR=14, handL=(.29, .34, -.33), handR=(-.25, .34, -.36),
+    m.k(19, pelvis=(0, -14, 0), chest=(0, 44, 0), legL=(.07, .36, -.22), legR=(.07, .34, -.24), kneeL=14, kneeR=14, handL=(.325, .38, -.32), handR=(-.295, .38, -.34),
         elbowL=80, elbowR=65, poseL='clamp', poseR='clamp', headown=1, head=(0, 28, 0))
-    m.k(25, pelvis=(0, -12, 0), chest=(0, 40, 0), legL=(.07, .38, -.22), legR=(.07, .34, -.26), handL=(.27, .34, -.35), handR=(-.24, .32, -.36))
+    m.k(25, pelvis=(0, -12, 0), chest=(0, 40, 0), legL=(.07, .38, -.22), legR=(.07, .34, -.26), handL=(.31, .38, -.34), handR=(-.285, .37, -.35))
     # opens like a hawk, one palm high
     m.k(30, headown=0, pelvis=(-14, 2, 0), chest=(-36, -4, 0), legL=(.05, -.24, -.80), legR=(.08, -.56, -.62), kneeL=4, kneeR=4, look=(0, 2. + T, .2),
         **arm('L', (.6, .75, -.05), (0, .3, -1)), **arm('R', (.35, -.3, .88), (.2, .9, -.2), 1.1), gripL='balance', gripR='splay')
@@ -187,7 +187,7 @@ def dive_slam():
     # legs under, and the palm comes down with everything behind it
     m.k(37, legL=(.08, .22, -.62), legR=(.08, -.24, -.60), pelvis=(0, 26, 0), chest=(14, 46, -10), **arm('R', (.05, .9, .35), (0, .5, -.9)))
     m.k(40, pelvis=(14, 48, -10), chest=(56, 54, -50), look=(0, 3. + T, .5), **arm('L', (.75, -.65, .1), (0, -.3, .95)), elbowL=60)
-    m.hold('R', 40, 47, (-.06, .36 + T, .075), point=(.1, 1, 0), palm=(0, 0, -1), into=3, out=5)
+    m.hold('R', 40, 47, (-.06, .36 + T, .090), point=(.1, 1, 0), palm=(0, 0, -1), into=3, out=5)
     m.jolt(40, .6)
     m.k(46, sink=.55, pelvis=(12, 46, -8), chest=(52, 50, -44), look=(0, 4 + T, 1.2))
     # up again: the high arm sweeps round and folds into the guard like a wing
@@ -261,7 +261,7 @@ def deflect_vortex():
     m.k(18, sink=.20, pelvis=(-34, 3, 0), chest=(-52, 2, -6))
     # the catch: the outer hand scoops down and under, the other one closes the ball from above
     m.k(23, **arm('R', (.95, .3, -.1), (0, .3, -1), .95))
-    m.k(25, sink=.26, weight=0, pelvis=(-50, 5, -3), chest=(-84, 6, -6), handL=(.06, .44, .0), handR=(-.36, .14, -.36), poseL=((-.8, .5, .2), (-.1, .2, -1)), poseR=((-.2, .9, -.2), (-.1, .1, 1)),
+    m.k(25, sink=.26, weight=0, pelvis=(-50, 5, -3), chest=(-84, 6, -6), handL=(.06, .44, .0), handR=(-.38, .17, -.35), poseL=((-.8, .5, .2), (-.1, .2, -1)), poseR=((-.2, .9, -.2), (-.1, .1, 1)),
         gripL='ball', gripR='ball', elbowL=70, elbowR=25, heelL=20)
     # and back it goes
     m.k(30, weight=.8, sink=.24, pelvis=(0, 9, 0), heelL=0, heelR=30)

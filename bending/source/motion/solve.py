@@ -47,7 +47,7 @@ def lift_feet(body, D, P, loop):
         F, T = D[f'foot_{s}'], D[f'ball_{s}']
         b0 = P0[f'ball_{s}']
         low = [ball + turn(F, HEEL), ball + turn(F, np.array([0, .02, -b0[2]])), ball + turn(T, np.array([0, -.105, -b0[2]])),
-               ankle + turn(F, np.array([0, .055, -P0[f'foot_{s}'][2]]))]
+               ankle + turn(F, np.array([0, .078, -P0[f'foot_{s}'][2]]))]
         need = np.where(free, np.maximum(-np.min([v[:, 2] for v in low], 0), 0), 0)
         if body.clip.platform:
             need = need * 0

@@ -379,9 +379,9 @@ def ice_frost_nova():
     m.k(3, sink=.03, weight=.85, pelvis=(-26, 0, 0), chest=(-42, -7, -2), look=(0, 4, 1.5), handL=(.60, .22, .08), handR=(-.56, .14, .10), elbowL=60, elbowR=66,
         gripL='water', gripR='water', poseL=((.75, .60, .25), (-.40, .80, .10)), poseR=((.75, .60, .25), (-.40, .80, .10)))
     m.k(6.8, sink=.14, pelvis=(58, 6, 0), chest=(50, 16, 4), handL=(.36, .44, -.02), handR=(-.36, .42, .04), headown=0)
-    m.k(10.5, pelvis=(140, 16, 0), sink=.33).k(11.4, chest=(152, 46, 0), headown=1, head=(0, 14, 0), handL=(.08, .42, -.12), handR=(-.06, .36, -.26), elbowL=70, elbowR=52,
+    m.k(10.5, pelvis=(140, 16, 0), sink=.33).k(11.4, chest=(152, 46, 0), headown=1, head=(0, 14, 0), handL=(.10, .46, -.10), handR=(-.10, .43, -.24), elbowL=70, elbowR=62,
         gripL='claw', gripR='claw', poseL=((-.85, .50, .05), (-.40, -.70, -.50)), poseR=((-.85, .50, .05), (-.40, -.60, .60)))
-    m.k(14.5, weight=.5, pelvis=(146, 24, 0)).k(15, chest=(152, 58, -4), handL=(.06, .40, -.14), handR=(-.05, .35, -.28))
+    m.k(14.5, weight=.5, pelvis=(146, 24, 0)).k(15, chest=(152, 58, -4), handL=(.09, .46, -.12), handR=(-.10, .43, -.25))
     m.k(19.5, pelvis=(196, 2, 0)).k(20.4, chest=(216, 0, 4), handL=(.30, .22, .30), handR=(-.32, .16, .30), elbowL=70, elbowR=74, gripL='splay', gripR='splay',
         poseL=((.10, .10, .98), (-.30, .90, .10)), poseR=((.10, .10, .98), (-.30, .90, .10)))
     m.k(25, chest=(276, -16, 2), handL=(.29, .06, .46), handR=(-.31, .02, .46), headown=.6, head=(0, 6, 0))
@@ -389,9 +389,9 @@ def ice_frost_nova():
     for f, r in ((22.5, 0), (27, 1), (30.5, 2)):                  # knees come up under him, so that he lands already folded
         m.k(f, legL=(.10, .10 + .08 * r, -.68 + .06 * r), legR=(.10, -.12 + .12 * r, -.64 + .04 * r), kneeL=20 + 6 * r, kneeR=20 + 6 * r, flexL=36 - 8 * r, flexR=40 - 8 * r)
     m.k(33, chest=(336, 46, 0), handL=(.22, .52, .06), handR=(-.20, .52, .04), poseL=((.10, .80, .55), (.0, .60, -.80)), poseR=((.10, .80, .55), (.0, .60, -.80)))
-    m.k(35.6, weight=.52, pelvis=(341, 40, 0), chest=(337, 82, 0), handL=(.18, .42, -.38), handR=(-.16, .42, -.40), heelL=40, heelR=52)
-    m.hold('L', 35.4, 41, (.17 + S, .66 + T, .078), point=(.30, 1, 0), palm=W, into=2.6, out=6).hold('R', 35.8, 40, (-.17 + S, .60 + T, .078), point=(-.35, 1, 0), palm=W, into=2.6, out=6)
-    m.jolt(36, .9).k(40, weight=.5, sink=.52, pelvis=(340, 37, 0), chest=(336, 74, 0), look=(S, 3.5, .8), heelL=30, heelR=44)
+    m.k(35.6, weight=.52, pelvis=(341, 56, 0), chest=(337, 99, 0), handL=(.18, .42, -.38), handR=(-.16, .42, -.40), heelL=40, heelR=52)
+    m.hold('L', 35.4, 41, (.17 + S, .55 + T, .106), point=(.30, 1, 0), palm=W, into=2.6, out=6).hold('R', 35.8, 40, (-.17 + S, .48 + T, .095), point=(-.35, 1, 0), palm=W, into=2.6, out=6)
+    m.jolt(36, .9).k(40, weight=.5, sink=.55, pelvis=(340, 56, 0), chest=(336, 98, 0), look=(S, 3.5, .8), heelL=30, heelR=44)
     m.k(46, sink=.17, pelvis=(338, 9, 0), chest=(334, 20, 0), look=(S, 4, 1.5), handL=(.40, .38, -.26), handR=(-.31, .35, -.27), elbowL=38, elbowR=44,
         gripL='soft', gripR='soft', poseL='down', poseR='down', heelL=0, heelR=0)
     m.event(6, 'gather', at=(0, 0, 1.1)).event(36, 'nova', at=(S, .4 + T, .05)).hit(36, 40, (S, .2 + T, .4), 3.2, damage=20, push=1.5, label='frost ring')
@@ -416,7 +416,7 @@ def water_wave_surf():
 def water_healing_stance():
     """Stands and breathes: the hands gather light from both sides up over the head, bring it down past the heart, and pour it into the ground."""
     m = water('Water_Healing_Stance', 121, 'Healing stance', drag=22., loop=True, start=dict(
-        sink=.085, pelvis=(-8, 2, 0), chest=(-8, 8, 0), look=(0, 3, 1.0), nod=2, weight=.5, handL=(.13, .30, -.42), handR=(-.11, .29, -.44), elbowL=30, elbowR=32,
+        sink=.085, pelvis=(-8, 2, 0), chest=(-8, 8, 0), look=(0, 3, 1.0), nod=2, weight=.5, handL=(.165, .39, -.40), handR=(-.155, .395, -.41), elbowL=54, elbowR=58,
         gripL='water', gripR='water', poseL=((-.72, .66, -.10), (.05, .30, .95)), poseR=((-.72, .66, -.10), (.05, .30, .95))))
     m.k(16, handL=(.46, .28, -.34), handR=(-.44, .26, -.36), poseL=((.45, .80, -.35), (-.10, .45, .88)), poseR=((.45, .80, -.35), (-.10, .45, .88)))
     m.k(30, sink=.05, chest=(-9, 1, 0), handL=(.63, .14, -.02), handR=(-.62, .11, -.05), elbowL=36, elbowR=38,
@@ -427,9 +427,9 @@ def water_healing_stance():
     m.k(70, sink=.03, chest=(-8, 2, 0), look=(0, 3, 1.4), handL=(.12, .33, .05), handR=(-.11, .31, .02), elbowL=66, elbowR=68,
         poseL=((-.88, .30, .35), (-.15, -.90, -.35)), poseR=((-.88, .30, .35), (-.15, -.90, -.35)))
     m.k(80, handL=(.12, .32, -.08), handR=(-.11, .30, -.11), poseL=((-.85, .50, .10), (-.10, -.35, -.93)), poseR=((-.85, .50, .10), (-.10, -.35, -.93)))
-    m.k(95, sink=.105, pelvis=(-8, 4, 0), chest=(-8, 13, 0), look=(0, 2.6, .7), handL=(.15, .31, -.41), handR=(-.14, .30, -.42), elbowL=38, elbowR=40,
+    m.k(95, sink=.105, pelvis=(-8, 4, 0), chest=(-8, 13, 0), look=(0, 2.6, .7), handL=(.17, .36, -.39), handR=(-.16, .355, -.40), elbowL=52, elbowR=54,
         poseL=((-.45, .88, -.05), (.0, -.05, -1.)), poseR=((-.45, .88, -.05), (.0, -.05, -1.)))
-    m.k(108, sink=.10, handL=(.15, .32, -.40), handR=(-.14, .31, -.41), poseL=((-.55, .80, -.06), (-.82, -.55, .05)), poseR=((-.55, .80, -.06), (-.82, -.55, .05)))
+    m.k(108, sink=.10, handL=(.17, .385, -.39), handR=(-.16, .39, -.40), poseL=((-.55, .80, -.06), (-.82, -.55, .05)), poseR=((-.55, .80, -.06), (-.82, -.55, .05)))
     m.wave('weight', .16, 1, .1).wave('pelvis', (2.5, 0, 1.2), 1, .2).wave('chest', (-3., 0, -1.5), 1, .3)
     m.event(20, 'gather', hand='l').event(62, 'heal', bone='spine_03').event(92, 'pour', at=(0, .3, .1))
     return m.cancel(1, 121).cost(-20, 0)
@@ -497,7 +497,7 @@ def water_tsunami_finisher():
         poseL=((.10, .80, -.60), (-.10, -.60, -.80)), poseR=((.10, .80, -.60), (-.10, -.60, -.80)))
     m.k(20, weight=.0, sink=.25, pelvis=(-32, 17, 0), chest=(-34, 40, 0), handL=(.50, -.06, -.34), handR=(-.52, -.12, -.33), elbowL=40, elbowR=42,
         poseL=((.40, -.20, -.90), (-.20, .95, -.10)), poseR=((.40, -.20, -.90), (-.20, .95, -.10)))
-    m.k(27, weight=.45, sink=.27, pelvis=(-22, 20, 0), chest=(-24, 48, 0), look=(0, 3, .8), handL=(.26, .32, -.40), handR=(-.24, .30, -.42), gripL='scoop', gripR='scoop',
+    m.k(27, weight=.45, sink=.27, pelvis=(-22, 20, 0), chest=(-24, 48, 0), look=(0, 3, .8), handL=(.27, .35, -.39), handR=(-.26, .345, -.40), gripL='scoop', gripR='scoop',
         poseL=((-.10, .80, -.60), (-.10, .60, .78)), poseR=((-.10, .80, -.60), (-.10, .60, .78)))
     m.k(33, pelvis=(-18, 4, 0)).k(35, sink=.10, chest=(-20, 18, 0), look=(0, 4, 1.5), handL=(.27, .48, -.08), handR=(-.26, .47, -.13), elbowL=54, elbowR=58,
                                    gripL='water', gripR='water', poseL=((.0, .85, -.52), (-.10, .50, .85)), poseR=((.0, .85, -.52), (-.10, .50, .85)))

@@ -25,7 +25,7 @@ THIGH, CALF = _len('thigh_l', 'calf_l'), _len('calf_l', 'foot_l')
 UPPER, FORE = _len('upperarm_l', 'lowerarm_l'), _len('lowerarm_l', 'hand_l')
 MID_SHOULDER = (P0['upperarm_l'] + P0['upperarm_r']) / 2
 STAND = P0['pelvis'][2]
-HEEL = np.array([0, P0['foot_l'][1] + .055 - P0['ball_l'][1], -P0['ball_l'][2]])        # the back edge of the heel, seen from the ball
+HEEL = np.array([0, P0['foot_l'][1] + .078 - P0['ball_l'][1], -P0['ball_l'][2]])        # the back edge of a boot's heel, seen from the ball
 MASS = sum(m for *_, m, _ in SEGMENTS)
 # Degrees that a collarbone lifts for a hand straight below (-1), level with (0) or straight above (1) the shoulder. The rest pose is a
 # T, whose shoulders are raised, so a hanging arm lets them down by about 4 cm.

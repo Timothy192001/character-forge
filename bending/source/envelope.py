@@ -64,8 +64,9 @@ def measure(paths, margin=0., save=True):
                 k = i[np.unique((p[i] @ dirs.T).argmax(0))]
                 points.append(p[k]), joints.append(j[k]), weights.append(w[k])
     for _ in range(4):                                            # fill gaps from the neighbours, then smooth a little
-        near = np.maximum.reduce([np.roll(table, 1, 1), np.roll(table, -1, 1), np.vstack([table[:1], table[:-1]]), np.vstack([table[1:], table[-1:]])])
-        table = np.where(table < .05, near, table)
+        near = np.stack([np.roll(table, 1, 1), np.roll(table, -1, 1), np.vstack([table[:1], table[:-1]]), np.vstack([table[1:], table[-1:]])])
+        known = near >= .05
+        table = np.where(table < .05, np.where(known, near, 0).sum(0) / np.maximum(known.sum(0), 1), table)
     table = np.maximum(table, (np.roll(table, 1, 1) + table + np.roll(table, -1, 1)) / 3)
     if save:
         np.savez_compressed(FILE, table=table.astype(np.float32), points=np.vstack(points).astype(np.float32),

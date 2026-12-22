@@ -80,7 +80,7 @@ def drop(m, f0, f1, low, high=0., give=.05):
     return m.k(f1 + 2.5, sink=low + give)
 
 
-def planted(m, f0, f1, fwd, lat=.22, up=.137, into=3, out=4):
+def planted(m, f0, f1, fwd, lat=.22, up=.160, into=3, out=4):
     """Both fists stand on the ground from f0 to f1."""
     for s, sg in (('L', 1), ('R', -1)):
         m.hold(s, f0, f1, (sg * lat, fwd - .07 * (s == 'R'), up), (0, .12, -1), (-.5 * sg, -.86, -.1), into, out)
@@ -178,11 +178,11 @@ def slab_charged():
     m.k(3, weight=.9)
     key(m, 6, sink=.02, pelvis=(-18, -2, 5), chest=(-22, -6, 4), both=(.48, .20, .18), pose=AXE, grip='fist', elbow=64)
     m.jolt(9, .8)
-    key(m, 14, weight=.45, sink=.47, pelvis=(-14, 34, 0), chest=(-16, 70, 0), look=(0, 1.4, .1), both=(.24, .16, -.53), pose=DIG, grip='claw', elbow=26)
-    key(m, 17.5, sink=.46, chest=(-16, 66, 0), both=(.23, .15, -.54), pose=DIG, grip='strain', elbow=26)
-    strike(m, 25, 2.5, stop=False, sink=.20, pelvis=(-12, 2, 0), chest=(-14, 0, 0), look=(0, 3.5, 1.6), both=(.25, .22, .06), pose=RACK, grip='scoop',
-           elbow=30)
-    key(m, 27.5, sink=.27, pelvis=(-12, 4, 0), chest=(-14, 2, 0), both=(.25, .20, .02), pose=RACK, elbow=26)
+    key(m, 14, weight=.45, sink=.47, pelvis=(-14, 34, 0), chest=(-16, 70, 0), look=(0, 1.4, .1), both=(.275, .17, -.53), pose=DIG, grip='claw', elbow=36)
+    key(m, 17.5, sink=.46, chest=(-16, 66, 0), both=(.265, .16, -.54), pose=DIG, grip='strain', elbow=36)
+    strike(m, 25, 2.5, stop=False, sink=.20, pelvis=(-12, 2, 0), chest=(-14, 0, 0), look=(0, 3.5, 1.6), both=(.265, .27, .06), pose=RACK, grip='scoop',
+           elbow=34)
+    key(m, 27.5, sink=.27, pelvis=(-12, 4, 0), chest=(-14, 2, 0), both=(.265, .255, .02), pose=RACK, elbow=32)
     strike(m, 33, 2, jolt=.4, weight=.36, sink=.0, pelvis=(-14, -7, 0), chest=(-16, -12, 0), look=(0, 4, 1.8), both=(.25, .06, .52), pose=RACK, elbow=44)
     key(m, 38, weight=.06, sink=.12, pelvis=(-20, -8, 0), chest=(-26, -20, 0), both=(.24, -.10, .50), pose=RACK)
     tremble(m, 14, 38, 1.2)
@@ -304,15 +304,16 @@ def twin_fist():
     m.aliases = ('Bend_S02_MountainSpikes_v01',)
     m.step('L', 2, 12, (.23, .80, 8), lift=.24, heel=-14).pivot('R', 5, 13, -14)
     m.k(4, aim=(-.03, .02, 0)).k(11, aim=(.0, .22, 250)).k(17, aim=(.06, .46, 500)).k(33, aim=(.05, .44, 400)).k(40, aim=(.0, .06, 0))
-    m.k(4, sink=.04).k(8, sink=.14).k(12, sink=.31).k(15, sink=.47).k(17, sink=.57).k(20, sink=.59)
+    m.k(4, sink=.04).k(8, sink=.14).k(12, sink=.31).k(15, sink=.47).k(17, sink=.575).k(20, sink=.59).k(22, sink=.47)
     key(m, 4, both=(.40, .28, -.02), pose='fist', grip='fist', elbow=50, weight=.1)
     key(m, 9, pelvis=(-10, -12, 0), chest=(-12, -28, 0), look=(0, 3, 1.2), both=(.18, -.06, .48), pose=AXE, grip='fist', elbow=54)
     key(m, 13, both=(.17, .22, .46), pose=AXE, chest=(-12, 12, 0))
     key(m, 15.6, both=(.19, .50, .10), pose=((-.1, .8, -.3), (-1., .1, 0)), pitch=50, elbow=40)
-    strike(m, 17.6, 1, jolt=1.9, weight=.68, pelvis=(-8, 43, 0), chest=(-10, 91, 0), look=(0, 3.6, .5), both=(.21, .24, -.54), pose=DOWN, elbow=30, heelR=64)
-    planted(m, 18, 20, .94, out=3)
+    strike(m, 17.6, 1, jolt=1.9, weight=.68, pelvis=(-8, 54, 0), chest=(-10, 103, 0), look=(0, 3.6, .5), both=(.21, .24, -.54), pose=DOWN, elbow=30, heelR=64)
+    planted(m, 18, 20, .92, up=.184, out=3)
+    key(m, 20, pelvis=(-8, 52, 0), chest=(-10, 100, 0))
     key(m, 21.8, both=(.34, .54, -.16), pose=((-.1, .9, -.3), (-1., .1, 0)), pitch=66, elbow=64)
-    key(m, 25, weight=.62, sink=.47, pelvis=(-8, 26, 0), chest=(-10, 44, 0), both=(.27, .36, .20), pose=((-.2, .6, .7), (-.9, .1, -.1)), elbow=60, heelR=50)
+    key(m, 25, weight=.62, sink=.36, pelvis=(-8, 40, 0), chest=(-10, 50, 0), both=(.27, .36, .20), pose=((-.2, .6, .7), (-.9, .1, -.1)), elbow=60, heelR=50)
     key(m, 26.6, both=(.25, .52, -.02), pitch=66, elbow=44)
     strike(m, 28.6, 1, jolt=1.7, weight=.74, sink=.56, pelvis=(-8, 45, 0), chest=(-10, 92, 0), both=(.22, .26, -.54), pose=DOWN, elbow=34, heelR=66)
     planted(m, 29, 34, 1.0, .25)
@@ -505,17 +506,17 @@ def ground_fissure():
     m.touch = True
     m.step('L', 3, 13, (.20, .78, 4), lift=.26, heel=-14).pivot('R', 7, 14, -16)
     m.k(5, aim=(-.03, .02, 0)).k(12, aim=(.0, .22, 250)).k(19, aim=(.06, .44, 500)).k(31, aim=(.05, .42, 500)).k(39, aim=(.0, .06, 0))
-    m.k(5, sink=.02).k(9, sink=.11).k(13, sink=.29).k(16, sink=.45).k(18.5, sink=.55).k(21, sink=.58)
+    m.k(5, sink=.02).k(9, sink=.11).k(13, sink=.28).k(16, sink=.42).k(18.5, sink=.50).k(21, sink=.515)
     key(m, 5, handL=(.24, .40, -.16), handR=(-.16, .40, -.20), pose='blade', grip='spear', weight=.1, elbow=44)
     key(m, 10.5, pelvis=(-12, -12, 0), chest=(-14, -30, 0), look=(0, 3, 1.2), both=(.055, -.08, .50), pose=((-.05, -.35, .95), (-1., .1, .0)), grip='spear', elbow=52)
     key(m, 14.6, both=(.055, .20, .48), pose=((-.05, .2, 1.), (-1., .1, .0)), chest=(-14, 10, 0), elbow=46)
     key(m, 17, handR=(-.08, .50, .10), poseR=((0, .9, .2), (-1., 0, 0)), pitch=52)
     key(m, 16, handL=(.34, .32, .44), elbowL=64, pitch=36)         # the free hand flies out to the side and back, as a counterweight
     key(m, 17.8, handL=(.57, .12, .30), poseL='wide', elbowL=80, pitch=66)
-    strike(m, 19.6, 1, jolt=1.8, weight=.68, pelvis=(2, 42, 0), chest=(22, 84, 0), look=(0, 5, .3), handR=(-.12, .40, -.50), handL=(.56, -.06, .14), poseR=((0, 1., -.1), (0, -.1, -1.)),
+    strike(m, 19.6, 1, jolt=1.8, weight=.68, pelvis=(2, 54, 0), chest=(22, 95, -8), look=(0, 5, .5), handR=(-.12, .40, -.50), handL=(.56, -.06, .14), poseR=((0, 1., -.1), (0, -.1, -1.)),
            poseL=((.75, -.45, .45), (.2, -.3, -.9)), gripR='splay', gripL='claw', elbowR=40, elbowL=30, heelR=62)
-    m.hold('R', 20, 32, (-.10, 1.12, .078), (.05, 1, 0), (0, 0, -1), 3, 4)
-    key(m, 27, sink=.55, chest=(20, 78, 0), handL=(.52, -.06, .20))
+    m.hold('R', 20, 27, (-.10, 1.05, .093), (.05, 1, 0), (0, 0, -1), 3, 5)
+    key(m, 28, sink=.49, pelvis=(2, 53, 0), chest=(20, 93, -8), handL=(.52, -.06, .20))
     tremble(m, 20, 31, .8)
     key(m, 37.5, weight=.35, sink=.26, pelvis=(-10, 8, 0), chest=(-10, 14, 0), handR=(-.24, .38, -.10), handL=(.46, .22, -.06), pose='guard', grip='soft', elbow=44, heelR=24,
         look=(0, 4, 1.5))
@@ -597,7 +598,7 @@ def finisher():
     key(m, 76, both=(.17, .52, .04), pose=((0, 1., -.1), (-.3, -.1, -.95)), pitch=50, grip='splay')
     strike(m, 78.4, 1, jolt=2.4, weight=.66, chest=(-8, 86, 0), pelvis=(-8, 42, 0), look=(0, 5, .5), both=(.20, .34, -.52), pose=((.1, 1., -.1), (0, -.1, -1.)), grip='splay', elbow=44, heelR=58)
     for s, sg in (('L', 1), ('R', -1)):
-        m.hold(s, 79, 85, (.21 * sg, 1.56 - .04 * (s == 'R'), .078), (.15 * sg, 1, 0), (0, 0, -1), 3, 4)
+        m.hold(s, 79, 85, (.21 * sg, 1.56 - .04 * (s == 'R'), .094), (.15 * sg, 1, 0), (0, 0, -1), 3, 4)
     key(m, 85, sink=.54, chest=(-8, 80, 0), pelvis=(-8, 38, 0), both=(.22, .34, -.50), pose=((.1, 1., -.1), (0, -.1, -1.)))
     m.step('L', 84, 92, m.home('L', (0, T), 360), lift=.05, heel=12).step('R', 82, 89, m.home('R', (0, T), 360), lift=.05, heel=20)
     key(m, 91, sink=.10, heelR=0, chest=(-24, 14, 0), pelvis=(-18, 6, 0), look=(0, 4 + T, 1.6), both=(.36, .34, -.24), pose='guard', grip='soft', elbow=34)

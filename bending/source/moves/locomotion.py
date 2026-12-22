@@ -148,7 +148,7 @@ def walk():
            roll=((0, -20), (.14, 0), (.53, 0), (.82, 17), (1, 62)),
            swing=((.24, 6, 58, 9), (.42, 19, 64, 0), (.68, 28.5, 37, -4), (.89, 27.5, 11, -2)))
     m.k(1, sink=.030, lean=(0, .055), pelvis=(0, 3, 0), chest=(0, 6, 0), look=(0, 9, 1.62), gripL=HALF_OPEN, gripR=HALF_OPEN)
-    swing_arms(m, (.22, .29, -.44), (.27, .11, -.515), (.28, -.11, -.525), (.27, .07, -.535), elbow=(24, 26, 28, 26), phase=.52, palm=20)
+    swing_arms(m, (.232, .30, -.44), (.285, .11, -.515), (.295, -.11, -.525), (.285, .07, -.535), elbow=(24, 26, 28, 26), phase=.52, palm=20)
     roll_on(m).wave('sink', .015, 2, .15).wave('pelvis', (5, 0, 0), 1, .75).wave('pelvis', (0, 0, -4.5), 1, .10).wave('pelvis', (0, 1.2, 0), 2, .1)
     m.wave('chest', (6, 0, 0), 1, .23).wave('chest', (0, 0, 1.5), 1, .08).wave('chest', (0, 1.4, 0), 2, .07)
     return m
@@ -161,7 +161,7 @@ def jog():
            swing=((.15, -20, 50, 24), (.45, 14, 92, 12), (.75, 40, 62, 3), (.92, 33, 28, 2)))
     m.grounded = False
     m.k(1, sink=.042, lean=(0, .14), pelvis=(0, 8, 0), chest=(0, 14, 0), look=(0, 9, 1.55), gripL=HALF_OPEN, gripR=HALF_OPEN)
-    swing_arms(m, (.18, .33, -.17), (.26, .15, -.36), (.31, -.10, -.34), (.27, .11, -.37), elbow=(22, 26, 36, 26), phase=.31, palm=12)
+    swing_arms(m, (.20, .345, -.17), (.285, .155, -.35), (.335, -.11, -.335), (.295, .115, -.36), elbow=(30, 36, 46, 36), phase=.31, palm=12)
     m.wave('pelvis', (7, 0, 0), 1, .95).wave('pelvis', (0, 0, -3.5), 1, .10).wave('chest', (-12, 0, 0), 1, .93).wave('chest', (0, 0, 2), 1, .08)
     m.wave('pelvis', (0, 2, 0), 2, .3).wave('chest', (0, 1.8, 0), 2, .2)
     return m
@@ -174,7 +174,7 @@ def sprint():
            swing=((.13, -27, 48, 30), (.36, 14, 112, 14), (.66, 74, 88, 4), (.86, 53, 46, 6), (.95, 38, 31, 11)))
     m.grounded = False                                            # he falls into the run: the push comes from far behind the toes
     m.k(1, sink=.06, lean=(0, .15), pelvis=(0, 16, 0), chest=(0, 30, 0), look=(0, 9, 1.3), gripL=HALF_OPEN, gripR=HALF_OPEN)
-    swing_arms(m, (.17, .35, -.03), (.26, .10, -.34), (.30, -.18, -.35), (.27, .06, -.36), elbow=(18, 24, 38, 24), palm=8)
+    swing_arms(m, (.19, .37, -.03), (.295, .11, -.33), (.335, -.19, -.34), (.305, .07, -.35), elbow=(28, 36, 50, 36), palm=8)
     m.wave('pelvis', (10, 2, 3), 1, 0.).wave('chest', (-17, 0, -4), 1, -.02).wave('chest', (0, 1.5, 0), 2, .3)
     return m
 
@@ -451,7 +451,7 @@ def arm(s, at, elbow, palm=8., bend=6.):
     return {'hand' + s: np.array(at) * ({'L': 1, 'R': -1}[s], 1, 1), 'elbow' + s: elbow, 'pose' + s: loose(at, elbow, palm, bend)}
 
 
-FORWARD, BACK = ((.15, .40, .02), 24), ((.32, -.23, -.31), 62)                         # the ends of a hard arm swing
+FORWARD, BACK = ((.17, .42, .02), 24), ((.345, -.24, -.31), 62)                        # the ends of a hard arm swing
 
 
 def sprint_start():
@@ -462,14 +462,14 @@ def sprint_start():
     m.k(28, **swinging('Sprint_Loop', 1, 'L'), **swinging('Sprint_Loop', 1, 'R')).k(1, aim=(.02, -.057, 0))
     m.grounded = False
     m.step('L', 4, 11, (.10, .44, 2), lift=.07, heel=20)
-    m.free('R', 12, 19, (-.07, 1.70, -6), into=2.5).free('R', 23, None).free('L', 16, 28, to['L'], into=2).air(16, 19).air(23, 28)
+    m.free('R', 11.5, 19, (-.07, 1.70, -6), out=2, into=2.5).free('R', 22.5, None, out=2).free('L', 16, 28, to['L'], out=2.5, into=2).air(16, 19).air(23, 28)
     m.k(4, sink=.12, heelR=18, pelvis=(-18, 16, 0), chest=(-18, 26, 0), look=(0, 5, 1.35))
     m.k(8, sink=.20, heelR=50, pelvis=(-12, 27, 0), chest=(6, 46, 0), **arm('L', *BACK), **arm('R', *FORWARD), gripL=HALF_OPEN, gripR=HALF_OPEN)
-    m.k(12, sink=.10, heelR=58, heelL=2).k(13, heelL=8)
+    m.k(11.5, **arm('L', (.33, .10, -.30), 42), **arm('R', (.32, .10, -.30), 42)).k(12, sink=.10, heelR=58, heelL=2).k(13, heelL=8)
     m.k(15, pelvis=(10, 26, 0), chest=(-20, 45, 0), **arm('L', *FORWARD), **arm('R', *BACK))
-    m.k(16, sink=.09, heelL=58).k(19, sink=.12, heelR=0).k(21, sink=.14, heelR=12)
-    m.k(23, sink=.09, heelR=58, pelvis=(-10, 19, 0), chest=(18, 38, 0), **arm('L', *BACK), **arm('R', *FORWARD))
-    for f, thigh, knee, flex in ((13.4, -14, 60, 34), (14.8, 30, 106, 14), (16.4, 72, 92, 6), (18.2, 48, 40, 6)):
+    m.k(16, sink=.09, heelL=58).k(19, sink=.12, heelR=0, **arm('L', (.33, .10, -.30), 42), **arm('R', (.32, .10, -.30), 42)).k(21, sink=.14, heelR=12)
+    m.k(23, sink=.09, heelR=58, pelvis=(-10, 19, 0), chest=(18, 38, 0), **arm('L', *BACK), **arm('R', *FORWARD)).k(26, **arm('L', (.35, -.02, -.34), 44))
+    for f, thigh, knee, flex in ((12.4, -30, 24, 44), (13.4, -16, 54, 34), (15, 26, 100, 14), (16.6, 70, 92, 6), (18.2, 48, 40, 6), (23.4, -34, 20, 46), (24.8, -24, 50, 32), (26.4, -4, 90, 18)):
         m.k(f, **sided('R', leg(thigh, knee, flex, 26)))
     for f, thigh, knee, flex in ((17.6, -26, 56, 32), (20, 14, 110, 14), (23.4, 73, 88, 4), (26, 53, 46, 6), (27.2, 38, 31, 11)):
         m.k(f, **sided('L', leg(thigh, knee, flex, 20)))
@@ -484,13 +484,13 @@ def sprint_stop():
     end = pace(m, (0, .134), (1, 6.65), (5, 6.5), (8, 6.1), (14, 3.5), (21, .9), (27, 0))
     go = end + .057
     m.k(33, aim=(.02, end, 0)).k(1, **swinging('Sprint_Loop', 1, 'L'), **swinging('Sprint_Loop', 1, 'R'))
-    m.free('R', None, 8, (-.11, 2.32, -12), into=2).free('L', 5, 14, (.13, 3.27, -8), into=2).air(5, 8)
+    m.free('R', None, 8, (-.11, 2.32, -12), into=2).free('L', 4, 14, (.13, 3.27, -8), out=2, into=2).air(5, 8)
     m.step('R', 15, 22, m.home('R', (0, go)), lift=.07, heel=20).step('L', 23, 31, m.home('L', (0, go)), lift=.05, heel=14)
     for f, thigh, knee, flex in ((3, 38, 104, 10), (5, 66, 80, -4), (7, 46, 22, -14)):
         m.k(f, **sided('R', leg(thigh, knee, flex, 4)))
-    for f, thigh, knee, flex in ((6.5, -20, 52, 24), (9, 16, 92, 8), (11.5, 56, 66, -10), (13.2, 48, 22, -16)):
+    for f, thigh, knee, flex in ((4.5, -31, 16, 40), (6.2, -20, 56, 26), (8.8, 14, 92, 8), (11.5, 56, 66, -10), (13.2, 48, 22, -16)):
         m.k(f, **sided('L', leg(thigh, knee, flex, -8)))
-    m.k(4, heelL=20).k(5, sink=.08, heelL=52, pelvis=(8, 6, 0), chest=(-8, 14, 0), look=(0, 9, 1.35))
+    m.k(3, **arm('L', (.36, .06, -.33), 48)).k(4, heelL=20).k(5, sink=.08, heelL=52, pelvis=(8, 6, 0), chest=(-8, 14, 0), look=(0, 9, 1.35))
     m.k(8, sink=.17, heelR=-20, pelvis=(12, -10, 0), chest=(4, -6, 0), handL=(.46, .30, -.22), handR=(-.50, .16, -.24), elbowL=46, elbowR=52,
         poseL='balance', poseR='balance', gripL='balance', gripR='balance')
     m.k(10, heelR=0).k(14, sink=.27, heelR=26, heelL=-20, pelvis=(-24, -12, 0), chest=(-14, -8, 0), handL=(.55, .40, .02), handR=(-.58, .08, -.13), elbowL=58, elbowR=62)

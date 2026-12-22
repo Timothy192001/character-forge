@@ -106,10 +106,14 @@ class Finished(unittest.TestCase):
                     ball(P[f'ball_{k}'] + [0, -P[f'ball_{k}'][1] + .02 - rig.SOLE, 0], .02 * 3 ** .5, f'ball_{k}', (1, 1 / 3 ** .5, 1))
                     ball(P[f'foot_{k}'] * [1, 0, 1] + [0, .02 - rig.SOLE, -.03], .02 * 3 ** .5, f'foot_{k}', (1, 1 / 3 ** .5, 1))
             elif name == 'Tunic':
-                for h, bone in ((1.0, 'pelvis'), (1.1, 'spine_01'), (1.22, 'spine_02'), (1.36, 'spine_03')):
-                    for a in np.radians(range(0, 360, 10)):
-                        for up in (-.05, 0, .05):
-                            ball(np.array([.15 * np.sin(a), h + up, .11 * np.cos(a)]), .004, bone)
+                rows = np.arange(.95, 1.42, .02)                 # a tube round the body, its outside facing outward
+                for h in rows:
+                    points.extend([.15 * np.sin(a), h, .11 * np.cos(a)] for a in np.radians(range(0, 360, 10)))
+                    joints.extend([rig.INDEX['pelvis' if h < 1.05 else 'spine_01' if h < 1.16 else 'spine_02' if h < 1.29 else 'spine_03']] * 36)
+                for i in range(len(rows) - 1):
+                    for k in range(36):
+                        a, b = 36 * i + k, 36 * i + (k + 1) % 36
+                        tris.extend([[a, b, a + 36], [b, b + 36, a + 36]])
             else:
                 for k in 'lr':
                     ball(P[f'hand_{k}'], .03, f'hand_{k}')
@@ -152,6 +156,24 @@ class Finished(unittest.TestCase):
     def test_arm_in_the_body(self):
         deep = [self.play(broken(self.jab, bone=('upperarm_r', rot(axis, np.array([a]))[0])))['arm'] for a in (60, 100, 140) for axis in np.eye(3)]
         self.assertGreater(max(deep), 20)
+
+    def test_how_deep_a_point_is(self):
+        """The exact test on a finished fighter: points at known depths under the surface of the clothes, and outside of it."""
+        import delivered
+        delivered.HOME = os.environ.get('FORGE_BENDING', os.path.join(rig.ROOT, 'bending'))
+        f, rest = delivered.Fighter('stone'), np.tile(np.eye(4), (65, 1, 1))
+        a, b, c = (f.pose(f.torso, rest[None])[0].astype(float)[f.torso_tri[:, i]] for i in range(3))
+        n, mid = np.cross(b - a, c - a), (a + b + c) / 3
+        n /= np.maximum(np.linalg.norm(n, axis=1), 1e-12)[:, None]
+        away = mid * [1, 0, 1] / np.linalg.norm(mid * [1, 0, 1], axis=1)[:, None]
+        k = np.flatnonzero((np.abs(mid[:, 1] / f.scale - 1.15) < .15) & ((n * away).sum(1) > .8))[::25]
+        k = k[f.buried(rest, mid[k] + n[k] * .004) == 0]          # those with no other layer over them
+        self.assertGreater(len(k), 15)
+        for deep in (.005, .02, .04):
+            r = f.buried(rest, mid[k] - n[k] * deep)
+            self.assertGreater((r > 0).mean(), .85)
+            self.assertAlmostEqual(np.median(r[r > 0]), deep, delta=.006)
+        self.assertLess((f.buried(rest, mid[k] + n[k] * .01) > 0).mean(), .1)
 
 
 if __name__ == '__main__':

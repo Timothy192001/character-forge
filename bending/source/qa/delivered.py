@@ -6,6 +6,7 @@ Nothing here looks at the solver: bones, clips and meshes come out of the .glb f
   slide  how far the touching part of a standing boot creeps over the ground, longest way in one stance, mm            limit 20
   under  how far boots, skin or hair go below the floor, mm                                                          limit 5
   arm    how deep forearm, hand or fingers are inside the dressed torso, mm                                            limit 3
+         (a quick test against the outline of the body first; where that says yes, rays through the real surface of the clothes decide)
   hem    how far cloth goes below the floor, mm (cloth cannot give way in a plain skinned mesh)                        limit 60
 Writes bending/source/qa/report.json and report.md. Exit code 1 if a limit is broken.
 """
@@ -30,6 +31,9 @@ FIGHTERS = ('earth', 'stone', 'water', 'fire', 'air')
 SOLID = ('skin', 'leather', 'metal', 'hair', 'eyes')
 ARM = [b for b in rig.BONES if b.startswith(('lowerarm', 'hand', 'thumb', 'index', 'middle', 'ring', 'pinky'))]
 LEFT = np.array([b.endswith('_l') for b in rig.BONES])
+SPINE = ('pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01')
+TORSO = [rig.INDEX[b] for b in envelope.TORSO]
+REACH = .12                                                       # metres: an arm deeper inside than that is found from its other points
 
 
 def read_skin(g):
@@ -66,7 +70,8 @@ class Fighter:
                 j, w = order[g.array(a['JOINTS_0']).astype(int)], g.array(a['WEIGHTS_0']).astype(float)
                 if np.abs(w.sum(1) - 1).max() > .01:
                     raise ValueError(f"weights of {m['name']} do not add up to 1")
-                self.parts.append(dict(name=m['name'], kind=m.get('extras', {}).get('kind', 'cloth'), p=pts, j=j, w=w))
+                self.parts.append(dict(name=m['name'], kind=m.get('extras', {}).get('kind', 'cloth'), p=pts, j=j, w=w,
+                                       tri=g.array(p['indices']).astype(int).reshape(-1, 3)))
         self.soles, self.arms, solid, cloth = {}, {}, [], []
         for part in self.parts:
             strongest = part['j'][np.arange(len(part['j'])), part['w'].argmax(1)]
@@ -91,6 +96,17 @@ class Fighter:
         self.arms = {s: np.vstack(v)[::4] for s, v in self.arms.items()}
         self.solid, self.cloth = np.vstack(solid), np.vstack(cloth) if cloth else np.zeros((0, 260), np.float32)
         self.table = envelope.measure([path], save=False)
+        points, self.torso_tri, n = [], [], 0
+        for part in self.parts:                                   # the surface of the dressed torso, for the exact test
+            if not part['name'].startswith(envelope.NOT_TORSO):
+                on = np.where(np.isin(part['j'], TORSO), part['w'], 0).sum(1) > .8
+                tri = part['tri'][on[part['tri']].all(1)]
+                points.append(self.matrix(part, np.ones(len(on), bool)))
+                self.torso_tri.append(tri + n)
+                n += len(on)
+        self.torso_tri = np.vstack(self.torso_tri)
+        used, self.torso_tri = np.unique(self.torso_tri, return_inverse=True)
+        self.torso_tri, self.torso = self.torso_tri.reshape(-1, 3), np.vstack(points)[used]
 
     @staticmethod
     def outer(part, strongest):
@@ -111,6 +127,40 @@ class Fighter:
         for k in range(4):
             np.add.at(out, (np.arange(len(i)), part['j'][i, k]), h * part['w'][i, k:k+1])
         return out.reshape(len(i), 260)
+
+    def buried(self, M, p):
+        """How deep points p (k, 3) are under the outermost surface of the torso in one frame (M: (65, 4, 4)), metres; 0: outside.
+        Rays leave each point away from the spine; it is inside if most of them have to go out through a piece of clothing."""
+        V = self.pose(self.torso, M[None])[0].astype(float)
+        a, b, c = (V[self.torso_tri[:, i]] for i in range(3))
+        J = (M @ np.linalg.inv(rig.IBM))[[rig.INDEX[b] for b in SPINE], :3, 3] * self.scale + [0, self.lift, 0]
+        out = np.zeros(len(p))
+        for i, q in enumerate(p):
+            u = J[1:] - J[:-1]
+            t = np.clip(((q - J[:-1]) * u).sum(1) / (u * u).sum(1), 0, 1)[:, None]
+            foot = J[:-1] + u * t
+            k = np.linalg.norm(q - foot, axis=1).argmin()
+            way, up = q - foot[k], u[k] / np.linalg.norm(u[k])
+            way = way / max(np.linalg.norm(way), 1e-9)
+            side = np.cross(up, way)
+            near = np.linalg.norm((a + b + c) / 3 - q, axis=1) < REACH + .04
+            A, e1, e2 = a[near], (b - a)[near], (c - a)[near]
+            n, hits = np.cross(e1, e2), []
+            for x, y in ((0, 0), (.6, 0), (-.6, 0), (0, .6), (0, -.6), (.45, .45), (.45, -.45), (-.45, .45), (-.45, -.45)):
+                d = way + side * x + up * y
+                d = d / np.linalg.norm(d)
+                h = np.cross(d, e2)
+                det = (e1 * h).sum(1)
+                inv = 1 / np.where(np.abs(det) < 1e-12, np.inf, det)
+                s = q - A
+                g = np.cross(s, e1)
+                v, w, far = (s * h).sum(1) * inv, (g @ d) * inv, (e2 * g).sum(1) * inv
+                on = (v >= 0) & (w >= 0) & (v + w <= 1) & (far > 0) & (far < REACH) & (inv != 0)
+                last = np.flatnonzero(on)[far[on].argmax()] if on.any() else None
+                hits.append(far[last] if last is not None and n[last] @ d > 0 else 0.)       # the last thing it meets faces outward
+            if hits[0] and np.count_nonzero(hits) >= 5:
+                out[i] = min(h for h in hits if h)
+        return out
 
     def pose(self, A, M):
         """Points of a part in every frame, metres, floor at y = 0: (frames, points, 3). M: (frames, 65, 4, 4) skin matrices."""
@@ -191,8 +241,10 @@ def measure(job):
         D = {b: rig.AXES.T @ (W[:, i, :3, :3] @ rig.REST[i, :3, :3].T) @ rig.AXES for i, b in enumerate(rig.BONES)}
         for s in 'lr':
             pts = ((f.pose(f.arms[s], M) - [0, f.lift, 0]) / f.scale) @ rig.AXES + np.array([0, 0, rig.SOLE])
-            deep = env.depth(pts * rig.SCALE, D, P).max(1) * k
-            note('arm', deep.max(), deep.argmax() + 1)
+            rough = env.depth(pts * rig.SCALE, D, P) * k
+            for i in np.flatnonzero(rough.max(1) * 1000 > LIMIT['arm']):
+                worst = np.argsort(-rough[i])[:24]
+                note('arm', f.buried(M[i], f.pose(f.arms[s][worst[rough[i, worst] > 0]], M[i:i+1])[0].astype(float)).max(), i + 1)
         r['bad'] = [key for key, lim in LIMIT.items() if r[key] > lim]
         out.append(r)
     return out

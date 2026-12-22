@@ -12,9 +12,11 @@ from motion.solver import OFF
 from motion.vec import dot, smooth, turn
 from ws_solver import SIDES
 
-POINTS = (('lowerarm', None, 0., .050, 0.), ('lowerarm', 'hand', .35, .058, .35), ('lowerarm', 'hand', .7, .050, .7),    # from, to, how far,
-          ('hand', None, 0., .042, 1.), ('middle_01', None, 0., .038, 1.), ('middle_03', None, 0., .016, 1.),           # radius, lever
-          ('pinky_03', None, 0., .014, 1.), ('thumb_03', None, 0., .016, 1.))
+POINTS = (('lowerarm', None, 0., .050, 0.), ('lowerarm', 'hand', .35, .072, .35), ('lowerarm', 'hand', .64, .066, .64),   # from, to, how far,
+          ('lowerarm', 'hand', .88, .061, .88), ('hand', None, 0., .044, 1.), ('middle_01', None, 0., .038, 1.),        # radius, lever:
+          ('thumb_02', None, 0., .021, 1.), ('thumb_04_leaf', None, 0., .012, 1.), ('pinky_01', None, 0., .021, 1.),    # measured on the
+          ('middle_02', None, 0., .020, 1.), ('pinky_02', None, 0., .017, 1.), ('ring_03', None, 0., .015, 1.),         # fighters' bracers
+          ('index_04_leaf', None, 0., .011, 1.), ('middle_04_leaf', None, 0., .012, 1.), ('pinky_04_leaf', None, 0., .011, 1.))   # and hands
 SIZE = np.array([a[3] for a in POINTS])
 SKULL, SKULL_SIZE = np.array([0, -.012, .098]), .128                # the head seen from its joint, without the hood
 KEEP = .006                                                         # metres that always stay free

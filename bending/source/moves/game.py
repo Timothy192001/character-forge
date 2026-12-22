@@ -14,7 +14,7 @@ def rock_gauntlets():
     m.step('L', 2, 9, (.30, .40, 10), lift=.10, heel=-10)
     key(m, 5, both=(.42, .24, .14), pose=AXE, grip='fist', elbow=66, weight=.3)
     drop(m, 3, 12, .52, .03, give=.02)
-    strike(m, 13, 1, jolt=1.2, weight=.55, pelvis=(-12, 42, 0), chest=(-14, 82, 0), look=(0, 2.4, .4), both=(.24, .16, -.55), pose=DOWN, elbow=34)
+    strike(m, 13, 1, jolt=1.2, weight=.55, pelvis=(-12, 42, 0), chest=(-14, 82, 0), look=(0, 2.4, .4), both=(.262, .175, -.55), pose=DOWN, elbow=42)
     key(m, 17, sink=.50, chest=(-24, 74, -6), pelvis=(-24, 36, 0), handL=(.24, .20, -.48), handR=(-.24, .06, -.55), pose=DOWN, elbow=30, weight=.45)
     tremble(m, 13, 20, 1.4)
     key(m, 20.5, handR=(-.30, .16, -.44), poseR=((0, .75, -.65), (-.2, .65, .75)), handL=(.24, .36, -.06), poseL='fist', pitch=42, elbowR=18)

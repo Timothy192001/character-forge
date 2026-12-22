@@ -283,7 +283,7 @@ def finisher():
     m.step('R', 15, 22, (-.05, .84, 92), lift=.06, heel=20).pivot('L', 17, 24, 80).pivot('R', 22, 27, 176)
     m.air(27, 43).free('L', 22, 43, (.13, 1.06, 436), out=4, into=4).free('R', 27, 46, (-.09, 1.52, 392), out=4, into=5)
     m.spot = (19, 31, 360)
-    m.k(20, sink=.17, weight=.5, pelvis=(66, 6, 0), chest=(100, 16, 0), handL=(.30, .12, -.18), handR=(-.02, .40, -.20), elbowL=40, elbowR=44, poseR='fist', heelL=20)
+    m.k(20, sink=.17, weight=.5, pelvis=(66, 6, 0), chest=(100, 16, 0), handL=(.36, .20, -.12), handR=(-.04, .43, -.20), elbowL=40, elbowR=44, poseR='fist', heelL=20)
     m.k(24, sink=.24, weight=0, pelvis=(134, 10, 0), chest=(168, 20, 0), handL=(.42, -.04, -.30), handR=(-.10, .38, -.24), legL=(.12, .10, -.62), flexL=30, heelR=6)
     m.k(27, sink=-.05, heelR=52, pelvis=(192, 0, 0), chest=(216, 2, 0), handL=(.34, .24, .16), handR=(-.36, .20, .02), legL=(.14, .44, -.34), legR=(.05, -.08, -.88), flexR=48)
     m.k(30, pelvis=(262, 0, 0), chest=(278, 2, 0), handL=(.20, .30, .06), handR=(-.40, .12, -.10), legL=(.10, .36, -.42), legR=(.34, .34, -.56), flexR=36,
@@ -303,10 +303,10 @@ def finisher():
     m.k(57, sink=.06, pelvis=(398, 16, 0), chest=(436, 24, 0), heelL=48, heelR=40, legL=(.05, -.24, -.84), legR=(.05, .10, -.86), flexL=45, flexR=40, handL=(.38, -.06, -.30), handR=(.10, .27, -.32))
     m.k(63, pelvis=(378, 16, 0), chest=(412, 20, 0), legL=(.08, -.44, -.70), legR=(.08, .56, -.52), flexL=40, flexR=5, handL=(.36, .0, -.26), handR=(.06, .30, -.26))
     blow = (358, 20, 0)
-    m.k(68, sink=.22, heelL=30, heelR=-12, legL=(.10, -.52, -.68), legR=(.06, .56, -.66), pelvis=(366, 14, 0))
-    m.k(70, weight=.36, sink=.40, heelR=0, heelL=26, chest=blow, look=(0, 8, 1.4), **arm('R', blow, (.24, 1, .06), UPRIGHT, elbow=34), **arm('L', blow, (-.24, 1, .06), UPRIGHT, elbow=34))
+    m.k(68, sink=.20, heelL=30, heelR=-12, legL=(.10, -.52, -.68), legR=(.06, .56, -.66), pelvis=(366, 14, 0))
+    m.k(70, weight=.36, sink=.33, heelR=0, heelL=26, chest=blow, look=(0, 8, 1.4), **arm('R', blow, (.24, 1, .06), UPRIGHT, elbow=34), **arm('L', blow, (-.24, 1, .06), UPRIGHT, elbow=34))
     m.stop(70, 'handL', 'handR', 'chest').jolt(70, 1.)
-    m.k(80, weight=.34, sink=.43, pelvis=(364, 16, 0), chest=(359, 25, 0), **arm('R', (359, 25, 0), (.24, 1, .05), UPRIGHT, elbow=34), **arm('L', (359, 25, 0), (-.24, 1, .05), UPRIGHT, elbow=34))
+    m.k(80, weight=.34, sink=.35, pelvis=(364, 16, 0), chest=(359, 25, 0), **arm('R', (359, 25, 0), (.24, 1, .05), UPRIGHT, elbow=34), **arm('L', (359, 25, 0), (-.24, 1, .05), UPRIGHT, elbow=34))
     m.step('R', 82, 89, m.home('R', (0, T), 360), lift=.05, heel=16).step('L', 86, 93, m.home('L', (0, T), 360), lift=.05, heel=14)
     m.k(88, sink=.17, weight=.5, heelL=0, pelvis=(350, 7, 0), chest=(348, 14, 0), handL=(.40, .33, -.14), handR=(-.26, .30, -.20), elbowL=32, elbowR=38, gripL='soft', gripR='soft',
         poseL='guard', poseR='guard_rear', look=(0, 4 + T, 1.6))
