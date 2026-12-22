@@ -34,27 +34,29 @@ def s03():
 
 
 def s04():
-    m = Move('S04_Dodge', 'Dodge (left)', 31, 'neutral')
-    off = (.42, -.10)
-    m.k(3, wt=.30, bend=28, chest=(-30, 8, 0))
-    m.step('L', 3, 8.5, .175 + off[0] + .06, .13 + off[1], 22, lift=.05)
-    m.k(8, bend=34, wt=.52, pelvis=(-8, 7, 3), chest=(2, 15, 9), handL=(.12, .24, -.10), handR=(.02, .29, -.06), gaze=(0, 4, 1.55))
-    m.heel('R', (3, 0), (8, 18, -20), (11, 28, 0))
-    m.k(12, bend=38, wt=.82, com=(0, 0), pelvis=(38, 8, 4), chest=(66, 15, 10), handL=(.13, .24, -.12), handR=(-.04, .32, -.04),
-        oriR=ori((-.3, .5, .8), (-.5, .8, -.2)), head=(0, 0, 4))
-    m.step('R', 11.5, 20, -.175 + off[0], -.15 + off[1], -34, lift=.05, heel=26)
-    m.k(16, bend=34, wt=.84, pelvis=(28, 6, 2), chest=(48, 11, 5))
-    m.k(21, bend=28, wt=.60, pelvis=(-10, 5, 0), chest=(-12, 8, 0), handL=(.15, .31, -.13), handR=(-.03, .27, -.15), head=(0, 0, 0))
-    m.k(23, wt=.27)
-    m.step('L', 23, 28, .175 + off[0], .15 + off[1], 0, lift=.03, heel=8)
+    """Slip to the left: the right leg pushes, the head leaves the line first, the shoulders turn edge-on, the feet follow."""
+    m = Move('S04_Dodge', 'Dodge (left)', 31, 'neutral').natural(roll=.6)
+    off = (.36, -.08)
+    m.k(3.5, wt=.30, bend=27, chest=(-33, 9, -3), pelvis=(-24, 5, 0), breath=1, clavR=(-3, -5), handL=(.17, .33, -.11), handR=(-.03, .30, -.18))
+    m.k(6, wt=.02)
+    m.step('L', 5.5, 12.5, .175 + off[0], .15 + off[1], 0, lift=.045, heel=22, land=1.5, peel=2)
+    m.k(9, wt=.02, bend=38, pelvis=(-4, 8, 6), chest=(6, 15, 15), head=(0, 0, 6), clavL=(-2, -6), clavR=(4, 9), handL=(.17, .27, -.15), handR=(-.02, .33, -.07))
+    m.k(13.5, wt=.55, bend=41, pelvis=(34, 9, 5), chest=(60, 15, 12), head=(0, 0, 5), breath=-.8, clavR=(6, 14), clavL=(-3, -10),
+        handL=(.20, .20, -.22), handR=(-.07, .36, -.02), oriR=ori((-.35, .45, .85), (-.4, .85, -.1)), gripR=(.12, .5, .1), gripL=(.45, .2, .4),
+        gaze=(0, 4, 1.5))
+    m.heel('R', (8, 0), (12, 16, -26))
+    m.k(16.5, wt=.98, chest=(54, 13, 9), pelvis=(28, 7, 4), handR=(-.05, .33, -.05), clavR=(3, 8))
+    m.step('R', 14, 22.5, -.175 + off[0], -.15 + off[1], -34, lift=.045, heel=30, land=1.4)
+    m.k(22, wt=.72, bend=29, pelvis=(-12, 5, 1), chest=(-10, 9, 2), head=(0, 0, 0), breath=.6, handL=(.18, .30, -.16), handR=(-.02, .28, -.15), clavR=(0, 0), clavL=(0, 0))
+    m.k(26, wt=.50, bend=21, chest=(-30, 6, -1), pelvis=(-22, 4, 0), handL=(.155, .355, -.09), handR=(-.045, .315, -.175))
     m.k(3, root=(0,) * 6)
     m.guard(31, off=off)
     m.hold(31, 28, 'root')
-    m.effect_frame = 12
-    m.ev(4, 'DODGE_START', 'state', invulnerable=True).ev(9, 'PUSH_L_PLANT', 'contact', bone='ball_l').ev(12, 'SLIP_APEX', 'pose')
-    m.ev(20, 'STEP_R_PLANT', 'contact', bone='ball_r').ev(21, 'DODGE_END', 'state', invulnerable=False)
-    m.planted('L', 1, 3).planted('L', 9, 23).planted('L', 28, 31).planted('R', 1, 11).planted('R', 20, 31)
-    m.fx = [dict(kind='threat', at=(0, 1.45), on=5, off=17)]
+    m.effect_frame = 14
+    m.ev(4, 'DODGE_START', 'state', invulnerable=True).ev(13, 'PUSH_L_PLANT', 'contact', bone='ball_l').ev(14, 'SLIP_APEX', 'pose')
+    m.ev(23, 'STEP_R_PLANT', 'contact', bone='ball_r').ev(23, 'DODGE_END', 'state', invulnerable=False)
+    m.planted('L', 1, 5).planted('L', 13, 31).planted('R', 1, 14).planted('R', 23, 31)
+    m.fx = [dict(kind='threat', at=(0, 1.45), on=7, off=20, hit=14.5)]
     return m
 
 

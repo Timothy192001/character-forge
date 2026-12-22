@@ -237,12 +237,44 @@ class Solver:
         k /= k.sum()
         pad = np.vstack([np.repeat(z[:1], n, 0), z, np.repeat(z[-1:], n, 0)])
         com = np.column_stack([np.convolve(pad[:, i], k, 'valid') for i in (0, 1)])
+        air = np.array([not (up('l', f) or up('r', f)) for f in fs])
+        self._push = fs, z, air
         # start and end exactly in the guard: fade out the small leftover offset over the first / last frames
         for i0, i1, sg in ((0, 1, 1), (len(fs) - 1, 0, -1)):
             off = z[i0] - com[i0]
             m = min(12 * sub, len(fs) - 1)
             u = np.clip(np.abs(np.arange(len(fs)) - i0) / m, 0, 1)
             com += (1 - u * u * u * (10 - 15 * u + 6 * u * u))[:, None] * off
+        return lambda f: np.array([np.interp(f, fs, com[:, i]) for i in (0, 1)])
+
+    def settle(self, heights):
+        """Centre-of-mass path once the rise and fall of the body is known (heights: centre of mass, one per frame).
+
+        While the body drops, the feet press less and can hardly push it sideways; while it is driven up, they can push
+        harder: com'' = (com - pressure point) * (g + height'') / height, and a straight line while both feet are in the
+        air. Solved for the whole move at once (least squares, as walking robots plan their steps): it starts and ends at
+        rest in the guard and keeps the real pressure point as close as possible to the authored one."""
+        fs, want, air = self._push
+        n, dt = len(fs), (fs[1] - fs[0]) / 30
+        d = np.arange(-6, 7)
+        k = np.exp(-.5 * (d / 1.5) ** 2)
+        h = np.convolve(np.pad(heights, 6, mode='edge'), k / k.sum(), 'valid')
+        acc = np.gradient(np.gradient(h)) * 900
+        t = np.arange(1, len(h) + 1)
+        g, h = np.maximum(9.81 + np.interp(fs, t, acc), 1.5), np.interp(fs, t, h)
+        A2 = (np.eye(n, k=1) - 2 * np.eye(n) + np.eye(n, k=-1)) / dt ** 2           # acceleration
+        A2[0] = A2[-1] = 0
+        press = np.eye(n) - (h / g)[:, None] * A2
+        jerk = np.diff(A2, axis=0) * 1.5e-4
+        rows = np.vstack([press * (~air)[:, None], A2 * (.2 * air)[:, None], jerk])
+        ends = np.zeros((6, n))
+        for r, i in enumerate((0, 1, 2, n - 3, n - 2, n - 1)):
+            ends[r, i] = 300.
+        M = np.vstack([rows, ends])
+        com = np.zeros((n, 2))
+        for i in (0, 1):
+            y = np.concatenate([want[:, i] * ~air, np.zeros(n + n - 1), [300 * want[0, i]] * 3, [300 * want[-1, i]] * 3])
+            com[:, i] = np.linalg.lstsq(M, y, rcond=None)[0]
         return lambda f: np.array([np.interp(f, fs, com[:, i]) for i in (0, 1)])
 
     def solve_move(self, move, frames=None):
@@ -252,6 +284,10 @@ class Solver:
         fs = np.arange(1, move.frames + 1)
         cs = [self.enliven(move.sample(f), f) for f in fs]
         first = [self.solve(c, goal(f)) for c, f in zip(cs, fs)]
+        if any(move.life.values()):                                         # now with the real rise and fall of the body
+            goal = self.settle(np.array([centre_of_mass(P)[2] for D, P in first]))
+            self._pel = None
+            first = [self.solve(c, goal(f)) for c, f in zip(cs, fs)]
         z = np.array([P['pelvis'][2] for D, P in first])
         d = np.arange(-6, 7)
         k = np.exp(-.5 * (d / 1.7) ** 2)
