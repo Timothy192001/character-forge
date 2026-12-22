@@ -191,7 +191,8 @@ class Source:
 
 
 def put_on_look(ch):
-    """The kit's own scripts on the copies: robe, strap, wraps, skin, lashes and brows. Returns what is needed later."""
+    """The kit's own scripts on the copies: robe, strap, wraps, skin, lashes and brows. Returns the
+    added pieces, the face landmarks and the paths of lashes, brows and front hair."""
     L = C.landmarks(ch)
     gear = robe_materials.apply(ch)
     skin = skin_shader.build_material(ch)
@@ -205,7 +206,8 @@ def put_on_look(ch):
     paths = lambda o, k: read(o.data.vertices, 'co', 3).reshape(-1, k, 3, 3).mean(2)
     lashes = {o.name[-1]: paths(o, 7) for o in eyes_hair.build_lashes(ch, fine)}
     brows = np.concatenate([paths(o, 6) for o in eyes_hair.build_brows(ch, fine)])
-    return gear, L, lashes, brows
+    fringe = eyes_hair._scalp_guides(ch, 9000, .028, np.random.default_rng(4))[0][:, :6]
+    return gear, L, lashes, brows, fringe[fringe[:, 0, 1] < L['skull'][1]]
 
 
 def settled(o, arm):
@@ -537,7 +539,7 @@ def shown_part(src, poses, rng):
     full = Surface(S, src.F)
     W = full.take(src.W, *full.at(V, point_normals(V, F)))
     seen, cover = ever_seen(apart(V, -at), F, lay, W, poses, rng)
-    room = np.where((cover >= 0) & (cover != lay), .035, np.where(lay == 0, .004, .015))
+    room = np.where((cover >= 0) & (cover != lay), .035, np.where(lay == 0, .014, .015))
     E, _, _ = edges(F)
     long = np.linalg.norm(V[E[:, 0]] - V[E[:, 1]], axis=1)
     far, spare = np.full(len(V), 1.), np.zeros(len(V))
@@ -947,7 +949,9 @@ def dense(name, low, full, src, detail=.005):
     shift = low.layer[tri][:, None] * np.array((10., 0, 0))
     P, N, uv = blend(low.V[low.F[tri]]) + shift, unit(blend(low.N[tri])), blend(low.uv[tri])
     hit, hw = full.at(P, N)
-    real = np.einsum('kj,kjc->kc', hw, src.V[src.F[hit]])
+    real, plain = np.einsum('kj,kjc->kc', hw, src.V[src.F[hit]]), P - shift
+    crushed = small[normals(real, small)[1] < .05 * normals(plain, small)[1]]         # Cycles bakes those black
+    real[crushed] = plain[crushed]
     me = make_mesh(name, real, small)
     own = full.at(P[small].mean(1), unit(N[small].mean(1)))[0]      # each small triangle reads threads from one source triangle
     on = np.stack([full.bary(P[small[:, k]], own, inside=False) for k in range(3)], 1)
@@ -981,15 +985,19 @@ def give_off(kit, what, image):
     get = lambda k: b.inputs[k].links[0].from_socket if b.inputs[k].is_linked else \
         tuple(b.inputs[k].default_value)[:3] if b.inputs[k].type != 'VALUE' else b.inputs[k].default_value
     eye = kit.name[len(TMP):] in ('Sclera', 'Iris', 'Pupil')        # the wet front of the eye is smooth, whatever is behind it
-    if what == 'colour':
-        c = get('Base Color')
+    cloth = kit.name[len(TMP):] in robe_materials.CLOTH             # core glTF always reflects 4 %, the kit's cloth about 1 %:
+    if what == 'colour':                                            # measured side by side, this brings both to the same tone
+        c = N.v('SCALE', get('Base Color'), scale=.6) if cloth else get('Base Color')
     elif what == 'surface':
         ao = N.new('ShaderNodeAmbientOcclusion', samples=12)
         N.put(ao.inputs['Distance'], .20)
-        c = N.comb(ao.outputs['AO'], .10 if eye else get('Roughness'), get('Metallic'))
+        rough = .10 if eye else N.sub(1, N.mul(N.sub(1, get('Roughness')), .3)) if cloth else get('Roughness')
+        c = N.comb(ao.outputs['AO'], rough, get('Metallic'))
     else:
         n = b.inputs['Normal'].links[0].from_socket if b.inputs['Normal'].is_linked and not eye else \
             N.new('ShaderNodeNewGeometry').outputs['Normal']
+        if kit.name == TMP + 'Skin':                                # in the kit, light spreading under the skin softens the relief
+            n = N.v('ADD', N.v('SCALE', n, scale=.45), N.v('SCALE', N.new('ShaderNodeNewGeometry').outputs['Normal'], scale=.55))
         x, y, z = (N.v('DOT_PRODUCT', n, N.attr(TMP + a)) for a in 'xyz')
         c = N.v('ADD', N.v('SCALE', N.v('NORMALIZE', N.comb(x, y, N.max(z, .08))), scale=.5), (.5, .5, .5))
     for n in [n for n in N.t.nodes if n.type == 'OUTPUT_MATERIAL']:
@@ -1031,7 +1039,7 @@ def photograph(o, size, texel, log):
         a = np.empty(size * size * 4, np.float32)
         img.pixels.foreach_get(a)
         a = a.reshape(size, size, 4)
-        out[what], out['known'] = np.maximum(a[..., :3], 0), a[..., 0] > -5
+        out[what], out['known'] = np.maximum(a[..., :3], 0), (a[..., 0] > -5) & (a[..., :3].max(2) > 0)
         bpy.data.images.remove(img)
         log(f'  {o.name[len(TMP):]} {what}: {time.time() - t:.0f} s')
     for i, m in enumerate(kit):
@@ -1050,6 +1058,68 @@ def spread(a, known):
     n = cell(known.astype(np.float32))
     small = spread(cell(a * known[..., None]) / np.maximum(n, 1)[..., None], n > 0)
     return np.where(known[..., None], a, small.repeat(2, 0).repeat(2, 1))
+
+
+# ---------------------------------------------------------------------------------------------- hair, drawn into the picture
+
+class Pen:
+    """Draws on the skin picture at places given in space."""
+
+    def __init__(self, low, on, size):
+        self.s, self.uv, self.size = Surface(low.V, low.F[on]), low.uv[on], size
+        hi, lo, _ = flat_size(low.V, low.F[on], low.uv[on])
+        self.fine = np.sqrt(hi * lo) * size                         # texels per metre
+
+    def at(self, P):
+        """Picture position in texels, and texels per metre there, of the skin nearest to each point."""
+        tri = np.array([self.s.tree.find_nearest(p)[2] for p in P.tolist()])
+        return np.einsum('kj,kjc->kc', self.s.bary(P, tri), self.uv[tri]) * self.size - .5, self.fine[tri]
+
+    def hairs(self, paths, radius, steps=48):
+        """How much of each texel the hairs cover, 0..1. paths: hairs x points x 3, thinning out towards the tip."""
+        H, K, _ = paths.shape
+        t = np.linspace(0, 1, steps)
+        i = np.minimum((t * (K - 1)).astype(int), K - 2)
+        P = paths[:, i] + (paths[:, i + 1] - paths[:, i]) * (t * (K - 1) - i)[None, :, None]
+        q, fine = self.at(P.reshape(-1, 3))
+        length = np.linalg.norm(np.diff(paths, axis=1), axis=2).sum(1) / steps
+        ink = (np.broadcast_to(radius, H) * 2 * length)[:, None] * np.clip(1.05 - t ** 2.2, 0, 1) * fine.reshape(H, steps) ** 2
+        cover, at = np.zeros((self.size, self.size)), np.floor(q).astype(int)
+        f = q - at
+        for dx in (0, 1):
+            for dy in (0, 1):
+                x, y = np.clip(at[:, 0] + dx, 0, self.size - 1), np.clip(at[:, 1] + dy, 0, self.size - 1)
+                np.add.at(cover, (y, x), ink.ravel() * np.abs(1 - dx - f[:, 0]) * np.abs(1 - dy - f[:, 1]))
+        return 1 - np.exp(-cover)
+
+
+def draw_face(shots, low, eyes, L, brows, fringe, tex):
+    """Brows, hairline, the dark line of the lashes and the shade of the lids, straight into the pictures. Returns the place
+    of a dark spot behind the lower lid, which the lash blades take their colour from."""
+    pen = Pen(low, low.layer == 0, tex)
+    hair = np.array(eyes_hair.HAIR['dark_brown'][2])
+    lids = [[eyes_hair._smooth_line([r[k] for r in op], 3) for op in L.get('lids', {}).values()] for k in (3, 4)]
+    line = lambda paths, r: pen.hairs(np.array([p[np.linspace(0, len(p) - 1, 9).astype(int)] for p in paths]), r) if paths else 0
+    colour, surface = shots['colour'], shots['surface']
+    for cover in (.94 * pen.hairs(brows, .00018), .95 * pen.hairs(fringe, .00036), .80 * line(lids[1], .00045), .35 * line(lids[0], .00025)):
+        cover = np.asarray(cover)[..., None]
+        colour[:] = colour * (1 - cover) + hair * cover
+        surface[..., 1:2] = surface[..., 1:2] * (1 - cover) + .85 * cover
+    y, x = np.mgrid[:tex, :tex]
+    piece = labels(low.F, len(low.V))[low.F[:, 0]]
+    spot = None
+    for lab in np.unique(piece[low.layer == eyes]):
+        uv = low.uv[piece == lab].reshape(-1, 2) * tex - .5
+        mid = (uv.max(0) + uv.min(0)) / 2
+        ball = np.hypot(x - mid[0], y - mid[1]) < np.linalg.norm(uv - mid, axis=1).max() + 3
+        shade = (surface[..., 0] - .3) / .7
+        colour[ball] *= (.40 + .60 * np.clip(shade * 1.25, 0, 1))[ball][:, None]        # the lids keep light off the white
+        if spot is None:
+            p = low.V[low.F[piece == lab]].reshape(-1, 3)
+            spot = uv[p[:, 2].argmin()] * .86 + mid * .14
+            ink = np.hypot(x - spot[0], y - spot[1]) < 7
+            colour[ink], surface[ink], shots['normal'][ink] = hair * .8, (1, .6, 0), (.5, .5, 1)
+    return (spot + .5) / tex
 
 
 # ---------------------------------------------------------------------------------------------- the finished parts
@@ -1116,7 +1186,7 @@ def dress(arm, body=None, garments=None, tex=1024, log=print):
     ch.garments, ch.extras = ([o for o in x if not o.name.startswith('Game_')] for x in (ch.garments, ch.extras))
     bones, rng = arm.data.bones, np.random.default_rng(1)
     with Stage(ch) as st, tempfile.TemporaryDirectory() as folder:
-        gear, L, lashes, brows = put_on_look(st.ch)
+        gear, L, lashes, brows, fringe = put_on_look(st.ch)
         d = bpy.data.objects
         if TMP + 'Strap' in d:
             cloth = Source(bones.keys())
@@ -1184,6 +1254,12 @@ def dress(arm, body=None, garments=None, tex=1024, log=print):
             step(f'{name}: photographed, occlusion {shade:.2f} where it is open, {shots["surface"][shots["known"]][:, 0].mean():.2f} overall')
             if shade < .75:                                         # three.js multiplies all sky light with it
                 raise RuntimeError(f'{name}: the baked occlusion is much too dark, the character would be black in the game')
+            if name == 'Skin':
+                spot, n = draw_face(shots, low, eyes, L, brows, fringe, tex), len(low.V)
+                bv, bf, bn = blades
+                low.V, low.F, low.N = np.r_[low.V, bv], np.r_[low.F, bf + n], np.r_[low.N, bn]
+                low.uv = np.r_[low.uv, np.tile(spot, (len(bf), 3, 1))]
+                low.W = np.r_[low.W, np.eye(len(bones))[np.full(len(bv), bones.find('Head'))]]
             pics = [picture(f'Game_{name}_{k}', spread(shots[k], shots['known']), k == 'colour', folder)
                     for k in ('colour', 'surface', 'normal')]
             mat, group = plain_material('Game_' + name, *pics, both_sides=name == 'Robe')
