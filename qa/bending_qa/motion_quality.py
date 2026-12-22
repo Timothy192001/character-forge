@@ -7,6 +7,7 @@ platforms, relative to the platform) unless a function says world. Frame f of th
 import numpy as np
 
 STRIKE_SLACK = .5                                                 # frames a later link may peak early
+WHIP_LAG = (1.5, 10.)                                             # frames from the hips' peak to the fingertips'
 LOOSE = ('pelvis', 'spine_03', 'Head', 'upperarm_l', 'upperarm_r', 'lowerarm_l', 'lowerarm_r', 'hand_l', 'hand_r')
 
 
@@ -49,8 +50,9 @@ def crossing(y, a, b, level, rising=True):
 def whip(P, D, ev):
     """A strike must travel outwards: hips, then chest, then hand, then fingertips.
 
-    ev['strike'] is the frame where the wind-up ends and the drive starts. Returns the peak time of each link, the
-    links that peak out of order, and the delay from hips to fingertips in frames.
+    ev['strike'] is the frame where the wind-up ends and the drive starts. Returns the peak time of each link and the
+    faults: links that peak out of order, or a delay from hips to fingertips outside WHIP_LAG. With two hands the
+    better one counts, because one hand may be the counterweight.
     """
     f, a = ev['frame'], ev['strike']
     best = None
@@ -59,11 +61,13 @@ def whip(P, D, ev):
              'hand': peak(move_speed(P, 'hand_' + s, 'spine_03'), a, f + 5),
              'fingertips': peak(move_speed(P, f'middle_04_leaf_{s}', 'hand_' + s), a, f + 6)}
         names = list(t)
-        late = [f'{y} peaks before {x}' for x, y in zip(names, names[1:]) if t[y][0] < t[x][0] - STRIKE_SLACK]
+        bad = [f'{y} peak before {x}' for x, y in zip(names, names[1:]) if t[y][0] < t[x][0] - STRIKE_SLACK]
+        lag = t['fingertips'][0] - t['hips'][0]
+        if not WHIP_LAG[0] <= lag <= WHIP_LAG[1]:
+            bad.append(f'{lag:.1f} frames from hips to fingertips (wanted {WHIP_LAG[0]:g} to {WHIP_LAG[1]:g})')
         r = {'event': ev['name'], 'hand': s, 'peak_frames': {n: round(v[0], 2) for n, v in t.items()},
-             'peak_speeds': {n: round(v[1], 1) for n, v in t.items()}, 'out_of_order': late,
-             'lag_frames': round(t['fingertips'][0] - t['hips'][0], 2)}
-        if best is None or len(late) < len(best['out_of_order']):
+             'peak_speeds': {n: round(v[1], 1) for n, v in t.items()}, 'faults': bad, 'lag_frames': round(lag, 2)}
+        if best is None or len(bad) < len(best['faults']):
             best = r
     return best
 
@@ -74,7 +78,7 @@ def cue_time(P, D, ev, root_track=None, clearance=None, reach=7):
     cue        needs   measured moment
     reach      hand    the knuckles arrive: 95 % of the way to their furthest point ahead of the chest
     snap       hand    the fingertips are fastest (whip crack)
-    stop       hand    the fingertips have braked to a quarter of their top speed (freeze, clench)
+    stop       hand    the fingertips brake to a quarter of their top speed (freeze, clench); the nearest such moment
     plant      foot    the ball of the foot lands (within 4 mm of its standing height)
     lift       foot    the ball of the foot leaves the ground
     low, high          the hips reach their lowest / highest point (within 4 mm)
@@ -94,9 +98,11 @@ def cue_time(P, D, ev, root_track=None, clearance=None, reach=7):
     if cue == 'snap':
         return peak(tip, a, b)[0]
     if cue == 'stop':
-        t, v = peak(tip, max(f - 10, 1), f + 2)
-        c = crossing(tip, int(t), min(f + reach, len(tip)), .25 * v, rising=False)
-        return None if c is None else c + .5
+        # a move can brake more than once (lift, then flick), so take the braking nearest to the event
+        lo = .25 * peak(tip, max(f - 10, 1), f + 2)[1]
+        stops = [i + .5 + (tip[i-1] - lo) / (tip[i-1] - tip[i]) for i in range(max(f - 10, 1), min(f + reach, len(tip)))
+                 if tip[i-1] > lo >= tip[i]]
+        return min(stops, key=lambda t: abs(t - f)) if stops else None
     if cue in ('plant', 'lift'):
         z = (P['ball_' + ev['foot']][:, 2] - P['ball_' + ev['foot']][0, 2]) * 1000
         if cue == 'lift':
@@ -116,14 +122,17 @@ def cue_time(P, D, ev, root_track=None, clearance=None, reach=7):
     raise ValueError(f'Unknown cue {cue!r} on event {ev["name"]}')
 
 
-def stall(D, first, last, still=.5):
-    """Longest run of frames between two events in which nothing turns faster than `still` degrees per frame."""
-    v = np.max([turn_speed(D, b) for b in LOOSE], axis=0)[max(first, 1)-1:last-1]
-    run = best = 0
-    for x in v:
-        run = run + 1 if x < still else 0
-        best = max(best, run)
-    return best
+def still(D, limit=.5):
+    """True for each step between two frames in which nothing turns faster than `limit` degrees per frame."""
+    return np.max([turn_speed(D, b) for b in LOOSE], axis=0) < limit
+
+
+def stall(D, first, last, limit=.5):
+    """Longest standstill, in frames, between two events.
+
+    Use support space: a rider who freezes on a turning slab is still frozen.
+    """
+    return longest(still(D, limit)[max(first, 1)-1:last-1])
 
 
 def yaw(D, b):
@@ -137,12 +146,19 @@ def away(D, limit=100.):
     return np.abs((y + 180) % 360 - 180) > limit
 
 
+def runs_of(flags):
+    """[(start, end)] of every run of True, end not included."""
+    f = np.diff(np.concatenate([[0], np.asarray(flags, int), [0]]))
+    return list(zip(np.flatnonzero(f == 1).tolist(), np.flatnonzero(f == -1).tolist()))
+
+
+def run_of(flags):
+    """(first index, length) of the longest run of True."""
+    return max(((a, b - a) for a, b in runs_of(flags)), key=lambda r: r[1], default=(0, 0))
+
+
 def longest(flags):
-    run = best = 0
-    for x in flags:
-        run = run + 1 if x else 0
-        best = max(best, run)
-    return best
+    return run_of(flags)[1]
 
 
 def recovery(P, D, travel=(0, 0, 0)):
@@ -150,3 +166,14 @@ def recovery(P, D, travel=(0, 0, 0)):
     mm = max(np.linalg.norm(P[b][-1] - np.asarray(travel, float) - P[b][0]) for b in P) * 1000
     deg = max(np.degrees(np.arccos(np.clip((np.trace(D[b][-1] @ D[b][0].T) - 1) / 2, -1, 1))) for b in D)
     return float(mm), float(deg), float(max(move_speed(P, b)[-1] for b in P))
+
+
+def contacts_from_motion(low, ball, floor=.012, slow=.015, least=3):
+    """Planted frame ranges of one foot, read from the motion: near the floor and nearly still for a few frames.
+
+    low: lowest point of the front of the foot per frame (m). ball: (N, 3) position of the ball of the foot (m).
+    A foot that slides faster than `slow` per frame while it is down is not planted; the skid check looks at that.
+    """
+    step = np.linalg.norm(np.diff(ball[:, :2], axis=0), axis=1)
+    speed = np.minimum(np.append(step, np.inf), np.insert(step, 0, np.inf)) if len(step) else np.zeros(len(low))
+    return [[a + 1, b] for a, b in runs_of((np.asarray(low) < floor) & (speed < slow)) if b - a >= least]

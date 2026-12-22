@@ -35,7 +35,7 @@ project's requirements; the others are working values chosen for this package.
 **Self-test.** Breaks the motion on purpose in 12 ways and checks that each one is caught:
 
 ```bash
-blender -b --factory-startup -P qa/bending_qa/test_bending_qa.py
+blender -b --factory-startup -P qa/bending_qa/tests/test_checks.py
 ```
 
 `sample_report/` holds the last run on the stand-in body.
