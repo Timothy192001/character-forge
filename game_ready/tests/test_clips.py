@@ -140,10 +140,16 @@ class Clips(unittest.TestCase):
         for name, how in G.POLISHED.items():
             if 'times' in how:
                 continue
-            frames = range(G.EASE + 1, G.MOVES[name][0] - G.EASE + 1)
+            frames = range(len(G.FADE) + 1, G.MOVES[name][0] - len(G.FADE))
             copy = next(c for c in self.game if c.name == name)
-            a, b = (joints(self.arm, x, frames)[:, 1:] for x in (copy.action, bpy.data.actions[how['clip']]))      # without root
+            a, b = (joints(self.arm, x, frames)[:, 1:] for x in (copy.action, bpy.data.actions[how['clip']]))  # without root
             self.assertLess(np.abs(a - b).max() * 1000, .05, f'{name}: millimetres')
+
+    def test_fitted_clips_come_to_rest(self):
+        for c in self.game:
+            if c.name in G.POLISHED:
+                a, b = joints(self.arm, c.action, (c.frames - 1, c.frames))
+                self.assertLess(np.linalg.norm(b - a, axis=1).max() * 1000, 4, f'{c.name}: millimetres a frame')     # as the QA
 
     def test_break_free_cracks_and_bursts_when_the_game_does(self):
         how = G.POLISHED['Bend_R01_BreakFree_v01']

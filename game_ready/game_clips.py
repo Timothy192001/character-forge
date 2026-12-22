@@ -59,7 +59,9 @@ POLISHED = {
                                    times={1: 1, 16: 19.4, 21: 27, 26: 32.3, 33: 38.7, 54: 66}),
 }
 NAMES = [*MOVES, *(n.replace('Bend_', 'BendGame_') for n in POLISHED), *(m.action for m in ws_moves.library())]    # all it can build
-EASE = 5                                                          # frames to ease in and out of the guard
+# How far the first three frames of these clips go over to the guard. The last ones do the same backwards, after one more
+# frame of 1, so that a clip comes to rest as softly as before. A longer change would make the standing feet creep.
+FADE = [1, .79, .21]
 
 
 @dataclass
@@ -132,14 +134,13 @@ def fitted(arm, name):
         loc['pelvis'] += (loc['root'] - travel) @ np.array(rest['pelvis'].inverted() @ rest['root']).T
         loc['root'] = travel
     guard_rot, guard_loc = read(arm, bpy.data.actions[GUARD], [1])
-    u = 1 - np.arange(EASE) / EASE
-    part = u ** 3 * (10 - 15 * u + 6 * u * u)                     # of the way to the guard: 1 on the outer frame, then less
-    for end, inner in ((0, np.arange(EASE)), (-1, -1 - np.arange(EASE))):
+    for end, step, fade in ((0, 1, FADE), (-1, -1, [1, *FADE])):
+        outer = end + step * np.arange(len(fade))
         for b, q in rot.items():
             off = Quaternion(guard_rot[b][0]) @ Quaternion(q[end]).inverted()
-            for i, p in zip(inner, part):
-                q[i] = Quaternion().slerp(off, p) @ Quaternion(q[i])
-        loc['pelvis'][inner] += part[:, None] * (guard_loc['pelvis'][0] - loc['pelvis'][end])
+            for i, part in zip(outer, fade):
+                q[i] = Quaternion().slerp(off, part) @ Quaternion(q[i])
+        loc['pelvis'][outer] += np.outer(fade, guard_loc['pelvis'][0] - loc['pelvis'][end])
     return write(arm, new, rot, loc)
 
 
