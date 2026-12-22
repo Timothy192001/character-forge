@@ -17,18 +17,19 @@ def water_jet():
     # gather: both palms sweep out, down and under towards the rear side
     m.k(5, sink=.055, handL=(.41, .37, -.27), handR=(-.31, .30, -.31), elbowL=34, elbowR=44)
     m.k(8, weight=.02, lean=(-.030, -.01), sink=.110, pelvis=(-34, 7, -2), chest=(-46, 21, -5), look=(-.5, 2.4, 1.15),
-        nod=3, handL=(.18, .31, -.42), handR=(-.36, .25, -.42), elbowL=34, elbowR=44, gripL='scoop', gripR='scoop',
+        nod=3, handL=(.215, .33, -.40), handR=(-.36, .25, -.42), elbowL=44, elbowR=44, gripL='scoop', gripR='scoop',
         poseL=((-.40, .88, -.20), (-.20, .20, 1.)), poseR=((-.05, .88, -.42), (-.45, .30, .85)))
     # coil away from the target: the rear hand rolls over the ball, the lead hand cradles it from below
-    m.k(11.5, handL=(.09, .37, -.37), handR=(-.42, .32, -.12), elbowR=66, poseR=((-.25, .80, .55), (-.90, .15, -.20)))
+    m.k(11.5, handL=(.13, .385, -.345), handR=(-.42, .32, -.12), elbowL=57, elbowR=66,
+        poseR=((-.25, .80, .55), (-.90, .15, -.20)))
     m.k(14, weight=.05, lean=(-.030, -.01), sink=.165, pelvis=(-47, 5, -5), chest=(-76, 8, -13), nod=1,
-        handL=(.04, .37, -.33), handR=(-.21, .40, .07), elbowL=56, elbowR=76, gripL='ball', gripR='ball',
+        handL=(.08, .39, -.295), handR=(-.21, .40, .07), elbowL=66, elbowR=76, gripL='ball', gripR='ball',
         poseL=((-.62, .78, .02), (-.10, .05, 1.)), poseR=((-.62, .74, .22), (-.05, .25, -.97)))
     # whip: rear leg, hips, chest, elbow, wrist. The back of the lead hand leads, then it turns over and opens;
     # the rear hand is pulled down past the hip as a counterweight
     m.k(16.6, poseL=((-.74, .66, -.10), (-.55, -.45, .70)), gripL='soft')
     m.k(17, pelvis=(-20, 6, -1), handR=(-.33, .31, -.12), poseR=((-.30, .92, .25), (-.10, .25, -.96)))
-    m.k(17.4, chest=(-52, 12, -5), handL=(.02, .35, -.20), elbowL=50)
+    m.k(17.4, chest=(-52, 12, -5), handL=(.055, .37, -.175), elbowL=62)
     m.k(18.6, poseL=((-.38, .92, .10), (-.92, -.36, .10)))
     m.k(18.9, handL=(.07, .43, -.08))
     m.k(20, weight=.98, lean=(.02, .06), sink=.112, pelvis=(2, 7, 1), heelR=22, look=(0, 4, 1.5))
@@ -60,17 +61,17 @@ def tidal_rush():
     m.step('R', 40, 48, (FOOT_R[0], FOOT_R[1] + T, FOOT_R[2]), lift=.055, heel=8)
     m.k(1, root=(0, 0, 0, 0, 0, 0)).k(9, root=(0, 0, 0, 0, 0, 0))
     # gather: both hands swing down across the body to the rear side, like filling a bucket
-    m.k(5, handL=(.29, .39, -.36), handR=(-.30, .27, -.35), poseL=((-.30, .85, -.42), (-.45, .20, .85)),
-        poseR=((.05, .85, -.50), (.10, .35, .92)), gripL='scoop', gripR='scoop', elbowL=26, elbowR=26)
+    m.k(5, handL=(.29, .365, -.33), handR=(-.30, .27, -.35), poseL=((-.30, .85, -.42), (-.45, .20, .85)),
+        poseR=((.05, .85, -.50), (.10, .35, .92)), gripL='scoop', gripR='scoop', elbowL=30, elbowR=26)
     m.k(3, weight=.95).k(5, weight=.80).k(8, weight=.0)            # push off the lead foot to free it
     m.k(10, weight=.0, sink=.120, pelvis=(-38, 7, -3), chest=(-55, 17, -6), look=(-.4, 3.0, 1.25), nod=2,
-        handL=(.03, .43, -.37), handR=(-.42, .20, -.34), poseL=((-.55, .78, -.28), (-.55, .10, .82)),
-        poseR=((.40, .80, -.42), (-.20, .55, .80)), elbowL=36, elbowR=44)
+        handL=(.115, .405, -.275), handR=(-.42, .20, -.34), poseL=((-.55, .78, -.28), (-.55, .10, .82)),
+        poseR=((.40, .80, -.42), (-.20, .55, .80)), elbowL=44, elbowR=44)
     # up and round behind the rear shoulder while the lead foot reaches out
-    m.k(14, handL=(-.08, .42, -.12), handR=(-.52, .08, -.12), elbowL=42, elbowR=56,
+    m.k(14, handL=(-.005, .435, -.075), handR=(-.52, .08, -.12), elbowL=52, elbowR=56,
         poseL=((-.70, .62, .35), (-.50, -.10, .86)), poseR=((.75, .60, .20), (-.40, .60, .65)), gripL='water', gripR='water')
     m.k(17.2, weight=.30, sink=.168, pelvis=(-44, 6, -3), chest=(-76, 7, -8), nod=0, look=(0, 4, 1.45), heelR=6,
-        handL=(-.05, .41, .10), handR=(-.49, .12, .07), elbowL=36, elbowR=62,
+        handL=(-.03, .43, .115), handR=(-.49, .12, .07), elbowL=45, elbowR=62,
         poseL=((-.42, .50, .76), (-.80, .20, .56)), poseR=((.55, .50, .66), (-.40, .86, -.30)))
     # throw: hips, chest, arms, and the wrists last
     m.k(21, pelvis=(-14, 8, -1), heelR=22)
@@ -82,9 +83,9 @@ def tidal_rush():
     m.k(27.3, poseL=((.10, .90, .42), (-.35, .40, -.85)), poseR=((-.22, .92, .32), (-.45, .40, -.80)),
         gripL='splay', gripR='splay')
     # the wave runs on: both hands travel on to the left at shoulder height
-    m.k(32, pelvis=(20, 8, 2), chest=(34, 15, 5), handL=(.29, .46, .08), handR=(-.02, .47, .09), gripL='water', gripR='water')
+    m.k(32, pelvis=(20, 8, 2), chest=(34, 15, 5), handL=(.31, .46, .065), handR=(-.06, .47, .105), gripL='water', gripR='water')
     m.k(36, weight=.96, sink=.172, pelvis=(22, 6, 2), chest=(47, 11, 6), heelR=42, look=(.5, 4, 1.45), nod=0,
-        handL=(.39, .38, .05), handR=(.02, .44, .04), elbowL=50, elbowR=54,
+        handL=(.39, .38, .05), handR=(0, .44, .04), elbowL=50, elbowR=54,
         poseL=((.45, .85, .25), (-.10, .35, -.93)), poseR=((-.38, .92, .12), (-.50, .25, -.82)))
     # calm it: hands sink one after the other, the rear foot steps in, and the circle closes into guard
     m.k(40, weight=1., sink=.160, heelR=56, handL=(.42, .30, -.16), poseL=((.25, .95, -.18), (-.20, -.05, -.98)), gripL='soft')
@@ -287,13 +288,13 @@ def break_free():
     m.k(13.8, sink=.090, weight=.50, chest=(-27, 7, 0))
     # second heave the other way: something cracks
     m.k(18.5, sink=.118, weight=.74, pelvis=(-8, 8, 3), chest=(7, 17, 9), look=(.5, 2.5, 1.1), handL=(.28, .25, -.31),
-        handR=(-.09, .38, -.21), elbowL=20, elbowR=30, gripL='fist', gripR='fist',
+        handR=(-.115, .385, -.20), elbowL=20, elbowR=42, gripL='fist', gripR='fist',
         poseL=((-.10, .92, .36), (-.94, -.20, .24)), poseR=((-.45, .82, .36), (-.80, -.55, .22)))
     # one deep breath, then he curls up around his fists on the rear leg
     m.k(23, sink=.095, weight=.45, pelvis=(-16, 2, 0), chest=(-15, 1, 0), look=(0, 3, 1.45), nod=0, gripL='strain', gripR='strain',
-        handL=(.20, .33, -.14), handR=(-.18, .31, -.16), elbowL=30, elbowR=32)
+        handL=(.20, .33, -.14), handR=(-.18, .31, -.16), elbowL=30, elbowR=38)
     m.k(28.3, sink=.150, weight=.10, pelvis=(-27, 13, -2), chest=(-44, 27, -7), look=(0, 2.2, 1.05), nod=8,
-        handL=(.135, .39, -.155), handR=(-.145, .36, -.25), elbowL=32, elbowR=26, gripL='fist', gripR='fist',
+        handL=(.14, .40, -.15), handR=(-.19, .375, -.23), elbowL=40, elbowR=48, gripL='fist', gripR='fist',
         poseL=((-.48, .78, .40), (-.78, -.60, .20)), poseR=((-.48, .78, .40), (-.78, -.60, .20)))
     # burst: rear leg, hips, chest, arms, and the fingers fly open last
     m.k(29.6, gripL='strain', gripR='strain')
