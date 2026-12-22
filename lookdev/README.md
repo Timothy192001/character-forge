@@ -3,7 +3,11 @@
 Gives the V68 character realistic skin, eyes, brows, lashes and hair, a weathered near-black robe with leather strap and
 forearm wraps, film-style lighting, and one command that renders turnaround and portrait videos.
 
-Previews of the kit on its **test body** (not V68 itself): `previews/`.
+Previews of the kit on its **test body** (not V68 itself); more in `previews/`:
+
+| Studio portrait | Close-up | Low sun | Cloth and leather |
+|---|---|---|---|
+| ![Studio portrait](previews/portrait_studio_cycles.jpg) | ![Close-up of the eyes](previews/eyes_studio_cycles.jpg) | ![Full figure outdoors](previews/turnaround_outdoor_cycles_front.jpg) | ![Weave, hem, strap and wraps](previews/robe_details.jpg) |
 
 ## Quick start
 
@@ -54,7 +58,7 @@ Then the videos:
 | `--stubble` | 0 to 1 | beard; 0 is a clean shave |
 | `--albedo`, `--skin-normal` | a picture file | painted skin textures on V68's own UVs |
 | `--iris` | `brown hazel amber green blue grey` | eye colour |
-| `--hair` | `strands cards none` | real strands for renders, light cards for games |
+| `--hair` | `strands cards none` | real strands, or flat strips (`cards`) that are lighter and can be exported |
 | `--hair-colour`, `--hair-length` | `black dark_brown brown auburn blond grey`; metres | |
 | `--fuzz` | 0 to 1 | pale down on the cheeks |
 | `--dust`, `--wear` | 0 to 2 | how travelled the robe looks |
@@ -113,8 +117,8 @@ Each of the first three also runs alone, to try one part.
 
 - Everything here was checked on the test body, which is not V68. Run `validate.py --file` on V68 before a long render.
 - These are Blender materials. They do not carry over to a `.glb` for the game; that needs a texture bake first.
-- The look adds about half a million triangles and 42,000 hairs. It is made for renders. For anything that will be exported,
-  use `--hair cards --no-edges --stubble 0 --fuzz 0`.
+- The look adds about half a million triangles and 42,000 hairs. It is made for renders, not for the game.
+  `--hair cards --no-edges --stubble 0 --fuzz 0` brings that down to about 300,000 triangles, still too heavy for a game character.
 - The kit does not change how the robe fits. If skin pokes through the cloth, it will still poke through.
 
 ## Checks

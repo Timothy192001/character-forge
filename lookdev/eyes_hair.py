@@ -663,7 +663,7 @@ def _short_hairs(p, n, comb, length, angle, rng, spread=.28, points=4, curl=.3):
 
 
 def build_beard(ch, colour, amount=.85, fuzz=1., most=(11000, 11000)):
-    """Stubble (0.4 to 1.2 mm, cut blunt) on the beard area, and down (pale, a few hundredths of a millimetre thick) on
+    """Stubble (0.4 to 1.5 mm, cut blunt) on the beard area, and down (pale, a few hundredths of a millimetre thick) on
     the rest of the face. The down only shows where light comes from behind."""
     L, out = C.landmarks(ch), []
     zones, mouth, chin, eye, ear = G.beard_zones(L), L['mouth'], L['chin'], L['eye'], L['ear']
