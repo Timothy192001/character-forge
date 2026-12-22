@@ -50,12 +50,13 @@ FILE_OF = {p: f"packs/{p}{'_bending' if p in ('fire', 'air') else ''}.glb" for p
 ROLE_OF = {n: r for _, roles in LIBRARY.values() for n, r in roles.items()}
 assert len(PACK_OF) == 100 == len(set(ROLE_OF.values())), 'the library has exactly 100 clips, each with a role of its own'
 
-# Nine more, in a pack of their own (packs/extras.glb): quick parries to go with the held guards, a rising water column, the whole Tidal Rush
-# in one clip, and three that only exist in the game's first version (elemental-bastions, codex/v68-combat). Its other clips are second names of
-# library clips, see the `aliases` of the clips.
+# Thirteen more, in a pack of their own (packs/extras.glb): quick parries to go with the held guards, a rising water column, the whole Tidal Rush
+# in one clip, the pose before a match, the way out of the ice straight into a dash, a flying kick, a water spout, and three that only exist in
+# the game's first version (elemental-bastions, codex/v68-combat). Its other clips are second names of library clips, see the `aliases` of the clips.
 EXTRAS = ['Parry_Earth', 'Parry_Water', 'Parry_Fire', 'Parry_Air', 'Water_Rising_Column', 'Water_Tidal_Rush',
+          'Match_Intro', 'Break_Free_Dash', 'Stone_Aerial_Kick', 'Water_Spout',
           'Bend_E04_RockGauntlets_v01', 'Bend_S03_StoneRide_v01', 'Bend_S04_Dodge_v01']
-HOME_OF = {'Parry': 'defence', 'Water': 'water_ice', 'Bend': 'game'}                  # moves/<this>.py makes an extra clip
+HOME_OF = {'Parry': 'defence', 'Break': 'defence', 'Match': 'locomotion', 'Stone': 'earth_stone', 'Water': 'water_ice', 'Bend': 'game'}   # moves/<this>.py makes an extra clip
 
 
 def source_of(name):
@@ -68,10 +69,14 @@ def source_of(name):
 CUES = {
     'Sprint_Loop': [(1, 'small dust'), (10, 'small dust')], 'Sprint_Start': [(4, 'dust'), (4, 'swish')], 'Sprint_Stop': [(14, 'grit')],
     'Jump_Start': [(14, 'small dust'), (14, 'swish')], 'Land_Soft': [(1, 'dust'), (1, 'step')], 'Land_Roll': [(1, 'dust'), (1, 'step'), (11, 'swish')],
-    'Evade_Forward': [(4, 'swish'), (13, 'small dust')], 'Evade_Back': [(4, 'swish'), (13, 'small dust')],
-    'Evade_Left': [(4, 'swish'), (13, 'small dust')], 'Evade_Right': [(4, 'swish'), (13, 'small dust')],
+    'Evade_Forward': [(4, 'swish'), (16, 'small dust')], 'Evade_Back': [(4, 'swish'), (16, 'small dust')],
+    'Evade_Left': [(4, 'swish'), (16, 'small dust')], 'Evade_Right': [(4, 'swish'), (16, 'small dust')],
     'Duck': [(5, 'swish')], 'Backflip': [(12, 'small dust'), (14, 'swish'), (32, 'dust'), (32, 'step')],
-    'Knockback': [(20, 'dust')], 'Knockdown': [(20, 'big dust'), (20, 'small shake')], 'Kip_Up': [(25, 'small dust'), (25, 'step')],
+    'Knockback': [(13, 'dust'), (22, 'small dust')], 'Knockdown': [(20, 'big dust'), (20, 'small shake')], 'Kip_Up': [(25, 'small dust'), (25, 'step')],
+    'Match_Intro': [(47, 'small dust'), (63, 'dust'), (63, 'step')],
+    'Break_Free_Dash': [(26, 'big frost hands'), (26, 'small shake'), (28, 'swish'), (35, 'small dust')],
+    'Stone_Aerial_Kick': [(14, 'dust'), (26, 'swish'), (38, 'dust'), (38, 'small shake')],
+    'Water_Spout': [(13, 'small splash hands'), (26, 'big splash hands')],
     'Earth_Slab_Shot_Charged': [(9, 'dust'), (17, 'grit'), (46, 'dust')],
     'Earth_Finisher': [(14, 'dust'), (14, 'crack ground'), (18, 'grit'), (78, 'big dust'), (78, 'big crack ground'), (78, 'big shake')],
     'Water_Whip_1': [(9, 'small splash right hand')], 'Water_Whip_2': [(9, 'small splash right hand')], 'Water_Whip_3': [(9, 'splash right hand')],
@@ -94,7 +99,7 @@ CUES = {
     'Air_Wind_Blade': [(15, 'swish'), (16, 'gust left hand')], 'Air_Vacuum_Pull': [(20, 'gust hands'), (20, 'leaves')],
     'Air_Deflect_Vortex': [(8, 'gust hands'), (31, 'gust right hand')], 'Air_Duel_Emote': [(72, 'small gust hands'), (72, 'leaves')],
 }
-assert not set(CUES) - set(PACK_OF)
+assert not set(CUES) - set(PACK_OF) - set(EXTRAS)
 
 # Who the fighters are to the game: which bending each of them is shown for.
 BENDS = dict(earth=['earth'], stone=['stone'], water=['water', 'ice'], fire=['fire'], air=['air'])

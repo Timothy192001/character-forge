@@ -143,7 +143,7 @@ design choices. Read `README.md` for the user-facing picture.
 
 ## Bending library (2026-12-22)
 
-- `bending/` is self-contained: 5 fighters (`fighters/*.glb`), 100 clips + 9 extras (`packs/*.glb`), `animation-manifest.json`,
+- `bending/` is self-contained: 5 fighters (`fighters/*.glb`), 100 clips + 13 extras (`packs/*.glb`), `animation-manifest.json`,
   `CLIPS.md`, loader `game/bending-library.ts`, viewer (`npm run bending`), sources, tests. Plain guide: `bending/README.md`.
 - **Rig:** the 65-bone UBC skeleton (`source/skeleton65.json`, `source/rig.py`), files at size 1 (1.80 m), the `Armature` node scales each
   fighter. Files are glTF axes (+Y up, facing +Z); authoring is (own left, forward, up). Frame 1 = time 0.
@@ -157,6 +157,9 @@ design choices. Read `README.md` for the user-facing picture.
   `source/clips.py build`, `source/fighters/settle.py` (gives covered trousers a `...Lining` of the
   coat's cloth, plays all clips, sets inner cloth back where it comes out; start it from freshly built fighters), `source/game_file.py`,
   `source/preview/pictures.py` (the guide's two pictures), `tests/run_all.py`. `FORGE_BENDING=<folder>` points checks at another folder.
+- **What `check_garments.py` leaves out:** patches of 10 mm or less (they print as 0.0) and layers of nearly the same colour. For Earth, Stone and
+  Water no contrasting patch over 4 mm was found on any frame (2026-12-22); with colour ignored, 58 of 339 runs have trousers crossing the coat (up to 44 mm).
+- **Clips that change length or landing frame** need their `CUES` in `catalog.py` moved too; no test compares them with the foot contacts.
 - **The game's side** (elemental-bastions): the folder reader `public/models/forge/` with `npm run forge:check` lives on its branch
   `claude/sharp-hopper-3cft6f`; the older loader reads one `public/models/V68.glb` (`bending/game/V68.glb`). `game_ready/check_in_game.mjs`
   checks the latter. Keep every `Bend_` clip ending where it started (that loader drops root motion).

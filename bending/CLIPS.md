@@ -29,7 +29,7 @@ A minus before the stamina means the move gives some back.
 | `Pivot_180` | Half turn to the left | 1.10 | 180° left | step 9, step 15, step 21, step 27 |  | 21–34 |  | 0 | 0 |
 | `Jump_Start` | Take-off | 0.63 |  | leap 14 |  | 15–20 |  | 4 | 0.1 |
 | `Jump_Apex` | In the air | 0.87 loop |  |  |  |  |  | 0 | 0 |
-| `Land_Soft` | Soft landing | 0.87 |  | land 1 |  | 9–27 |  | 0 | 0 |
+| `Land_Soft` | Weighted landing | 1.03 |  | land 1 |  | 11–32 |  | 0 | 0 |
 | `Land_Roll` | Landing with a shoulder roll | 1.37 | 2.85 m forward | land 1, roll 11, step 25 |  | 26–42 |  | 0 | 0 |
 
 ## Dodges, blocks & recoveries (20)
@@ -39,10 +39,10 @@ A minus before the stamina means the move gives some back.
 | Clip | What it is | Seconds | Travel | Effects (frame) | Hits | Cancel | Next blow | Stamina | Cooldown |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `Dodge_Torso_Spin` | Torso-spin dodge | 1.00 | 0.15 m back, 0.55 m left | slip 4, recover 21 |  | 22–31 |  | 12 | 1.6 |
-| `Evade_Forward` | Evade forward | 0.77 | 1.75 m forward | evade 4, land 13 |  | 16–24 |  | 10 | 0.8 |
-| `Evade_Back` | Evade back | 0.77 | 1.65 m back | evade 4, land 13 |  | 16–24 |  | 10 | 0.8 |
-| `Evade_Left` | Evade left | 0.80 | 1.75 m left | evade 4, land 13 |  | 17–25 |  | 10 | 0.8 |
-| `Evade_Right` | Evade right | 0.83 | 1.75 m right | evade 4, land 13 |  | 17–26 |  | 10 | 0.8 |
+| `Evade_Forward` | Forward roll | 0.77 | 2.30 m forward | evade 4, land 16 |  | 17–24 |  | 10 | 0.8 |
+| `Evade_Back` | Backward roll | 0.77 | 2.10 m back | evade 4, land 16 |  | 17–24 |  | 10 | 0.8 |
+| `Evade_Left` | Roll to the left | 0.77 | 2.20 m left | evade 4, land 16 |  | 17–24 |  | 10 | 0.8 |
+| `Evade_Right` | Roll to the right | 0.77 | 2.20 m right | evade 4, land 16 |  | 17–24 |  | 10 | 0.8 |
 | `Duck` | Duck and weave | 0.90 |  | duck 5 |  | 17–28 |  | 8 | 0.6 |
 | `Backflip` | Backflip | 1.43 | 1.40 m back | leap 12, land 32 |  | 37–44 |  | 16 | 1.4 |
 | `Guard_Earth` | Earth guard | 3.00 loop |  |  |  | 1–91 |  | 0 | 0 |
@@ -53,10 +53,10 @@ A minus before the stamina means the move gives some back.
 | `Hit_Back` | Hit from behind | 0.80 | 0.42 m forward | hurt 1 |  | 18–25 |  | 0 | 0 |
 | `Hit_Left` | Hit on the left | 0.77 | 0.26 m right | hurt 1 |  | 17–24 |  | 0 | 0 |
 | `Hit_Right` | Hit on the right | 0.80 | 0.28 m left | hurt 1 |  | 18–25 |  | 0 | 0 |
-| `Knockback` | Knocked back | 1.43 | 1.50 m back | hurt 1, hand 20 |  | 37–44 |  | 0 | 0 |
+| `Knockback` | Knocked back | 1.37 | 3.10 m back | hurt 1, slam 13, land 22, hand 23 |  | 30–42 |  | 0 | 0 |
 | `Knockdown` | Knocked down | 2.03 | 1.50 m back | hurt 1, fall 17, slam 20 |  | 40–62 |  | 0 | 0 |
 | `Kip_Up` | Kip-up | 1.37 |  | leap 13, land 25 |  | 32–42 |  | 10 | 0 |
-| `Break_Free` | Breaks out of the ice | 1.77 |  | shell 1, crack 6, crack 16, burst 26 | 26–28 | 38–54 |  | 0 | 0 |
+| `Break_Free` | Breaks out of the ice | 1.77 |  | shell 1, crack 6, crack 16, burst 26 | 26–28 | 29–54 |  | 0 | 0 |
 | `Stamina_Recover` | Catches breath | 3.23 |  | rest 14, breath 22, breath 40, breath 58 |  | 20–98 |  | -35 | 0 |
 
 ## Earth & stone bending (22)
@@ -65,18 +65,18 @@ A minus before the stamina means the move gives some back.
 
 | Clip | What it is | Seconds | Travel | Effects (frame) | Hits | Cancel | Next blow | Stamina | Cooldown |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `Earth_Splitstone` | Splitstone | 1.50 |  | dig 13, wedge 20, split 24 | 24–30 | 32–46 | 25–44 → `Earth_Ground_Fissure` | 18 | 2 |
-| `Earth_Stone_Wall` | Stone wall | 1.60 |  | stomp 14, wall 22, release 38 | 20–24 | 40–49 | 23–47 → `Earth_Rock_Shield_Push` | 22 | 4 |
+| `Earth_Splitstone` | Splitstone | 1.50 |  | dig 12, wedge 20, split 24 | 24–30 | 32–46 | 25–44 → `Earth_Ground_Fissure` | 18 | 2 |
+| `Earth_Stone_Wall` | Stone wall | 1.60 |  | stomp 14, wall 22, release 38, launch 38 | 20–44 | 42–49 | 23–47 → `Earth_Rock_Shield_Push` | 22 | 4 |
 | `Earth_Slab_Shot_Quick` | Slab shot | 1.20 |  | slab 6, launch 20 | 20–26 | 27–37 | 21–36 → `Earth_Boulder_Hurl` | 14 | 1.5 |
 | `Earth_Slab_Shot_Charged` | Slab shot, charged | 2.03 | 0.42 m forward | stomp 9, slab 17, lift 33, launch 46 | 46–52 | 53–62 |  | 24 | 3.5 |
-| `Stone_Gauntlets_Equip` | Stone gauntlets | 1.23 |  | plunge 11, gloves 14, clash 27 |  | 29–38 | 28–38 → `Stone_Gauntlets_Uppercut` | 12 | 2 |
-| `Stone_Gauntlets_Uppercut` | Gauntlet uppercut | 1.17 | 0.24 m forward | uppercut 14 | 12–16 | 20–36 | 16–30 → `Stone_Gauntlets_Hook` | 10 | 0.4 |
-| `Stone_Gauntlets_Hook` | Gauntlet hook | 1.10 |  | hook 11 | 10–13 | 19–34 | 14–28 → `Stone_Gauntlets_Double_Hammer` | 10 | 0.4 |
+| `Stone_Gauntlets_Equip` | Stone gauntlets | 1.23 |  | rise 7, gloves 14, clash 14 |  | 28–38 | 26–38 → `Stone_Gauntlets_Uppercut` | 12 | 2 |
+| `Stone_Gauntlets_Uppercut` | Gauntlet uppercut | 1.17 | 0.24 m forward | uppercut 14, launch 14 | 12–18 | 20–36 | 16–30 → `Stone_Gauntlets_Hook` | 10 | 0.4 |
+| `Stone_Gauntlets_Hook` | Gauntlet hook | 1.10 |  | hook 11, launch 11 | 10–15 | 19–34 | 14–28 → `Stone_Gauntlets_Double_Hammer` | 10 | 0.4 |
 | `Stone_Gauntlets_Double_Hammer` | Gauntlet double hammer | 1.57 | 0.40 m forward | hammer 26, off 36 | 24–28 | 34–48 |  | 18 | 1.2 |
-| `Earth_Block` | Earth block | 1.40 |  | block 12, impact 22, push 30, off 36 | 30–33 | 34–43 | 31–42 → `Earth_Pillar_Launch` | 12 | 2 |
-| `Stone_Mountain_Spikes_Twin_Fist` | Mountain spikes, twin fist | 1.63 |  | spikes 18, wave2 29, off 40 | 18–33 | 41–50 | 30–48 → `Stone_Mountain_Spikes_Line` | 26 | 4 |
+| `Earth_Block` | Earth block | 1.40 |  | block 12, impact 22, push 30, kick 30, off 36 | 30–34 | 35–43 | 31–42 → `Earth_Pillar_Launch` | 12 | 2 |
+| `Stone_Mountain_Spikes_Twin_Fist` | Mountain spikes, twin fist | 1.63 |  | spikes 18, spike 18, spike 21, spike 24, wave2 29, spike 29, spike 31, spike 33, off 40 | 18–33 | 41–50 | 30–48 → `Stone_Mountain_Spikes_Line` | 26 | 4 |
 | `Stone_Mountain_Spikes_Line` | Mountain spikes, line | 1.57 |  | spikes 21 | 21–30 | 32–48 |  | 22 | 3 |
-| `Stone_Ride_Mount` | Stone ride, mount | 1.07 |  | stomp 9, ride 11, go 28 | 9–12 | 32–33 |  | 12 | 2 |
+| `Stone_Ride_Mount` | Stone ride, mount | 1.07 | 0.60 m forward | stomp 9, ride 11, go 28 | 9–12 | 32–33 |  | 12 | 2 |
 | `Stone_Ride_Surf` | Stone ride, surfing | 1.60 loop |  |  |  |  |  | 0 | 0 |
 | `Stone_Ride_Lean_Left` | Stone ride, carving left | 1.60 loop |  |  |  |  |  | 0 | 0 |
 | `Stone_Ride_Lean_Right` | Stone ride, carving right | 1.60 loop |  |  |  |  |  | 0 | 0 |
@@ -145,7 +145,7 @@ A minus before the stamina means the move gives some back.
 | `Air_Deflect_Vortex` | Vortex deflection | 1.57 |  | vortex 8, return 31 | 31–33 | 37–48 |  | 14 | 2 |
 | `Air_Duel_Emote` | Duel salute | 3.17 |  | salute 34, flourish 72 |  | 1–96 |  | 0 | 0 |
 
-## Extras beside the 100 (9)
+## Extras beside the 100 (13)
 
 `packs/extras.glb`
 
@@ -157,6 +157,10 @@ A minus before the stamina means the move gives some back.
 | `Parry_Air` | Spiral parry | 1.10 |  | parry 9, spiral 14 |  | 20–34 |  | 8 | 0.6 |
 | `Water_Rising_Column` | Rising Water Column | 3.03 |  | column 12, top 36, off 78 |  | 82–92 |  | 24 | 5 |
 | `Water_Tidal_Rush` | Tidal rush | 2.00 |  | sphere 8, rush 27, off 40 | 27–38 | 44–61 |  | 32 | 6 |
+| `Match_Intro` | Rises from one knee | 3.30 |  | look 30, rise 47, stamp 63 |  | 66–100 |  | 0 | 0 |
+| `Break_Free_Dash` | Bursts out of the ice into a dash | 1.53 | 2.20 m left | shell 1, crack 6, crack 16, burst 26, evade 28, land 35 | 26–28 | 38–47 |  | 0 | 0 |
+| `Stone_Aerial_Kick` | Aerial crescent kick | 1.90 | 0.55 m forward | leap 14, kick 29, land 38 | 26–32 | 47–58 |  | 20 | 2.5 |
+| `Water_Spout` | Water spout | 1.77 |  | gather 7, swirl 13, spout 26, off 37 | 26–32 | 39–54 |  | 22 | 5 |
 | `Bend_E04_RockGauntlets_v01` | Rock gauntlets | 1.90 |  | gloves 13, uppercut 25, hammer 41, off 49 | 24–43 | 46–58 |  | 22 | 3 |
 | `Bend_S03_StoneRide_v01` | Stone ride | 2.40 |  | stomp 9, ride 11, land 63 |  | 66–73 |  | 24 | 5 |
 | `Bend_S04_Dodge_v01` | Dodge | 1.00 |  | slip 4, recover 21 |  | 21–31 |  | 12 | 1.6 |

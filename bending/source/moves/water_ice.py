@@ -435,7 +435,7 @@ def ice_frost_nova():
     m.k(35.4, gripL='splay', gripR='splay', weight=.60, pelvis=(341, 46, 0), chest=(337, 90, 0), handL=(.18, .42, -.38), handR=(-.16, .42, -.40)).k(35.6, heelL=12, heelR=54)
     m.hold('L', 35.4, 39.5, (.19 + S, .50 + T, .137), point=(.30, 1, -.6), palm=W, into=2.6, out=5).hold('R', 35.8, 39, (-.15 + S, .44 + T, .136), point=(-.35, 1, -.6), palm=W, into=2.6, out=5)
     m.jolt(36, .9).k(40, weight=.58, sink=.61, pelvis=(340, 42, 0), chest=(336, 82, 0), look=(S, 3.5, .8), heelL=10, heelR=50)
-    m.k(42.5, handL=(.38, .50, -.30), handR=(-.34, .48, -.32), elbowL=46, elbowR=52)
+    m.k(42.5, handL=(.38, .50, -.30), handR=(-.38, .48, -.32), elbowL=46, elbowR=52)
     m.k(46, sink=.17, pelvis=(338, 9, 0), chest=(334, 20, 0), look=(S, 4, 1.5), handL=(.40, .38, -.26), handR=(-.31, .35, -.27), elbowL=38, elbowR=44,
         gripL='soft', gripR='soft', poseL='down', poseR='down', heelL=0, heelR=0)
     m.event(6, 'gather', at=(0, 0, 1.1)).event(36, 'nova', at=(S, .4 + T, .05)).hit(36, 40, (S, .2 + T, .4), 3.2, damage=20, push=1.5, label='frost ring')

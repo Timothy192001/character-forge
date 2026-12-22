@@ -463,6 +463,7 @@ def kip_up():
     m.free('L', None, 25, (.19, .06, 4)).free('R', None, 25, (-.20, -.14, -30))
     m.lie(1, 12.5, out=1.5).air(13, 25)
     floor = ((.15, .35, -.92), (.0, -1, -.1))
+    m.k(2.4, handL=(.60, .20, .06))                               # the wide sleeve comes off the floor before the shoulders roll over it
     m.k(5.5, tumble=(4, -96, 0), head=(0, 18, 0), chest=(0, 12, 0), handL=(.36, .20, .10), handR=(-.36, .22, .14), legL=(.08, .50, -.44), legR=(.10, .46, -.40), kneeR=20, hips=(.02, -.11, .1),
         gripL='splay', gripR='splay', poseL=floor, poseR=floor, elbowL=120, elbowR=120)
     m.k(10, tumble=(0, -142, 0), head=(0, 34, 0), chest=(0, 22, 0), hips=(.01, -.30, .3), handL=(.27, .06, .20), handR=(-.27, .06, .20), legL=(.06, .64, .22), legR=(.07, .60, .20), kneeL=6, kneeR=8,
