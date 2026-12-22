@@ -22,6 +22,7 @@ LIFT = (-.05, .97, .10), (-.15, -.10, 1.)                         # carries some
 RACK = (.12, -.75, .45), (.0, .45, .90)                           # palms up under a load at the shoulder or over the head
 CUT = (.86, .50, .02), (.05, -.10, -1.)                           # knife hand that opens to the side
 BRACE = (.05, .30, .95), (-.05, .95, -.30)                        # palm against a wall
+VEE = (.42, .10, .90), (-.35, .85, .35)                           # arms thrown up in a V, palms to the front
 
 
 def earth(name, frames, title, drag=8, **kw):
@@ -98,161 +99,162 @@ def tremble(m, f0, f1, size=1.):
 
 
 def splitstone():
-    """Dives between the knees, rips the wedge up along the middle line, rolls the hands over and cuts it apart."""
+    """Dives, heaves a boulder up to chest height, cocks both fists and steps through it: two fists shatter it, the shards fly on."""
     m = earth('Earth_Splitstone', 46, 'Splitstone')
     m.aliases = ('Bend_E01_Splitstone_v01',)
-    key(m, 4, weight=.12, sink=.05, pelvis=(-28, 2, -2), chest=(-38, 0, -4), handL=(.57, .20, .04), handR=(-.44, .18, .02),
-        elbow=54, grip='claw', pose='balance')
-    m.step('L', 4, 10, (.35, .38, 14), lift=.12, heel=-6)
-    key(m, 8.5, both=(.38, .34, -.26), elbow=40, pitch=20)
-    key(m, 12, weight=.55, sink=.46, pelvis=(-12, 36, 0), chest=(-14, 72, 0), look=(0, 1.5, .1), both=(.12, .16, -.53), pose=DIG, elbow=24)
-    key(m, 14.8, sink=.45, chest=(-14, 70, 0), both=(.11, .15, -.53), pose=DIG, elbow=24)
-    key(m, 17.8, both=(.10, .34, -.22), pose=LIFT, elbow=46, pitch=24)
-    strike(m, 20.5, 2.4, stop=False, weight=.62, sink=-.02, pelvis=(-8, -8, 0), chest=(-10, -14, 0), look=(0, 3, 1.5), both=(.10, .32, .32),
-           pose=RISE, elbow=70)
-    strike(m, 24, jolt=1.1, weight=.56, sink=.34, pelvis=(-8, 8, 0), chest=(-10, 16, 0), look=(0, 4, 1.4), both=(.68, .22, -.05), pose=CUT,
-           grip='spear', elbow=104)
-    key(m, 29, sink=.28, chest=(-10, 13, 0), both=(.66, .20, -.12), pose=CUT)
-    m.step('L', 30, 37, m.home('L'), lift=.06, heel=14)
-    key(m, 38, sink=.06, pelvis=(-18, 3, 0), chest=(-22, 8, 0), grip='soft', handL=(.47, .32, -.22), handR=(-.34, .30, -.26), elbow=44,
-        pose='down')
-    m.event(13, 'dig').event(20, 'wedge', at=(0, 1.55, 0)).event(24, 'split', at=(0, 1.55, 1.15))
-    m.hit(24, 30, (0, 1.55, 1.15), .52, reach=11, damage=16, push=3.).cancel(32, 46).combo('Earth_Ground_Fissure', 25, 44).cost(18, 2)
+    m.touch = True
+    m.step('L', 2, 8, (.33, .26, 16), lift=.10, heel=-6)
+    key(m, 4, weight=.2, sink=.10, pelvis=(-24, 6, -2), chest=(-32, 10, -3), both=(.42, .28, -.10), elbow=54, grip='claw', pose='balance')
+    key(m, 10.5, weight=.55, sink=.46, pelvis=(-12, 34, 0), chest=(-14, 68, 0), look=(0, 1.5, .2), both=(.22, .18, -.53), pose=DIG, grip='claw', elbow=28)
+    key(m, 12.5, sink=.45, chest=(-14, 65, 0), both=(.21, .18, -.52), pose=DIG, grip='strain', elbow=30)
+    key(m, 15, both=(.21, .42, -.20), pose=LIFT, elbow=44, pitch=22)
+    strike(m, 17.6, 2, stop=False, weight=.42, sink=.02, pelvis=(-14, -6, 0), chest=(-18, -10, 0), look=(0, 4, 1.6), both=(.24, .40, .18), pose=LIFT,
+           elbow=50)
+    key(m, 20.6, weight=.16, sink=.14, pelvis=(-22, -8, 0), chest=(-28, -20, 0), both=(.30, .02, .16), pose=((-.1, .55, .8), (-.9, .2, -.2)), grip='fist', elbow=74)
+    m.step('L', 18, 23, (.24, .56, 4), lift=.08, heel=-10, stamp=True)
+    strike(m, 24, 1.4, jolt=1.4, weight=.80, sink=.32, pelvis=(-8, 14, 0), chest=(-10, 26, 0), look=(0, 5, 1.3), both=(.115, .53, .03), pose=PUNCH, grip='fist',
+           elbow=48, heelR=26)
+    key(m, 29, weight=.72, sink=.31, chest=(-10, 24, 0), both=(.40, .42, -.04), pose=CUT, grip='splay', elbow=70, heelR=18)
+    m.step('L', 31, 38, m.home('L'), lift=.06, heel=14)
+    key(m, 37, sink=.09, pelvis=(-18, 4, 0), chest=(-22, 9, 0), grip='soft', handL=(.44, .32, -.20), handR=(-.32, .30, -.24), elbow=44, pose='down', heelR=0)
+    m.event(12, 'dig').event(20, 'wedge', at=(0, 1.05, 0)).event(24, 'split', at=(0, 1.05, 1.15))
+    m.hit(24, 30, (0, 1.15, 1.15), .7, reach=11, damage=16, push=3.).cancel(32, 46).combo('Earth_Ground_Fissure', 25, 44).cost(18, 2)
     return m.guard(46)
 
 
 def stone_wall():
-    """Knee up, stomp, both arms scoop from the knees and haul the wall out of the ground; the palms catch it and lean in."""
+    """Knee up, stomp, both arms haul a wide wall out of the ground; the right arm draws far back and an open palm drives it away."""
     m = earth('Earth_Stone_Wall', 49, 'Stone wall')
     m.aliases = ('Bend_E02_StoneWall_v01',)
-    m.step('L', 2, 7, (.36, .20, 14), lift=.06, heel=12)
-    m.step('R', 8, 14, (-.36, -.24, -32), lift=.42, heel=24, stamp=True)
-    m.k(3, weight=.2).k(7.5, weight=.92, sink=.06)
-    key(m, 11, sink=.03, pelvis=(-14, -2, 5), chest=(-18, -7, 5), both=(.46, .16, .20), pose=AXE, grip='fist', elbow=70)
+    m.step('L', 2, 7, (.34, .18, 14), lift=.06, heel=12)
+    m.step('R', 8, 14, (-.34, -.24, -40), lift=.42, heel=24, stamp=True)
+    m.k(3, weight=.2).k(7.5, weight=.92, sink=.07)
+    key(m, 11, sink=.04, pelvis=(-14, -2, 5), chest=(-18, -7, 5), both=(.46, .16, .20), pose=AXE, grip='fist', elbow=70)
     key(m, 14, sink=.24, both=(.44, .30, -.22), pitch=14, pose='fist', elbow=46)
-    key(m, 17, weight=.5, sink=.44, pelvis=(-10, 26, 0), chest=(-10, 52, 0), look=(0, 2, .5), both=(.27, .24, -.50), pose=DIG, grip='claw',
-        elbow=30)
-    key(m, 19.7, both=(.27, .42, -.22), pose=LIFT, elbow=40, pitch=16)
-    strike(m, 22.5, 1.8, stop=False, sink=.0, pelvis=(-8, -8, 0), chest=(-8, -13, 0), look=(0, 3, 1.6), both=(.29, .40, .14), pose=LIFT, grip='strain',
-           elbow=50)
-    strike(m, 27.5, jolt=.8, weight=.66, sink=.23, pelvis=(-13, 7, 0), chest=(-17, 15, 0), look=(0, 4, 1.5), both=(.20, .50, .02), pose=BRACE,
-           grip='splay', elbow=34)
-    key(m, 35, weight=.62, sink=.21, chest=(-16, 13, 0), both=(.20, .49, .0), pose=BRACE, grip='splay')
-    tremble(m, 28, 37, .7)
-    key(m, 39, sink=.13, pelvis=(-15, 5, 0), chest=(-20, 9, 0), both=(.30, .38, -.34), pose='press', grip='soft', elbow=40)
-    m.step('L', 37, 42, m.home('L'), lift=.05, heel=14).step('R', 42, 47, m.home('R'), lift=.05, heel=14)
-    key(m, 44, sink=.04, chest=(-25, 7, 0), handL=(.40, .36, -.20), handR=(-.24, .32, -.26))
-    m.event(14, 'stomp', foot='r').event(22, 'wall', at=(0, 1.25, 0)).event(38, 'release', at=(0, 1.25, 0))
-    m.hit(20, 24, (0, 1.25, .5), .8, damage=10, push=1.5).window('block', 22, 38).cancel(40, 49).combo('Earth_Rock_Shield_Push', 23, 47).cost(22, 4)
-    return m.guard(49)
+    key(m, 16.6, weight=.5, sink=.44, pelvis=(-10, 26, 0), chest=(-10, 52, 0), look=(0, 2, .5), both=(.32, .24, -.50), pose=DIG, grip='claw', elbow=30)
+    key(m, 19.4, both=(.36, .42, -.22), pose=LIFT, elbow=40, pitch=16)
+    strike(m, 22.4, 1.8, jolt=.5, stop=False, sink=.02, pelvis=(-10, -8, 0), chest=(-12, -13, 0), look=(0, 3, 1.7), both=(.38, .34, .26), pose=LIFT, grip='strain',
+           elbow=54)
+    # the wind-up: hips and chest turn away, the open palm goes back behind the ribs, the left hand still points at the wall
+    key(m, 31, weight=.12, sink=.22, pelvis=(-46, 4, -3), chest=(-82, 2, -6), look=(0, 4, 1.45), handL=(.10, .50, .06), handR=(-.40, -.14, -.16),
+        poseL=BRACE, poseR=((.35, .45, .82), (-.1, .85, -.5)), grip='splay', elbowL=36, elbowR=62)
+    tremble(m, 27, 34, .7)
+    key(m, 33, weight=.10, sink=.24, pelvis=(-48, 5, -3), chest=(-86, 4, -7), handR=(-.41, -.17, -.17), handL=(.10, .49, .04))
+    m.step('L', 30, 36, (.20, .60, -2), lift=.09, heel=-14, stamp=True).pivot('R', 33, 38, -12)
+    strike(m, 38, 2, jolt=1.3, weight=.86, lean=(0, .03), sink=.33, pelvis=(12, 9, 0), chest=(30, 16, 3), look=(0, 5, 1.4), handR=(-.18, .55, .02),
+           handL=(.30, -.06, -.24), poseR=((.02, .22, .97), (.0, .97, -.22)), poseL=CHAMBER, gripL='fist', gripR='splay', elbowR=44, elbowL=26, heelR=28)
+    key(m, 41, weight=.78, sink=.30, chest=(27, 14, 2), handR=(-.18, .53, .0), poseR=((.02, .22, .97), (.0, .97, -.22)), heelR=20)
+    m.step('L', 41, 46, m.home('L'), lift=.05, heel=12).step('R', 44, 48, m.home('R'), lift=.035, heel=12)
+    key(m, 45, sink=.08, pelvis=(-12, 4, 0), chest=(-14, 9, 0), handL=(.38, .28, -.18), handR=(-.21, .40, -.12), grip='soft', pose='guard', heelR=0)
+    m.event(14, 'stomp', foot='r').event(22, 'wall', at=(0, 1.25, 0)).event(38, 'release', at=(0, 1.25, 0)).event(38, 'launch', hand='r')
+    m.hit(20, 24, (0, 1.25, .5), .8, damage=10, push=1.5).hit(38, 44, (0, 1.35, 1.), .9, reach=9, damage=20, push=6., label='launch')
+    return m.window('block', 22, 38).cancel(42, 49).combo('Earth_Rock_Shield_Push', 23, 47).cost(22, 4).guard(49)
 
 
 def slab_quick():
-    """The lead heel kicks a slab out of the ground, the rear fist is already loaded, and one long lunge shoots it away."""
+    """Scoops low, throws both arms up into a V so that a pyramid of stone stands before him, coils, and a right cross shoots it away."""
     m = earth('Earth_Slab_Shot_Quick', 37, 'Slab shot')
     m.aliases = ('Bend_E03_SlabShot_v01',)
-    m.step('L', 1, 6, (.18, .22, 6), lift=.30, heel=-30, stamp=True)
-    m.k(6, heelL=-16).k(9, heelL=0).k(3, weight=.15)
-    key(m, 5.5, sink=.18, pelvis=(-26, 8, 0), chest=(-34, 22, -3), look=(0, 2.4, .9), handL=(.32, .40, -.26), handR=(-.24, .26, -.44), pose=LIFT,
-        grip='scoop')
-    key(m, 10, handL=(.20, .48, .06), handR=(-.32, .18, -.12), pose=LIFT, elbowR=46, pitch=10)
-    key(m, 13, weight=.10, sink=.21, pelvis=(-44, 5, -3), chest=(-70, 6, -7), look=(0, 4, 1.45), handL=(.07, .51, .08), handR=(-.34, -.06, -.24),
-        poseL=BRACE, poseR=CHAMBER, gripL='splay', gripR='fist', elbowR=26, elbowL=36)
-    m.step('L', 12, 18, (.19, .60, -4), lift=.07, heel=-14)
+    m.step('L', 1, 6, (.27, .20, 12), lift=.08, heel=-8, stamp=True)
+    key(m, 5.6, weight=.45, sink=.34, pelvis=(-20, 22, 0), chest=(-24, 44, 0), look=(0, 2.4, .7), both=(.27, .24, -.48), pose=DIG, grip='claw', elbow=34)
+    key(m, 8.2, both=(.42, .44, -.02), pose=LIFT, pitch=12, elbow=56)
+    strike(m, 11, 1.8, stop=False, weight=.40, sink=.03, pelvis=(-18, -8, 0), chest=(-20, -13, 0), look=(0, 4, 1.8), both=(.54, .16, .42), pose=VEE, grip='strain',
+           elbow=74)
+    key(m, 15.4, weight=.12, sink=.22, pelvis=(-44, 5, -3), chest=(-72, 6, -7), look=(0, 4, 1.45), handL=(.09, .49, .04), handR=(-.35, -.08, -.20),
+        poseL=BRACE, poseR=CHAMBER, gripL='splay', gripR='fist', elbowR=34, elbowL=36)
+    m.step('L', 13, 18.5, (.19, .60, -4), lift=.07, heel=-14)
     m.pivot('R', 15, 20, -14)
-    strike(m, 20, 2, jolt=.9, weight=.84, lean=(0, .03), sink=.30, pelvis=(10, 8, 0), chest=(26, 13, 3), handR=(-.21, .56, .02),
-           handL=(.29, -.08, -.26), poseR=PUNCH, poseL=CHAMBER, grip='fist', elbowR=46, elbowL=24, heelR=24)
-    key(m, 24.5, handR=(-.21, .53, .0), poseR=PUNCH, grip='fist', sink=.27, chest=(23, 12, 2), weight=.74, heelR=18)
+    strike(m, 20, 2, jolt=1.2, weight=.86, lean=(0, .03), sink=.33, pelvis=(14, 9, 0), chest=(34, 15, 4), handR=(-.17, .56, .02),
+           handL=(.29, -.06, -.22), poseR=PUNCH, poseL=CHAMBER, grip='fist', elbowR=50, elbowL=26, heelR=30, shrugR=5)
+    key(m, 24.5, handR=(-.17, .54, .0), poseR=PUNCH, grip='fist', sink=.30, chest=(31, 14, 3), weight=.76, heelR=22, shrugR=3)
     m.step('L', 26, 32, m.home('L'), lift=.05, heel=14).pivot('R', 26, 33, -34)
-    key(m, 30, heelR=0, sink=.10, pelvis=(-10, 4, 0), chest=(-8, 9, 0), handR=(-.22, .40, -.14), handL=(.36, .22, -.22), grip='soft', pose='fist')
+    key(m, 30, heelR=0, sink=.10, pelvis=(-10, 4, 0), chest=(-8, 9, 0), handR=(-.22, .40, -.14), handL=(.36, .22, -.22), grip='soft', pose='fist', shrugR=0)
     m.event(6, 'slab', foot='l').event(20, 'launch', hand='r')
     m.hit(20, 26, 'hand_r', .62, reach=14, damage=32, push=4.).cancel(27, 37).combo('Earth_Boulder_Hurl', 21, 36).cost(14, 1.5)
     return m.guard(37)
 
 
 def slab_charged():
-    """Like a weightlifter: stamp, clean the slab to the chest, press it overhead, then the whole body whips it away."""
+    """A stamp, a slow heave with everything he has until both arms stand in a V over the great pyramid, a deep coil, and the right cross."""
     m = earth('Earth_Slab_Shot_Charged', 62, 'Slab shot, charged')
     T = .42
-    m.step('R', 3, 9, (-.34, -.10, -24), lift=.42, heel=24, stamp=True)
+    m.step('R', 3, 9, (-.36, -.10, -30), lift=.42, heel=24, stamp=True)
     m.k(3, weight=.9)
-    key(m, 6, sink=.02, pelvis=(-18, -2, 5), chest=(-22, -6, 4), both=(.48, .20, .18), pose=AXE, grip='fist', elbow=64)
+    key(m, 6, sink=.03, pelvis=(-18, -2, 5), chest=(-22, -6, 4), both=(.48, .20, .18), pose=AXE, grip='fist', elbow=64)
     m.jolt(9, .8)
-    key(m, 14, weight=.45, sink=.47, pelvis=(-14, 34, 0), chest=(-16, 70, 0), look=(0, 1.4, .1), both=(.275, .17, -.53), pose=DIG, grip='claw', elbow=36)
-    key(m, 17.5, sink=.46, chest=(-16, 66, 0), both=(.265, .16, -.54), pose=DIG, grip='strain', elbow=36)
-    strike(m, 25, 2.5, stop=False, sink=.20, pelvis=(-12, 2, 0), chest=(-14, 0, 0), look=(0, 3.5, 1.6), both=(.265, .27, .06), pose=RACK, grip='scoop',
-           elbow=34)
-    key(m, 27.5, sink=.27, pelvis=(-12, 4, 0), chest=(-14, 2, 0), both=(.265, .255, .02), pose=RACK, elbow=32)
-    strike(m, 33, 2, jolt=.4, weight=.36, sink=.0, pelvis=(-14, -7, 0), chest=(-16, -12, 0), look=(0, 4, 1.8), both=(.25, .06, .52), pose=RACK, elbow=44)
-    key(m, 38, weight=.06, sink=.12, pelvis=(-20, -8, 0), chest=(-26, -20, 0), both=(.24, -.10, .50), pose=RACK)
-    tremble(m, 14, 38, 1.2)
-    m.step('L', 37, 44, (.20, .76, -4), lift=.12, heel=-12)
-    key(m, 42.3, both=(.22, .22, .40), chest=(-20, -4, 0))
-    strike(m, 46, 2, jolt=1.3, weight=.86, lean=(0, .03), sink=.34, pelvis=(-8, 14, 0), chest=(-10, 28, 0), look=(0, 5, 1.4), both=(.19, .54, .04),
-           pose=BRACE, grip='splay', elbow=36, heelR=32)
-    key(m, 51, weight=.80, sink=.29, chest=(-10, 20, 0), both=(.20, .52, -.02), pose=BRACE)
+    key(m, 14, weight=.45, sink=.47, pelvis=(-14, 34, 0), chest=(-16, 70, 0), look=(0, 1.4, .1), both=(.29, .17, -.53), pose=DIG, grip='claw', elbow=36)
+    key(m, 17.5, sink=.46, chest=(-16, 66, 0), both=(.28, .16, -.54), pose=DIG, grip='strain', elbow=36)
+    key(m, 24, sink=.30, pelvis=(-14, 12, 0), chest=(-16, 24, 0), look=(0, 3, 1.2), both=(.38, .42, -.16), pose=LIFT, elbow=52)
+    strike(m, 33, 2.5, jolt=.5, weight=.42, sink=.03, pelvis=(-16, -8, 0), chest=(-18, -14, 0), look=(0, 4, 2.), both=(.54, .16, .42), pose=VEE, grip='strain',
+           elbow=74)
+    tremble(m, 14, 36, 1.3)
+    key(m, 40.4, weight=.10, sink=.28, pelvis=(-50, 6, -4), chest=(-88, 7, -9), look=(0, 5, 1.45), handL=(.08, .49, .04), handR=(-.37, -.16, -.18), poseL=BRACE,
+        poseR=CHAMBER, gripL='splay', gripR='fist', elbowR=38, elbowL=36)
+    m.step('L', 37, 44, (.20, .78, -4), lift=.12, heel=-12, stamp=True).pivot('R', 40, 46, -10)
+    strike(m, 46, 2.2, jolt=1.6, weight=.88, lean=(0, .03), sink=.37, pelvis=(16, 10, 0), chest=(38, 18, 5), look=(0, 5, 1.4), handR=(-.15, .56, .03),
+           handL=(.29, -.06, -.22), poseR=PUNCH, poseL=CHAMBER, grip='fist', elbowR=50, elbowL=26, heelR=36, shrugR=6)
+    key(m, 51, weight=.80, sink=.33, chest=(34, 16, 4), handR=(-.15, .54, .0), poseR=PUNCH, grip='fist', heelR=28)
     m.step('R', 51, 58, m.home('R', (0, T)), lift=.06, heel=30).step('L', 56, 61, m.home('L', (0, T)), lift=.03, heel=6)
-    key(m, 56, heelR=0, sink=.10, chest=(-20, 9, 0), pelvis=(-16, 4, 0), grip='soft', both=(.32, .38, -.22), pose='guard')
+    key(m, 56, heelR=0, sink=.12, chest=(-12, 10, 0), pelvis=(-12, 4, 0), grip='soft', handL=(.36, .24, -.20), handR=(-.21, .40, -.12), pose='guard', shrugR=0)
     m.event(9, 'stomp', foot='r').event(17, 'slab', at=(0, .5, .3)).event(33, 'lift').event(46, 'launch', hand='r')
     m.hit(46, 52, 'hand_r', .8, reach=15, damage=48, push=7.).window('armor', 14, 46).cancel(53, 62).cost(24, 3.5)
     return m.guard(62, travel=T)
 
 
 def equip():
-    """Plunges both fists into the ground, heaves them out again wrapped in rock, and bangs them together."""
+    """Drags rock up with wide arms, claps the fists together so that it binds round them, grinds it tight, and tears them apart."""
     m = earth('Stone_Gauntlets_Equip', 38, 'Stone gauntlets', drag=5)
     m.touch = True
-    m.step('L', 2, 8, (.34, .16, 14), lift=.06, heel=10)
-    key(m, 5, weight=.3, sink=.0, pelvis=(-20, -3, 0), chest=(-26, -8, 0), both=(.38, .18, .20), pose=AXE, grip='fist', elbow=64)
-    strike(m, 11.5, 1, jolt=1., weight=.5, sink=.46, pelvis=(-14, 34, 0), chest=(-16, 66, 0), look=(0, 1.6, .2), both=(.25, .12, -.54), pose=DOWN,
-           elbow=20)
-    key(m, 17, sink=.45, chest=(-16, 60, 0), both=(.25, .10, -.53), pose=DOWN, elbow=30)
-    tremble(m, 12, 21, 1.4)
-    strike(m, 23, 2.4, stop=False, sink=.03, pelvis=(-14, -7, 0), chest=(-16, -17, 0), look=(0, 4, 1.6), both=(.66, .02, .06), pose=((.6, .2, .75), (-.5, .8, .1)),
-           elbow=70)
-    strike(m, 27, 1, jolt=.9, sink=.20, pelvis=(-16, 4, 0), chest=(-20, 9, 0), both=(.148, .34, -.10), pose=MEET, elbow=84, late=0)
-    key(m, 30, both=(.155, .33, -.11), pose=MEET, elbow=80, late=0, pitch=9)
+    m.step('L', 2, 8, (.36, .14, 20), lift=.06, heel=10)
+    key(m, 6.5, weight=.5, sink=.30, pelvis=(-16, 14, 0), chest=(-18, 28, 0), look=(0, 3, 1.), both=(.50, .14, -.40), pose=DIG, grip='claw', elbow=44)
+    key(m, 9.8, sink=.08, pelvis=(-16, -5, 0), chest=(-20, -13, 0), look=(0, 4, 1.6), both=(.74, .04, .06), pose=((.35, .9, .2), (-.9, .3, .1)), grip='fist', elbow=86)
+    key(m, 12.2, both=(.48, .34, .0), pose=((-.3, .9, .1), (-.4, -.1, -.85)), pitch=0)
+    strike(m, 14.4, 1.4, jolt=1.5, sink=.31, pelvis=(-14, 9, 0), chest=(-18, 20, 0), both=(.150, .36, -.06), pose=MEET, grip='fist', elbow=86, late=0)
+    m.stop(13, 'sink', 'pelvis').k(17.5, sink=.33)
+    key(m, 22, sink=.33, chest=(-18, 23, 0), both=(.150, .34, -.10), pose=MEET, grip='fist', elbow=82, late=0)
+    tremble(m, 15, 23, 1.5)
+    strike(m, 26.5, 1.6, jolt=.9, weight=.5, sink=.24, pelvis=(-16, 2, 0), chest=(-20, 2, 0), both=(.42, .20, -.20), pose=CHAMBER, grip='fist', elbow=52)
+    key(m, 30, sink=.21, both=(.41, .22, -.19), pose=CHAMBER, grip='fist')
     m.step('L', 29, 35, m.home('L'), lift=.05, heel=12)
-    m.event(11, 'plunge').event(14, 'gloves').event(27, 'clash').cancel(29, 38).combo('Stone_Gauntlets_Uppercut', 28, 38).cost(12, 2)
+    m.event(7, 'rise', at=(0, .3, 0)).event(14, 'gloves').event(14, 'clash').cancel(28, 38).combo('Stone_Gauntlets_Uppercut', 26, 38).cost(12, 2)
     return m.guard(38)
 
 
 def uppercut():
-    """Drops the right shoulder under the blow, then legs, hips and fist go up in one line until he stands on his toes."""
+    """Sinks under the blow on a hard step, then legs, hips and shoulder throw the right fist up and out: the boulder leaves with it."""
     m = earth('Stone_Gauntlets_Uppercut', 36, 'Gauntlet uppercut', drag=5)
     T = .24
-    m.step('L', 3, 9, (.20, .42, -2), lift=.05, heel=-10)
-    key(m, 4, weight=.25, grip='fist', poseL='fist')
-    key(m, 9.3, weight=.36, sink=.32, pelvis=(-44, 10, -6), chest=(-64, 24, -18), handL=(.20, .38, .04), handR=(-.31, .02, -.45),
-        poseR=((0, .75, -.65), (-.2, .65, .75)), poseL='fist', elbowR=16)
-    strike(m, 14, 2, stop=False, weight=.88, lean=(0, .03), sink=.02, pelvis=(12, -4, 3), chest=(24, -9, 8), handR=(-.14, .44, .16), handL=(.28, .06, -.22),
-           poseR=RISE, poseL=CHAMBER, elbowR=24, heelR=30)
-    strike(m, 16.6, 1, sink=-.02, pelvis=(20, -7, 3), chest=(42, -16, 11), handR=(-.08, .28, .45), handL=(.29, .0, -.23), poseR=RISE, heelR=40, shrugR=8)
-    key(m, 20, heelR=34, handR=(-.10, .32, .36), poseR=RISE, chest=(36, -10, 8))
-    key(m, 23.5, weight=.68, sink=.16, pelvis=(2, 5, 0), chest=(6, 10, 0), handR=(-.18, .34, -.02), handL=(.30, .28, -.08), shrugR=0, pose='fist')
-    m.jolt(22.5, .6)
+    m.step('L', 2, 8, (.22, .46, -2), lift=.07, heel=-10, stamp=True)
+    key(m, 4, weight=.22, grip='fist', poseL='fist')
+    key(m, 9.3, weight=.34, sink=.40, pelvis=(-48, 12, -6), chest=(-74, 26, -18), handL=(.20, .40, .04), handR=(-.33, -.02, -.44),
+        poseR=((0, .75, -.65), (-.2, .65, .75)), poseL='fist', elbowR=20)
+    strike(m, 14, 2, jolt=1.1, stop=False, weight=.90, lean=(0, .04), sink=.12, pelvis=(16, 0, 3), chest=(32, -2, 8), handR=(-.13, .52, .14), handL=(.29, .0, -.22),
+           poseR=RISE, poseL=CHAMBER, elbowR=30, heelR=34, shrugR=6)
+    strike(m, 16.6, 1, sink=.05, pelvis=(22, -5, 3), chest=(42, -10, 10), handR=(-.10, .44, .32), handL=(.29, .0, -.23), poseR=RISE, heelR=40, shrugR=8)
+    key(m, 20, sink=.08, heelR=34, handR=(-.11, .43, .27), poseR=RISE, chest=(37, -6, 8))
+    key(m, 24, weight=.68, sink=.20, pelvis=(2, 6, 0), chest=(6, 12, 0), handR=(-.18, .36, -.02), handL=(.30, .28, -.08), shrugR=0, pose='fist')
     m.step('R', 22, 29, m.home('R', (0, T)), lift=.05).step('L', 28, 33, m.home('L', (0, T)), lift=.025, heel=6)
     m.k(24, heelR=0)
-    m.event(14, 'uppercut', hand='r').hit(12, 16, 'hand_r', .34, reach=2., damage=18, push=1.2).cancel(20, 36)
+    m.event(14, 'uppercut', hand='r').event(14, 'launch', hand='r').hit(12, 18, 'hand_r', .42, reach=10., damage=18, push=2.).cancel(20, 36)
     return m.combo('Stone_Gauntlets_Hook', 16, 30).cost(10, .4).guard(36, travel=T)
 
 
 def hook():
-    """Steps wide, coils to the left, and the hip throws a short, flat left hook round the front foot."""
+    """Stamps wide, coils to the left, and the hips throw a flat left hook through the front: the boulder flies off the fist."""
     m = earth('Stone_Gauntlets_Hook', 34, 'Gauntlet hook', drag=5)
-    m.step('L', 2, 7, (.30, .24, 14), lift=.05, heel=-6)
-    m.k(3, weight=.3)
-    key(m, 7.5, weight=.82, sink=.24, pelvis=(4, 7, 5), chest=(30, 13, 12), handL=(.52, .02, -.02), handR=(-.16, .30, .02),
+    m.step('L', 1, 6, (.34, .28, 14), lift=.08, heel=-6, stamp=True)
+    m.k(3, weight=.25)
+    key(m, 7.2, weight=.84, sink=.31, pelvis=(8, 8, 5), chest=(40, 15, 12), handL=(.52, -.04, -.04), handR=(-.16, .30, .02),
         grip='fist', poseL=((.1, .95, .25), (-.75, .1, -.65)), poseR='fist', elbowL=78)
-    m.pivot('L', 7, 12, -56)
-    strike(m, 11, 1.6, stop=False, weight=.42, sink=.25, pelvis=(-50, 5, -3), chest=(-46, 9, -4), handL=(.22, .49, .04), handR=(-.17, .25, .04),
-           poseL=((-.90, .45, .05), (-.25, -.45, -.85)), poseR='fist', elbowL=94, heelL=24)
-    strike(m, 14, 1, pelvis=(-64, 5, -3), chest=(-92, 9, -6), handL=(.02, .42, .0), poseL=((-.90, .45, .05), (-.25, -.45, -.85)), heelL=34)
-    m.jolt(11.5, .8)
-    key(m, 18, chest=(-80, 8, -3), handL=(.12, .38, -.05), grip='fist', elbowL=80)
+    m.pivot('L', 7, 12, -50)
+    strike(m, 11, 1.8, stop=False, weight=.38, sink=.30, pelvis=(-48, 6, -3), chest=(-42, 12, -4), handL=(.20, .52, .04), handR=(-.17, .22, .02),
+           poseL=((-.80, .60, .05), (-.25, -.35, -.90)), poseR='fist', elbowL=92, heelL=26, shrugL=5)
+    strike(m, 14.5, 1, pelvis=(-60, 6, -3), chest=(-80, 11, -6), handL=(.06, .46, .0), poseL=((-.88, .47, .05), (-.25, -.42, -.87)), heelL=34)
+    m.jolt(11.5, 1.2)
+    key(m, 18, sink=.27, chest=(-74, 10, -4), handL=(.12, .42, -.04), grip='fist', elbowL=80)
     m.step('L', 18, 25, m.home('L'), lift=.04, heel=20)
-    key(m, 25, weight=.5, heelL=0, sink=.06, pelvis=(-28, 3, 0), chest=(-38, 8, 0), handL=(.34, .32, -.12), grip='soft', elbowL=40)
-    m.event(11, 'hook', hand='l').hit(10, 13, 'hand_l', .34, reach=1.9, damage=18, push=1.5).cancel(19, 34)
+    key(m, 25, weight=.5, heelL=0, sink=.08, pelvis=(-28, 3, 0), chest=(-38, 8, 0), handL=(.34, .32, -.12), grip='soft', elbowL=40, shrugL=0)
+    m.event(11, 'hook', hand='l').event(11, 'launch', hand='l').hit(10, 15, 'hand_l', .42, reach=10., damage=18, push=2.5).cancel(19, 34)
     return m.combo('Stone_Gauntlets_Double_Hammer', 14, 28).cost(10, .4).guard(34)
 
 
@@ -275,55 +277,93 @@ def double_hammer():
     return m.cost(18, 1.2).guard(48, travel=T)
 
 
+def aerial_kick():
+    """Coils low, leaps high, turns once round to the left in the air, and the right leg sweeps through level like a scythe."""
+    N, T, A, B = 58, .55, 14, 38
+    m = earth('Stone_Aerial_Kick', N, 'Aerial crescent kick', drag=10)
+    m.step('L', 2, 8, (.10, .30, 26), lift=.06, heel=-6).pivot('R', 5, 13, 10)
+    m.air(A, B).free('L', A, B, (.20, T + .10, 372), out=3, into=6).free('R', A - 1, B + 5, m.home('R', (0, T), 360), out=4, into=7)
+    m.whirl(A - 1, 33, 360, spot=(.18, .60))
+    key(m, 8, weight=.62, sink=.36, pelvis=(-46, 16, -3), chest=(-74, 32, -6), look=(0, 4, 1.4), handL=(.10, .40, -.20), handR=(-.46, -.12, -.26), pose='fist', grip='fist',
+        elbowL=50, elbowR=50)
+    key(m, A, weight=.7, sink=-.06, pelvis=(-10, -4, 0), chest=(4, -8, 4), look=(0, 5, 1.8), handL=(.46, .20, .30), handR=(-.26, .34, .28), pose='fist', elbow=66, heelL=54,
+        heelR=54)
+    m.k(A, legL=(.03, -.06, -.88), legR=(.05, -.12, -.86), flexL=45, flexR=45)
+    key(m, 20, pelvis=(-14, 2, 0), chest=(-8, 6, 0), handL=(.18, .30, .0), handR=(-.18, .28, -.06), pose='fist', elbow=50)
+    m.k(20, legL=(.08, .34, -.48), legR=(.12, .10, -.60), flexL=30, flexR=20)
+    m.k(24, legR=(.66, .16, -.32), flexR=10, legL=(.08, .34, -.46))
+    key(m, 25.5, pelvis=(-30, -6, 6), chest=(-46, -8, 8), handL=(.30, .36, .06), handR=(-.40, .02, .0), pose='fist', elbow=60)
+    m.k(27, legR=(.80, .38, .0), flexR=-6)
+    m.k(29.5, legR=(.32, .85, .06), flexR=-10)
+    m.k(32, legR=(-.24, .84, -.06), flexR=-6, legL=(.06, .26, -.60))
+    key(m, 30, pelvis=(0, -12, 4), chest=(-10, -20, 4), look=(0, 5, 1.6), handL=(.54, .10, .08), handR=(-.50, .02, -.12), pose='fist', elbow=70)
+    m.k(35, legR=(-.02, .50, -.56), legL=(.03, .10, -.84), flexL=14)
+    key(m, 34, pelvis=(20, -2, 0), chest=(26, 2, 0))
+    m.k(B, sink=.05, weight=.9, heelL=20, legR=(.08, .10, -.74)).k(B + 3, heelL=0).k(B + 6, sink=.36)
+    m.jolt(B, 1.4)
+    key(m, 44, weight=.55, pelvis=(-14, 14, 0), chest=(-18, 30, 0), look=(0, 4 + T, 1.4), handL=(.44, .32, -.22), handR=(-.36, .24, -.24), pose='fist', elbow=50, heelR=0)
+    m.step('L', 47, 53, m.home('L', (0, T), 360), lift=.05, heel=12)
+    key(m, 52, sink=.10, pelvis=(-18, 4, 0), chest=(-24, 9, 0), grip='soft', pose='guard')
+    m.event(A, 'leap').event(29, 'kick', foot='r').event(B, 'land', foot='l').hit(26, 32, 'foot_r', .5, reach=1.8, damage=30, push=4.)
+    return m.window('immune', A + 1, 24).cancel(47, N).cost(20, 2.5).guard(N, travel=T)
+
+
 def earth_block():
-    """Throws a stone shield up with the lead forearm, soaks up the blow in the knees, then shoves it away."""
+    """Digs under a cube of rock, jerks it out of the ground with both arms, braces a foot back for the blow, and kicks the cube away with the heel."""
     m = earth('Earth_Block', 43, 'Earth block')
     m.aliases = ('Bend_S01_EarthBlock_v01',)
     m.touch = True
-    m.step('L', 3, 9, (.28, .34, 8), lift=.07, heel=-6)
-    key(m, 6, weight=.15, sink=.22, pelvis=(-30, 12, 0), chest=(-46, 30, -6), look=(0, 2.6, 1.2), grip='fist', handL=(.06, .30, -.44),
-        handR=(-.26, .16, -.38), poseL=((-.2, .7, -.7), (-.3, -.6, -.6)), poseR=CHAMBER)
-    strike(m, 12, 2, jolt=.8, weight=.56, sink=.25, pelvis=(-18, 2, 0), chest=(-20, 2, 0), look=(0, 4, 1.6), handL=(.17, .44, .16), handR=(.02, .37, -.06),
-           poseL=((.02, .10, 1.), (-.45, -.88, .1)), poseR=BRACE, gripR='splay', elbowL=26, elbowR=44)
-    key(m, 20, sink=.24, handL=(.17, .43, .15), handR=(.02, .36, -.07), chest=(-20, 4, 0), weight=.62)
-    key(m, 24.5, weight=.08, sink=.31, pelvis=(-26, -3, 0), chest=(-34, -9, 0), nod=7, handL=(.16, .32, .12), handR=(.0, .26, -.08))
+    m.step('L', 1, 6, m.home('L')[:2] + (16,), lift=.08, heel=6, stamp=True)
+    key(m, 7.6, weight=.50, sink=.46, pelvis=(-20, 34, 0), chest=(-22, 74, 0), look=(0, 1.8, .4), both=(.22, .20, -.55), pose=DIG, grip='claw', elbow=32)
+    key(m, 9.8, both=(.24, .44, -.16), pose=LIFT, pitch=16, elbow=46)
+    strike(m, 12, 1.2, jolt=1., weight=.55, sink=.24, pelvis=(-20, -4, 0), chest=(-22, -12, 0), look=(0, 4, 1.6), both=(.25, .36, .24), pose=RISE, grip='fist', elbow=52)
+    m.step('R', 13, 19, (-.30, -.34, -46), lift=.07, heel=14, stamp=True)
+    key(m, 19, weight=.52, sink=.27, pelvis=(-24, 8, 0), chest=(-28, 14, 0), both=(.21, .40, .10), pose=RISE, grip='fist', elbow=44)
     m.jolt(22, 1.2)
-    strike(m, 30, 2, jolt=.6, weight=.84, lean=(0, .03), sink=.27, pelvis=(-8, 10, 0), chest=(-10, 20, 0), nod=1, handL=(.21, .53, .04), handR=(-.19, .52, -.01),
-           pose=BRACE, grip='splay', elbow=36, heelR=14)
-    key(m, 33, sink=.24, handL=(.22, .50, .01), handR=(-.20, .49, -.04), pose=BRACE, heelR=10, pitch=18)
-    m.step('L', 33, 39, m.home('L'), lift=.05, heel=12)
-    key(m, 38, sink=.05, grip='soft', heelR=0)
-    m.event(12, 'block', at=(0, .95, 0)).event(22, 'impact', at=(0, .95, 1.1)).event(30, 'push', at=(0, .95, 0)).event(36, 'off')
-    m.window('block', 12, 30).hit(30, 33, (0, .95, 1.1), .7, reach=2.5, damage=6, push=2.).cancel(34, 43).combo('Earth_Pillar_Launch', 31, 42).cost(12, 2)
+    key(m, 23.4, weight=.96, sink=.17, pelvis=(-34, 0, 0), chest=(-40, -2, 0), both=(.24, .32, .08), pose=RISE)
+    m.free('R', 22, 38, m.home('R'), out=4, into=5)
+    m.k(26.6, legR=(.06, .42, -.30), flexR=-10, kneeR=8, sink=.08)
+    key(m, 26.6, pelvis=(-14, -4, 2), chest=(-26, 2, 3), handL=(.28, .34, .06), handR=(-.26, .28, -.02), pose='fist', elbow=44)
+    m.k(29.8, legR=(.20, .84, -.20), flexR=-16, kneeR=4).k(31.4, legR=(.20, .83, -.23), flexR=-14)
+    strike(m, 30, 1.2, jolt=1., weight=1., sink=.12, pelvis=(12, -16, 3), chest=(4, -18, 4), look=(0, 5, 1.4), handL=(.36, .26, -.02), handR=(-.42, -.02, -.22),
+           poseL='fist', poseR=CHAMBER, grip='fist', elbow=44)
+    m.k(34.4, legR=(.08, .34, -.52), flexR=0)
+    key(m, 35, sink=.14, pelvis=(-14, 2, 0), chest=(-18, 10, 0), handL=(.38, .32, -.08), handR=(-.30, .20, -.18), grip='fist')
+    m.k(38, weight=.72, sink=.13, legR=(.06, -.08, -.80)).pivot('L', 37, 42, m.home('L')[2])
+    key(m, 40, weight=.55, sink=.07, grip='soft', pose='guard')
+    m.event(12, 'block', at=(0, .95, 0)).event(22, 'impact', at=(0, .95, 1.1)).event(30, 'push', at=(0, .95, 0)).event(30, 'kick', foot='r').event(36, 'off')
+    m.window('block', 12, 30).hit(30, 34, 'foot_r', .55, reach=11, damage=16, push=4.).cancel(35, 43).combo('Earth_Pillar_Launch', 31, 42).cost(12, 2)
     return m.guard(43)
 
 
 def twin_fist():
-    """Both fists go up, the whole body falls behind them into the ground, rams once more with all it has, and tears them out."""
+    """Drops into a wide, low horse stance and slams both fists into the ground; a second, heavier slam drives the row of spikes on."""
     m = earth('Stone_Mountain_Spikes_Twin_Fist', 50, 'Mountain spikes, twin fist', drag=5)
     m.aliases = ('Bend_S02_MountainSpikes_v01',)
-    m.step('L', 2, 12, (.23, .80, 8), lift=.24, heel=-14).pivot('R', 5, 13, -14)
-    m.k(4, aim=(-.03, .02, 0)).k(11, aim=(.0, .22, 250)).k(17, aim=(.06, .46, 500)).k(33, aim=(.05, .44, 400)).k(40, aim=(.0, .06, 0))
-    m.k(4, sink=.04).k(8, sink=.14).k(12, sink=.31).k(15, sink=.47).k(17, sink=.575).k(20, sink=.59).k(22, sink=.47)
-    key(m, 4, both=(.40, .28, -.02), pose='fist', grip='fist', elbow=50, weight=.1)
-    key(m, 9, pelvis=(-10, -12, 0), chest=(-12, -28, 0), look=(0, 3, 1.2), both=(.18, -.06, .48), pose=AXE, grip='fist', elbow=54)
-    key(m, 13, both=(.17, .22, .46), pose=AXE, chest=(-12, 12, 0))
-    key(m, 15.6, both=(.19, .50, .10), pose=((-.1, .8, -.3), (-1., .1, 0)), pitch=50, elbow=40)
-    strike(m, 17.6, 1, jolt=1.9, weight=.68, pelvis=(-8, 54, 0), chest=(-10, 103, 0), look=(0, 3.6, .5), both=(.21, .24, -.54), pose=DOWN, elbow=30, heelR=64)
-    planted(m, 18, 20, .92, up=.184, out=3)
-    key(m, 20, pelvis=(-8, 52, 0), chest=(-10, 100, 0))
-    key(m, 21.8, both=(.34, .54, -.16), pose=((-.1, .9, -.3), (-1., .1, 0)), pitch=66, elbow=64)
-    key(m, 25, weight=.62, sink=.36, pelvis=(-8, 40, 0), chest=(-10, 50, 0), both=(.27, .36, .20), pose=((-.2, .6, .7), (-.9, .1, -.1)), elbow=60, heelR=50)
-    key(m, 26.6, both=(.25, .52, -.02), pitch=66, elbow=44)
-    strike(m, 28.6, 1, jolt=1.7, weight=.74, sink=.56, pelvis=(-8, 45, 0), chest=(-10, 92, 0), both=(.22, .26, -.54), pose=DOWN, elbow=34, heelR=66)
-    planted(m, 29, 34, 1.0, .25)
-    key(m, 34, sink=.56, chest=(-10, 84, 0), pelvis=(-8, 38, 0), both=(.22, .24, -.54), pose=DOWN, grip='fist', elbow=50)
+    m.step('L', 1, 7, (.44, .06, 38), lift=.10, heel=10, stamp=True).step('R', 6, 12, (-.44, .02, -38), lift=.16, heel=10, stamp=True)
+    key(m, 4, both=(.40, .28, -.02), pose='fist', grip='fist', elbow=50, weight=.12, sink=.10)
+    m.k(8.5, weight=.86, sink=.13)
+    key(m, 11.5, weight=.5, sink=.20, pelvis=(-6, -8, 0), chest=(-8, -20, 0), look=(0, 3, 1.2), both=(.20, -.04, .48), pose=AXE, grip='fist', elbow=56)
+    drop(m, 12.5, 17.4, .56, .20, .03)
+    key(m, 14.6, both=(.20, .30, .42), pose=AXE, pitch=14)
+    key(m, 16.2, both=(.20, .50, .02), pose=((-.1, .7, -.6), (-1., .1, 0)), pitch=52, elbow=40)
+    strike(m, 17.8, 1, jolt=1.9, pelvis=(-3, 46, 0), chest=(-4, 92, 0), look=(0, 3.6, .5), both=(.21, .22, -.54), pose=DOWN, elbow=34)
+    planted(m, 18, 21, .52, .21, up=.170, out=3)
+    key(m, 21, sink=.58, pelvis=(-3, 46, 0), chest=(-4, 90, 0))
+    key(m, 25, sink=.36, pelvis=(-4, 14, 0), chest=(-6, 20, 0), look=(0, 3, 1.), both=(.26, .22, .36), pose=((-.15, .3, .9), (-.95, .1, -.1)), elbow=62)
+    key(m, 22.4, both=(.32, .50, -.12), pose=((-.1, .9, -.3), (-1., .1, 0)), pitch=62, elbow=60)
+    strike(m, 28.8, 1, jolt=1.9, sink=.60, pelvis=(-3, 46, 0), chest=(-4, 92, 0), look=(0, 4, .5), both=(.22, .22, -.54), pose=DOWN, elbow=36)
+    m.stop(28.3, 'chest').stop(27.8, 'sink', 'pelvis')
+    planted(m, 29, 35, .54, .23, up=.170)
+    key(m, 31.5, sink=.60, pelvis=(-3, 46, 0), chest=(-4, 91, 0))
+    key(m, 35, sink=.58, pelvis=(-3, 44, 0), chest=(-4, 88, 0), both=(.22, .22, -.54), pose=DOWN, grip='fist', elbow=46)
     tremble(m, 29, 37, 1.6)
-    key(m, 40, weight=.40, sink=.30, pelvis=(-14, -2, 0), chest=(-16, -16, 0), look=(0, 4, 1.6), both=(.56, .16, .26), pose=((.35, .1, 1.), (-.9, .4, .2)), grip='fist',
-        elbow=78, heelR=24)
-    m.step('L', 38, 46, m.home('L'), lift=.08, heel=14).pivot('R', 38, 45, -34)
-    key(m, 45, sink=.05, chest=(-24, 8, 0), pelvis=(-18, 3, 0), grip='soft', heelR=0, both=(.40, .36, -.16), pose='guard', elbow=36)
+    key(m, 40, weight=.5, sink=.24, pelvis=(-10, 2, 0), chest=(-12, -4, 0), look=(0, 4, 1.6), both=(.44, .22, -.10), pose=CHAMBER, grip='fist', elbow=60)
+    m.step('L', 38, 44, m.home('L'), lift=.05, heel=12).step('R', 43, 48, m.home('R'), lift=.05, heel=12)
+    key(m, 45, sink=.08, chest=(-22, 8, 0), pelvis=(-16, 3, 0), grip='soft', both=(.38, .34, -.16), pose='guard', elbow=36)
     m.event(18, 'spikes', at=(0, 1.6, 0)).event(29, 'wave2', at=(0, 2.6, 0)).event(40, 'off')
+    for i in range(3):                                            # the row runs away from him, one spike after the other
+        m.event(18 + 3 * i, 'spike', at=(0, 1.2 + .7 * i, 0)).event(29 + 2 * i, 'spike', at=(0, 3.3 + .9 * i, 0))
     m.hit(18, 22, (0, 1.6, .7), .52, reach=9, damage=22, push=3.).hit(29, 33, (0, 2.6, .7), .52, reach=9, damage=22, push=4.)
     return m.window('armor', 10, 38).cancel(41, 50).combo('Stone_Mountain_Spikes_Line', 30, 48).cost(26, 4).guard(50)
 
@@ -351,7 +391,7 @@ def spikes_line():
 # The slab of the ride: its top is .35 m up, he stands on it sideways, the left foot in front.
 SLAB = .35
 DECK = (.07, .40, -38), (-.09, -.40, -82)
-SURF = dict(root=(0, 0, SLAB, 0, 0, 0), feet=DECK, weight=.50, sink=.33, pelvis=(-66, 12, 0), chest=(-50, 17, 2), look=(0, 5, 1.2), handL=(.60, .20, -.07),
+SURF = dict(root=(0, 0, SLAB, 0, 0, 0), feet=DECK, weight=.50, sink=.47, pelvis=(-66, 19, 0), chest=(-50, 33, 2), look=(0, 5, 1.1), handL=(.60, .20, -.07),
             handR=(-.52, -.04, .04), elbowL=74, elbowR=84, poseL='balance', poseR='balance')
 
 
@@ -368,36 +408,39 @@ def bump(u):
 
 
 def surf():
-    """Rides side on: the knees soak up the ground that rushes by, the arms keep him over the slab, the eyes stay ahead."""
+    """Glides side on in a low skateboarder's crouch: the knees soak up the ground, the arms keep him over the slab, the eyes stay ahead."""
     m = ride('Stone_Ride_Surf', 49, 'Stone ride, surfing', loop=True, start=SURF)
     m.k(1, gripL='balance', gripR='balance').k(49, gripL='balance', gripR='balance')
     m.wave('root', (.04, 0, 0, 0, 0, 6), 1, 0, bump).wave('root', (0, 0, .025, 0, 3, 0), 3, 0, bump)
-    key(m, 13, weight=.60, sink=.41, pelvis=(-60, 18, -5), chest=(-38, 29, -7), handL=(.55, .30, -.10), handR=(-.55, .08, .16))
-    key(m, 25, weight=.46, sink=.30, pelvis=(-68, 9, 2), chest=(-58, 13, 4), handL=(.58, .10, .12), handR=(-.50, .02, -.06), poseR=((.9, .35, .30), (.0, .25, -.95)))
-    key(m, 37, weight=.40, sink=.38, pelvis=(-62, 15, 7), chest=(-44, 21, 11), handL=(.62, .16, .06), handR=(-.54, -.02, -.02), poseR='balance')
-    return m.wave('sink', .022, 4, .1).wave('handL', (0, .015, .035), 2, .2).wave('handR', (0, .02, .04), 2, .55)
+    key(m, 13, weight=.60, sink=.53, pelvis=(-60, 23, -5), chest=(-40, 42, -7), handL=(.55, .30, -.10), handR=(-.55, .08, .16))
+    key(m, 25, weight=.46, sink=.44, pelvis=(-68, 16, 2), chest=(-58, 28, 4), handL=(.58, .10, .12), handR=(-.50, .02, -.06), poseR=((.9, .35, .30), (.0, .25, -.95)))
+    key(m, 37, weight=.40, sink=.50, pelvis=(-62, 21, 7), chest=(-46, 35, 11), handL=(.62, .16, .06), handR=(-.54, -.02, -.02), poseR='balance')
+    return m.wave('sink', .012, 4, .1).wave('handL', (0, .015, .035), 2, .2).wave('handR', (0, .02, .04), 2, .55)
 
 
 def mount():
-    """A stamp breaks the slab loose; it heaves him up, he rides the jerk in his knees and hops side on into the surf stance."""
-    N = 33
-    m = ride('Stone_Ride_Mount', N, 'Stone ride, mount')
-    feet = arrive(m, N, 'Stone_Ride_Surf', 1)
-    m.k(1, root=(0, 0, 0, 0, 0, 0)).k(9, root=(0, 0, 0, 0, 0, 0)).k(11, root=(0, 0, .04, 0, -2, 1)).k(17, root=(0, 0, SLAB + .03, 0, -5, -2))
-    m.k(21, root=(0, 0, SLAB, 0, 1, 1)).k(N, root=(0, 0, SLAB, 0, 0, 0))
-    m.step('L', 2, 9, (.21, .30, -6), lift=.40, heel=22, stamp=True)
+    """A stamp breaks the slab loose in front of him; he sinks, leaps up onto it and lands side on, deep in the knees like a skateboarder."""
+    N, T, A, B = 33, .60, 15, 26
+    m = earth('Stone_Ride_Mount', N, 'Stone ride, mount', drag=14)
+    feet = arrive(m, N, 'Stone_Ride_Surf', 1, at=(0, T))
+    m.auto_root = False
+    on = lambda f: SLAB * (f > (A + B) / 2)                       # from the middle of the leap on, the feet belong to the slab
+    m.add('footL', lambda f: (0, 0, on(f), 0, 0, 0)).add('footR', lambda f: (0, 0, on(f), 0, 0, 0))
+    m.add('sink', lambda f: -SLAB * ease((f - B + 6) / 6))
+    m.k(1, root=(0, 0, 0, 0, 0, 0)).k(A, root=(0, 0, 0, 0, 0, 0)).k(A + 6, root=(0, T * .55, .20, 0, 0, 0)).k(B, root=(0, T, SLAB, 0, 0, 0)).k(N, root=(0, T, SLAB, 0, 0, 0))
+    m.step('L', 2, 9, (.21, .24, -6), lift=.36, heel=22, stamp=True)
     m.k(3, weight=.10)
-    key(m, 6, sink=.00, pelvis=(-22, -2, -4), chest=(-26, -6, -4), both=(.44, .20, .16), pose=AXE, grip='fist', elbow=68)
-    m.jolt(9, 1.2)
-    key(m, 11, weight=.5, sink=.24, pelvis=(-24, 12, 0), chest=(-26, 26, 0), look=(0, 3, .9), both=(.40, .28, -.32), pose='press', grip='splay', elbow=46)
-    key(m, 16.5, sink=.36, pelvis=(-34, 16, 0), chest=(-34, 32, 0), both=(.46, .10, -.34), pose='press', elbow=50)
-    m.air(19, 26)
-    m.free('L', 19, 26, feet['L'], out=2, into=3).free('R', 19, 27, feet['R'], out=2, into=3)
-    m.k(19, sink=.04, heelL=40, heelR=44, legL=(.12, .16, -.80), legR=(.16, -.10, -.78)).k(23, legL=(.20, .22, -.66), legR=(.22, -.06, -.62)).k(26, heelL=10, heelR=10)
-    m.k(29, heelL=0, heelR=0)
-    key(m, 22, pelvis=(-56, 2, 0), chest=(-44, 2, 2), look=(0, 5, 1.3), handL=(.56, .20, .16), handR=(-.54, .04, .20), pose='balance', grip='balance', elbow=80)
-    key(m, 29, weight=.5, sink=.42, chest=(-50, 26, 2), pelvis=(-66, 16, 0), handL=(.58, .24, -.14), handR=(-.52, .02, -.06))
-    m.event(9, 'stomp', foot='l').event(11, 'ride', at=(0, 0, 0)).event(28, 'go', at=(0, 0, 0)).hit(9, 12, (0, .6, .2), .8, damage=8, push=1.5)
+    m.k(9, sink=.14)
+    key(m, 6, sink=.06, pelvis=(-22, -2, -4), chest=(-26, -6, -4), both=(.44, .20, .16), pose=AXE, grip='fist', elbow=68)
+    m.jolt(9, 1.)
+    m.leap(A, B, L=feet['L'], R=feet['R'], dip=3, crouch=.40, up=-.05, land=.12, absorb=.52, give=4, into=4)
+    key(m, 11.5, weight=.55, pelvis=(-26, 20, 0), chest=(-30, 40, 0), look=(0, 3, .9), both=(.40, -.06, -.40), pose='press', grip='splay', elbow=40)
+    key(m, 15.5, pelvis=(-34, 0, 0), chest=(-32, 2, 0), look=(0, 5, 1.4), both=(.40, .32, .26), pose='balance', elbow=66)
+    m.k(A + 1, legL=(.12, .10, -.80), legR=(.12, -.10, -.78)).k(20.5, legL=(.18, .24, -.54), legR=(.20, .02, -.52), flexL=8, flexR=12).k(B, legL=(.16, .16, -.66), legR=(.18, -.10, -.66))
+    key(m, 21, pelvis=(-56, 6, 0), chest=(-46, 12, 2), handL=(.56, .20, .16), handR=(-.54, .04, .20), pose='balance', grip='balance', elbow=80)
+    key(m, 29.5, weight=.5, chest=(-50, 34, 2), pelvis=(-66, 20, 0), handL=(.56, .26, -.16), handR=(-.52, .06, -.10))
+    m.jolt(B, .8)
+    m.event(9, 'stomp', foot='l').event(11, 'ride', at=(0, T, 0)).event(28, 'go', at=(0, T, 0)).hit(9, 12, (0, .6, .2), .8, damage=8, push=1.5)
     return m.cancel(32, 33).cost(12, 2)
 
 
@@ -415,12 +458,12 @@ def lean(name, title, side, grips, **pose):
 
 
 def lean_left():
-    return lean('Stone_Ride_Lean_Left', 'Stone ride, carving left', 1, ('splay', 'balance'), sink=.45, weight=.55, pelvis=(-60, 5, 10), chest=(-23, 7, 14),
+    return lean('Stone_Ride_Lean_Left', 'Stone ride, carving left', 1, ('splay', 'balance'), sink=.52, weight=.55, pelvis=(-60, 9, 10), chest=(-23, 16, 14),
                 look=(2.4, 4.2, .85), handL=(.50, .11, -.37), handR=(-.45, .26, .29), poseL='press', poseR='wide', elbowL=60, elbowR=80)
 
 
 def lean_right():
-    return lean('Stone_Ride_Lean_Right', 'Stone ride, carving right', -1, ('balance', 'splay'), sink=.45, weight=.45, pelvis=(-72, 29, -4), chest=(-85, 43, -6),
+    return lean('Stone_Ride_Lean_Right', 'Stone ride, carving right', -1, ('balance', 'splay'), sink=.52, weight=.45, pelvis=(-72, 30, -4), chest=(-85, 43, -6),
                 look=(-2.6, 3.8, .75), handL=(.41, .33, .23), handR=(-.40, .22, -.45), poseL='wide', poseR='press', elbowL=80, elbowR=56)
 
 
@@ -434,7 +477,7 @@ def dismount():
     m.add('sink', lambda f: -SLAB * (1 - ease((f - A) / 6)))
     m.k(A, root=(0, 0, SLAB, 0, 0, 0)).k(A + 6, root=(.0, .2, .20, 0, 0, 0)).k(B - 4, root=(0, .78, .02, 0, 0, 0)).k(B, root=(0, T - .05, 0, 0, 0, 0))
     m.step('R', 1, 7, (-.11, .06, -58), lift=.05, heel=8)
-    m.leap(A, B, L=m.home('L', (0, T), 360), R=m.home('R', (0, T), 360), crouch=.46, absorb=.34, give=5, dip=7, into=4)
+    m.leap(A, B, L=m.home('L', (0, T), 360), R=m.home('R', (0, T), 360), crouch=.56, absorb=.36, give=5, dip=7, into=4)
     m.whirl(A - 1, B - 1, 360, spot=(.12, .66))
     key(m, 7.5, pelvis=(-78, 24, 0), chest=(-88, 46, 0), look=(0, 4, .9), handL=(.20, .40, -.40), handR=(-.50, -.20, -.24), pose='press', grip='soft', elbow=50)
     m.k(9, weight=.72)
@@ -610,6 +653,7 @@ def finisher():
 CLIPS = dict(
     Earth_Splitstone=splitstone, Earth_Stone_Wall=stone_wall, Earth_Slab_Shot_Quick=slab_quick, Earth_Slab_Shot_Charged=slab_charged,
     Stone_Gauntlets_Equip=equip, Stone_Gauntlets_Uppercut=uppercut, Stone_Gauntlets_Hook=hook, Stone_Gauntlets_Double_Hammer=double_hammer,
+    Stone_Aerial_Kick=aerial_kick,
     Earth_Block=earth_block, Stone_Mountain_Spikes_Twin_Fist=twin_fist, Stone_Mountain_Spikes_Line=spikes_line,
     Stone_Ride_Surf=surf, Stone_Ride_Mount=mount, Stone_Ride_Lean_Left=lean_left, Stone_Ride_Lean_Right=lean_right, Stone_Ride_Dismount=dismount,
     Earth_Seismic_Stomp=seismic_stomp, Earth_Boulder_Hurl=boulder_hurl, Earth_Ground_Fissure=ground_fissure, Earth_Pillar_Launch=pillar_launch,
