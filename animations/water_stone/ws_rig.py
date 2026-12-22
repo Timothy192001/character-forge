@@ -130,11 +130,35 @@ def fingerprint(arm):
 
 # ---------------------------------------------------------------- writing
 
+def channels(quats, mode, near=None):
+    """Quaternions as numbers of a bone's own rotation mode, without jumps. near: Euler angles to start close to."""
+    if mode == 'QUATERNION':
+        return 'rotation_quaternion', np.array([tuple(q) for q in quats])
+    if mode == 'AXIS_ANGLE':
+        return 'rotation_axis_angle', np.array([(q.to_axis_angle()[1], *q.to_axis_angle()[0]) for q in quats])
+    e = []
+    for q in quats:
+        last = e[-1] if e else near
+        e.append(q.to_euler(mode, last) if last else q.to_euler(mode))
+    return 'rotation_euler', np.array([tuple(v) for v in e])
+
+
+def turn_done(quats, within=10.):
+    """Index of the first frame from which a bone stays within so many degrees of its last pose."""
+    a = np.array([tuple(q) for q in quats])
+    left = 2 * np.degrees(np.arccos(np.clip(np.abs(a @ a[-1]), 0, 1)))
+    return int(np.flatnonzero(left > within)[-1]) + 1
+
+
 def write_action(arm, name, frames, markers=(), meta=None):
     """Bake solved frames to a new action.
 
     frames: list of (D, P): {bone: 3x3 world rotation away from rest} and {bone: world joint position}.
-    Frame 1 is the first entry. Each bone is keyed in its own existing rotation mode.
+    Frame 1 is the first entry. Each bone is keyed on every frame, in its own existing rotation mode.
+
+    A bone that turned right round ends in its old pose but with other numbers (all signs reversed, or 360 degrees
+    more), and a cross-fade to the next clip would spin it back. So its numbers switch back once the turn is done,
+    just before a whole frame; the pose does not change.
     """
     if not name.startswith(PREFIX):
         raise ValueError(f'Refusing to write {name!r}: package actions must start with {PREFIX}')
@@ -163,13 +187,16 @@ def write_action(arm, name, frames, markers=(), meta=None):
                 loc[b].append(basis.translation.copy())
     x = np.arange(1, n + 1, dtype=np.float32)
 
-    def curve(path, i, group, vals):
+    def curve(path, i, group, vals, at=x, hold=None):
         fc = act.fcurves.new(path, index=i, action_group=group)
-        fc.keyframe_points.add(n)
-        co = np.empty(2 * n, np.float32)
-        co[0::2], co[1::2] = x, vals
+        fc.keyframe_points.add(len(at))
+        co = np.empty(2 * len(at), np.float32)
+        co[0::2], co[1::2] = at, vals
         fc.keyframe_points.foreach_set('co', co)
-        fc.keyframe_points.foreach_set('interpolation', np.full(n, 1, np.int32))     # 1 = LINEAR
+        kind = np.full(len(at), 1, np.int32)                                         # 1 = LINEAR, 0 = CONSTANT
+        if hold is not None:
+            kind[hold] = 0
+        fc.keyframe_points.foreach_set('interpolation', kind)
         fc.update()
 
     for b in BONES:
@@ -179,20 +206,17 @@ def write_action(arm, name, frames, markers=(), meta=None):
         for i in range(n):                                  # sign continuity, starting on the short side
             if (i and q[i].dot(q[i - 1]) < 0) or (not i and q[0].w < 0):
                 q[i] = -q[i]
-        if mode == 'QUATERNION':
-            a = np.array([tuple(v) for v in q])
-            path = 'rotation_quaternion'
-        elif mode == 'AXIS_ANGLE':
-            a = np.array([(v.to_axis_angle()[1], *v.to_axis_angle()[0]) for v in q])
-            path = 'rotation_axis_angle'
-        else:
-            e = [q[0].to_euler(mode)]
-            for v in q[1:]:
-                e.append(v.to_euler(mode, e[-1]))
-            a = np.array([tuple(v) for v in e])
-            path = 'rotation_euler'
+        at, k = x, None
+        if mode != 'QUATERNION':                            # these modes take a bent path between keys: four per frame
+            q = [(q[i] * (1 - t) + q[i + 1] * t).normalized() for i in range(n - 1) for t in (0, .25, .5, .75)] + [q[-1]]
+            at = np.arange(4 * n - 3, dtype=np.float32) / 4 + 1
+        path, a = channels(q, mode)
+        if q[-1].w < 0:                                     # turned right round: see above
+            k = turn_done(q)
+            back = channels([-v for v in q[k:]], mode, q[0].to_euler(mode) if path == 'rotation_euler' else None)[1]
+            a, at = np.vstack([a[:k + 1], back]), np.concatenate([at[:k], [at[k] - .02], at[k:]])
         for i in range(a.shape[1]):
-            curve(base + path, i, b, a[:, i])
+            curve(base + path, i, b, a[:, i], at, k)
         if b in loc:
             a = np.array([tuple(v) for v in loc[b]])
             for i in range(3):

@@ -1,4 +1,4 @@
-"""Add the eight Water & Stone bending actions to an Athlete V68 file (Blender 4.3.2).
+"""Add the Water & Stone bending actions to an Athlete V68 file (Blender 4.3.2).
 
   blender -b Athlete_V68.blend -P animations/water_stone/build_water_stone.py -- --out Athlete_V68_WaterStone.blend
 
@@ -11,12 +11,13 @@ Options:  --armature NAME   choose the rig if the file holds several
           --metadata DIR    where to write the event / contact JSON (default: metadata/ next to --out)
           --allow-rig-differences   continue although the rig differs from the verified V68 numbers
 The input .blend is never overwritten. Existing actions, NLA, bind pose, weights and shape keys are fingerprinted
-before and after, and nothing is saved if any of them changed.
+before and after, and nothing is saved if any of them changed. Exit code: 0 = done, 2 = stopped (it prints why).
 """
 import argparse
 import json
 import os
 import sys
+import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -93,7 +94,8 @@ def prepare(args):
 def rig_options(p):
     p.add_argument('--standin', action='store_true')
     p.add_argument('--armature')
-    p.add_argument('--only', nargs='+', metavar='CODE')
+    names = [n for m in ws_moves.library() for n in (m.code, m.name)]
+    p.add_argument('--only', nargs='+', metavar='MOVE', choices=sorted(set(names)), help='codes or names, e.g. W01 DodgeSpin')
     p.add_argument('--allow-rig-differences', action='store_true')
 
 
@@ -109,17 +111,15 @@ def main():
     a = p.parse_args(script_args())
     out = os.path.abspath(a.out)
     if bpy.data.filepath and os.path.exists(out) and os.path.samefile(out, bpy.data.filepath):
-        raise SystemExit('--out is the file that is open; choose a new name so the original stays untouched.')
+        raise ws_rig.RigError('--out is the file that is open; choose a new name so the original stays untouched.')
     arm = prepare(a)
     before = ws_rig.fingerprint(arm)
     old = bpy.data.actions.keys()
     done = build(arm, set(a.only) if a.only else None)
-    if not done:
-        raise SystemExit('No move matches --only.')
     after = ws_rig.fingerprint(arm)
     changed = [k for k in before if before[k] != after.get(k)]
     if changed:
-        raise SystemExit('Nothing saved: existing data changed: ' + ', '.join(changed))
+        raise ws_rig.RigError('Nothing saved: existing data changed: ' + ', '.join(changed))
     print(f'Existing data unchanged ({sum(not n.startswith(ws_rig.PREFIX) for n in old)} earlier actions).')
     os.makedirs(os.path.dirname(out), exist_ok=True)
     md = os.path.abspath(a.metadata or os.path.join(os.path.dirname(out), 'metadata'))
@@ -133,10 +133,24 @@ def main():
     print(f'Saved {len(done)} actions to {out}\nMetadata in {md}')
 
 
-if __name__ == '__main__':
+def finish(fn):
+    """Run fn; without a window, leave with an exit code, because blender -b reports success even after a crash."""
+    code = 0
     try:
-        main()
-    except (ws_rig.RigError, ValueError) as e:
+        fn()
+    except (ws_rig.RigError, OSError) as e:
         print('ERROR:', e)
-        sys.stdout.flush()
-        os._exit(2) if bpy.app.background else sys.exit(2)
+        code = 2
+    except SystemExit as e:                                       # argparse: wrong or missing options, or --help
+        code = e.code if isinstance(e.code, int) else 0
+    except Exception:
+        traceback.print_exc()
+        code = 2
+    sys.stdout.flush()
+    sys.stderr.flush()
+    if bpy.app.background:
+        os._exit(code)
+
+
+if __name__ == '__main__':
+    finish(main)

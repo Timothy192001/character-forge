@@ -1,21 +1,23 @@
 # Water & Stone bending moves
 
-Eight 30 fps moves for the Athlete V68 rig (65 bones, +Z up, -Y forward), made for Blender 4.3.2.
+Twelve 30 fps clips for the Athlete V68 rig (65 bones, +Z up, -Y forward), made for Blender 4.3.2: the eight moves, a
+dodge with a full spin, both dodges mirrored, and a combat idle to return to.
 
-| Action | Move | Frames | Main effect markers |
+| Action | What happens | Frames | Main effect markers |
 |---|---|---|---|
-| `BendWS_W01_WaterJet_v02` | Scoop, coil, stream from the lead hand | 43 | JET_ON 21, JET_OFF 29 |
-| `BendWS_W04_TidalRush_v02` | Circle, lunge, throw a wave (ends 0.24 m forward) | 61 | TIDE_ON 27, TIDE_OFF 40 |
-| `BendWS_W02_IceWall_v02` | Draw water up and freeze it into a shield | 49 | WALL_RISE 20, WALL_FREEZE 30 |
-| `BendWS_W03_IceSpikes_v02` | Drop the weight, drive a line of spikes | 46 | SPIKES_ON 16, SPIKES_PEAK 26 |
-| `BendWS_W05_RisingWaterColumn_v02` | Ride a column up 1.1 m, hold, settle | 84 | COLUMN_ON 12, COLUMN_TOP 36, COLUMN_FALL 52 |
-| `BendWS_S05_BreakFree_v02` | Strain in ice, burst out, catch the balance | 58 | ICE_LOCK 5, ICE_BURST 26 |
-| `BendWS_S03_StoneRide_v02` | Stamp a slab loose, surf it 2.1 m, step down | 73 | STOMP 13, SLAB_GO 20, SLAB_DOWN 60 |
-| `BendWS_S04_Dodge_v02` | Turn side-on, slip off the line, recover (ends 0.34 m to the side) | 31 | EVADE_ON 15, DODGE_APEX 17, EVADE_OFF 19 |
+| `BendWS_W01_WaterJet_v02` | Scoop, coil around a ball of water, whip a jet from the lead hand | 43 | JET_ON 21, JET_OFF 29 |
+| `BendWS_W04_TidalRush_v02` | Circle, long lunge, throw a wave (ends 0.34 m forward) | 61 | LUNGE_PLANT 17, TIDE_ON 27, TIDE_OFF 40 |
+| `BendWS_W02_IceWall_v02` | Dig in low, heave water up, freeze it into a shield | 49 | WALL_RISE 20, WALL_FREEZE 30, WALL_RELEASE 38 |
+| `BendWS_W03_IceSpikes_v02` | Rise, stamp, rip a line of spikes from the floor | 46 | SPIKES_ON 16, SPIKES_PEAK 26, SPIKES_OFF 36 |
+| `BendWS_W05_RisingWaterColumn_v02` | Ride a column 1.1 m up, balance, brake, settle | 92 | COLUMN_ON 12, COLUMN_TOP 36, COLUMN_FALL 56, COLUMN_OFF 78 |
+| `BendWS_S05_BreakFree_v02` | Two heaves against the ice, coil, burst out, catch the balance | 66 | ICE_LOCK 5, ICE_CRACK 19, ICE_BURST 32 |
+| `BendWS_S03_StoneRide_v02` | Stamp a slab loose, surf it 2.1 m through a full turn, step down | 73 | STOMP 13, SLAB_GO 20, SLAB_DOWN 60 |
+| `BendWS_S04_Dodge_v02` | Slip off the line with the torso coiled half a turn, unwind (ends 0.37 m to the side) | 31 | EVADE_ON 13, DODGE_APEX 18, EVADE_OFF 22 |
+| `BendWS_S04_DodgeSpin_v02` | Slip side-on, then spin right round on one foot (ends 0.40 m to the side) | 38 | EVADE_ON 14, DODGE_APEX 25, SPIN_LAND 27 |
+| `BendWS_S04_DodgeMirror_v02`, `BendWS_S04_DodgeSpinMirror_v02` | The same two dodges to the other side | 31, 38 | the same |
+| `BendWS_I00_CombatIdle_v02` | Breathe and sway on guard; loops, last frame = first frame | 81 | IDLE_LOOP 1 |
 
-The eight clips start and end on the same guard (left foot forward), so they chain in any order.
-`BendWS_S04_DodgeMirror_v02` is the dodge to the other side, for a right-foot-forward guard: blend into it from the
-others. All markers are in the action's pose markers and in `metadata/*.json`.
+All markers are in each action's pose markers and in `metadata/*.json`.
 
 ## Run it
 
@@ -36,15 +38,28 @@ blender -b --factory-startup -P animations/water_stone/build_water_stone.py -- -
 The script stops, and saves nothing, if the rig differs from the verified V68 numbers or if any existing action,
 NLA track, bind pose, weight or shape key changed. Testing and the demo video: `qa/bending_qa/README.md`.
 
+## Chaining the clips
+
+- Every clip starts and ends at rest on the same guard (left foot forward), so any clip can follow any other, cut or
+  cross-faded. That includes the clips with a full turn: a blend does not spin the body back.
+- The exceptions are the two mirrored dodges. They use the mirrored guard (right foot forward), so the feet have to
+  change over in a blend.
+- Tidal Rush, the dodges and Stone Ride end away from where they started. Move the next clip by `root_travel` from the
+  metadata.
+
 ## Using the metadata
 
 Each JSON file holds events (frame, seconds, world position), planted-foot ranges, the gaze target per frame and how
 far the eyes still have to turn (`eye_yaw_pitch_deg`), because the rig has no eye bones. On Stone Ride and Rising Water
-Column the `root` bone is the slab or column (`platform_track`); attach the prop to it. Tidal Rush, Dodge and Stone
-Ride end away from where they started; `root_travel` gives the offset.
+Column the `root` bone is the slab or column (`platform_track`); attach the prop to it.
+
+An event with a `cue` is tied to something the body does (`reach` = the hand gets there, `plant` = the foot lands, `go` /
+`arrive` = the slab or column starts / stops), and the QA checks it to the frame. `strike` is the frame where the hips
+start the whip that ends on that event.
 
 ## Files
 
 - `moves_water.py`, `moves_stone.py`: the moves as readable timed keys. **Edit poses and timing here.** `ws_moves.py` lists them.
-- `ws_channels.py`: keys, steps, pivots, hand shapes. `ws_solver.py`: turns them into 65 bone rotations.
+- `ws_channels.py`: keys, steps, pivots, finger shapes (`GRIPS`) and the flowing motion (`flow()`: wrists trail the arms,
+  fingers follow one by one, `stop()` marks a hard stop). `ws_solver.py`: balance, reach and all 65 bone rotations.
 - `ws_rig.py`: rig check and action writing. `standin.py`: the test body and preview robe (not the Fit robe).

@@ -15,7 +15,7 @@ Angles in degrees: yaw + turns left, pitch + leans forward, roll + leans to the 
 """
 import numpy as np
 
-from ws_channels import FPS
+from ws_channels import FPS, fan, fingers
 
 X, Y, Z = np.eye(3)
 G = 9.81
@@ -127,6 +127,7 @@ class Solver:
                     ax = np.cross(d, unit(P[f'ring_01_{s}'] + np.array([0, 0, -.045]) - P[f'thumb_01_{s}']))
                 self.fing[f, s] = unit(ax)
         self._twist = {}
+        self.yaw0 = None                                          # moves that turn far round: the hips' yaw at the start
 
     # ---- forward kinematics
     def fk(self, D, pelvis):
@@ -152,7 +153,8 @@ class Solver:
         hip = P[f'thigh_{s}']
         fwd = Ry @ -Y
         pf = D['pelvis'] @ -Y
-        pole = unit(unit([fwd[0], fwd[1], 0]) * .75 + unit([pf[0], pf[1], 0]) * .25 + sg * X * .06)
+        out = X if self.yaw0 is None else rot(Z, c['pelvis'][0] - self.yaw0) @ X          # turns with the hips
+        pole = unit(unit([fwd[0], fwd[1], 0]) * .75 + unit([pf[0], pf[1], 0]) * .25 + sg * out * .06)
         knee, end = two_bone(hip, ankle, self.thigh, self.calf, pole, 3., 140.)
         u, w = unit(knee - hip), unit(end - knee)
         h = np.cross(u, w)                                        # knee hinge, kept on the character's left
@@ -205,15 +207,18 @@ class Solver:
         tw = 95 * np.tanh(tw / 95)
         D[f'lowerarm_{s}'] = fore @ rot(f0, tw * .5)
         D[f'hand_{s}'] = fore @ sw @ rot(f0, tw)
-        curl, spread = c['curl' + S][0], c['spread' + S][0]
+        curl, spread = fingers(c['curl' + S]), fan(c['spread' + S])
         for i, f in enumerate(FINGERS):
             ax = self.fing[f, s]
-            sp = 0 if f == 'thumb' else sg * (i - 2.5) * -5. * spread
-            B = D[f'hand_{s}'] @ rot(-Z, sp)
-            seg = (22, 40, 48) if f == 'thumb' else (68 + 3 * i, 92, 58)
-            t, k = 0., (.8 * curl if f == 'thumb' else np.clip(curl + .035 * (i - 2), 0, 1.0))
+            B = D[f'hand_{s}'] @ rot(-Z, sg * spread[i])
+            if f == 'thumb':
+                flex = np.array([22, 40, 48]) * np.clip(curl[0], -.25, 1)
+            else:                                                 # the knuckle may bend back a little, the rest may not
+                base, mid = np.clip(curl[2*i-1], -.22, 1), np.clip(curl[2*i], 0, 1)
+                flex = np.array([(68 + 3 * i) * base, 92 * mid, 58 * mid])
+            t = 0.
             for j, b in enumerate(('01', '02', '03')):
-                t += seg[j] * k
+                t += flex[j]
                 D[f'{f}_{b}_{s}'] = B @ rot(ax, t)
             D[f'{f}_04_leaf_{s}'] = D[f'{f}_03_{s}']
         return np.linalg.norm(tgt - wr)
@@ -236,8 +241,15 @@ class Solver:
         yaw = np.degrees(np.arctan2(to[0], -to[1]))
         pit = -np.degrees(np.arctan2(to[2] - .11, np.hypot(to[0], to[1])))
         rel = (yaw - c['chest'][0] + 180) % 360 - 180
-        rel = 74 * np.tanh(rel * .92 / 74)
-        H = ypr((c['chest'][0] + rel, pit * .85 + c['nod'][0], c['chest'][2] * .30))
+        nod = pit * .85 + c['nod'][0]
+        H = ypr((c['chest'][0] + 74 * np.tanh(rel * .92 / 74), nod, c['chest'][2] * .30))
+        if 'spot' in c:                                           # full turn: hold the target, whip round, find it again
+            whip, own = c['spot']
+            gone = -c['chest'][0] - c['root'][3]                  # how far the chest has left the target, over the whole turn
+            rel = gone + (rel - gone + 180) % 360 - 180 + whip
+            rel = rel / (1 + (abs(rel) / 80) ** 6) ** (1 / 6)     # free up to 60 degrees, never past 80
+            tip = part(Cst @ rot(Z, -c['chest'][0]), .33)         # and it tips along with a third of the body's lean
+            H = mix(H, tip @ ypr((c['chest'][0] + rel, nod, 0)), own)
         D['neck_01'], D['Head'] = mix(Cst, H, .45), H
         self.head_target = to
         short = max(self.leg(D, P, c, s, sg) for s, sg in SIDES)
@@ -274,35 +286,125 @@ class Solver:
         return -k * float(np.logaddexp.reduce(-np.array(lim) / k))
 
 
-def smooth(a, sigma):
+def smooth(a, sigma, loop=False):
     a = np.asarray(a, float)
     n = int(4 * sigma) + 1
     d = np.arange(-n, n + 1)
     k = np.exp(-.5 * (d / sigma) ** 2)
     k /= k.sum()
-    pad = np.concatenate([np.repeat(a[:1], n, 0), a, np.repeat(a[-1:], n, 0)])
+    ends = (a[-n-1:-1], a[1:n+1]) if loop else (np.repeat(a[:1], n, 0), np.repeat(a[-1:], n, 0))
+    pad = np.concatenate([ends[0], a, ends[1]])
     return np.apply_along_axis(lambda q: np.convolve(q, k, 'valid'), 0, pad)
 
 
-def balance_path(cop, ends, acc, h, az=0.):
-    """Centre-of-mass path that a body can really follow when it pushes on the ground at cop.
+def outline(pts, n=8):
+    """Convex outline of 2D points, counter-clockwise, padded to n corners."""
+    q = sorted(map(tuple, np.round(pts, 6)))
+    h = []
+    for seq in (q, q[::-1]):
+        run = []
+        for p in seq:
+            while len(run) > 1 and ((run[-1][0] - run[-2][0]) * (p[1] - run[-2][1])
+                                    - (run[-1][1] - run[-2][1]) * (p[0] - run[-2][0])) <= 0:
+                run.pop()
+            run.append(p)
+        h += run[:-1]
+    return np.array(h + h[-1:] * (n - len(h)))
 
-    Inverted pendulum: com - h / (g + az) * (com'' + platform acceleration) = pressure point. Solving the whole clip
-    at once gives the anticipation for free: the body starts to fall towards a step before the foot gets there.
-    h and az are the height of the centre of mass over the support and its vertical acceleration.
-    The clip starts and ends at rest, exactly on `ends` (the guard's own balance points), so clips chain cleanly.
+
+def pull_in(p, area):
+    """Move each point (n, 2) to the nearest place inside its own outline (n, 8, 2)."""
+    e = np.roll(area, -1, 1) - area
+    d = p[:, None] - area
+    inside = (e[..., 0] * d[..., 1] - e[..., 1] * d[..., 0] >= 0).all(1)
+    k = np.clip((d * e).sum(-1) / np.maximum((e * e).sum(-1), 1e-12), 0, 1)
+    near = area + e * k[..., None]
+    best = near[np.arange(len(p)), np.linalg.norm(p[:, None] - near, axis=-1).argmin(1)]
+    return np.where(inside[:, None], p, best)
+
+
+def soles(move, cs):
+    """Outline of the ground the soles can push on, per frame (a little inside their real edge), XY.
+
+    A foot takes weight a frame after it lands and is unloaded two frames before it lifts.
+    """
+    on, out = move.contacts(), []
+    N = move.frames
+    for f, c in enumerate(cs, 1):
+        pts = []
+        for s, sg in SIDES:
+            if any(a + (a > 1) <= f <= b - 2 * (b < N) for a, b in on[s]['planted']):
+                x, y, _, yaw, pitch, _ = c['foot' + s.upper()]
+                back = .15 if pitch < 4 else .015                 # on the ball of the foot only the front carries
+                pts += [np.array([x, -y]) + (rot(Z, yaw) @ [sg * w, -l, 0])[:2] for w in (-.03, .045) for l in (-back, .05)]
+        out.append(outline(pts))
+    return np.array(out)
+
+
+def balance_path(cop, ends, R, T, z, loop=False, area=None, aim=None):
+    """Centre-of-mass path that a body can really follow when it pushes on its support at cop.
+
+    R, T: rotation and position of the support per frame; cop, ends and the result are XY in support axes, z is the
+    height of the centre of mass over the support. The balance point is com - z * (sideways force / upward force),
+    with the force taken from the body's real acceleration in the world. So on a slab that speeds up, banks and spins
+    the centripetal, Coriolis and turning terms are all in it, and the rider leans exactly as much as physics asks.
+    Solving the whole clip at once gives the anticipation for free: the body starts to fall towards a step before the
+    foot gets there. The clip starts and ends at rest, exactly on `ends` (the guard's own balance points), so clips
+    chain cleanly. A loop runs on into its first frame instead of coming to rest. With `area` the balance point also
+    has to stay on the soles, so the body only goes where the feet can really push it; `cop` is then a wish. `aim`
+    (x, y, pull) is where the body wants to be: it goes there as fast as its feet allow.
     """
     n = len(cop)
-    A, B = np.zeros((n + 6, n)), np.zeros((n + 6, 2))
-    k = h / np.maximum(G + acc[:, 2] + az, 4.)
-    for i in range(n):
-        A[i, i] = 1
-        if 0 < i < n - 1:
-            A[i, i-1:i+2] += -k[i] * FPS ** 2 * np.array([1, -2, 1])
-        B[i] = cop[i] + k[i] * acc[i, :2]
-    for j, (i, c) in enumerate(((0, 0), (1, 0), (2, 0), (n - 3, -1), (n - 2, -1), (n - 1, -1))):
-        A[n + j, i], B[n + j] = 200, 200 * ends[c]
-    return np.linalg.lstsq(A, B, rcond=None)[0]
+    m = n - 1 if loop else n                                      # a loop's last frame is its first one
+    up = np.array([0, 0, G])
+    w = (1, -2, 1)
+    near = [[(i + d) % m for d in (-1, 0, 1)] if loop else [i - 1, i, i + 1] for i in range(m)]
+    com = np.column_stack([cop, z])
+    moving = bool(np.ptp(R, 0).any() or np.ptp(T, 0).any())
+    lift = np.gradient(np.gradient(z)) * FPS ** 2 + G             # all there is to know about it on solid ground
+    for _ in range(4 if moving else 1):                           # on a platform it depends on the path a little
+        A, B = np.zeros((2 * m, 2 * m)), np.zeros(2 * m)
+        for i in range(m):
+            row = slice(2 * i, 2 * i + 2)
+            A[row, row] = np.eye(2)
+            B[row] = cop[i]
+            if not loop and i in (0, n - 1):
+                continue
+            if moving:
+                lift[i] = (R[i].T @ (sum(k * (R[j] @ com[j] + T[j]) for k, j in zip(w, near[i])) * FPS ** 2 + up))[2]
+            k = z[i] / max(lift[i], 4.)
+            B[row] += k * (R[i].T @ up)[:2]
+            for q, j in zip(w, near[i]):
+                M = R[i].T @ R[j] * q * FPS ** 2
+                A[row, 2*j:2*j+2] -= k * M[:2, :2]
+                B[row] += k * (M[:2, 2] * z[j] + (R[i].T @ T[j])[:2] * q * FPS ** 2)
+        if not loop:
+            E, F = np.zeros((12, 2 * m)), np.zeros(12)
+            pin = 200 if area is None else 1e4
+            for e, (i, c) in enumerate(((0, 0), (1, 0), (2 if area is None else 1, 0), (n - 3, 1), (n - 2, 1), (n - 1, 1))):
+                E[2*e, 2*i] = E[2*e+1, 2*i+1] = pin
+                F[2*e:2*e+2] = pin * ends[c]
+            A, B = np.vstack([A, E]), np.concatenate([B, F])
+        if area is None:
+            xy = np.linalg.lstsq(A, B, rcond=None)[0].reshape(-1, 2)
+        else:                                                     # ADMM: settle between the wish, the soles and the ends
+            A, known, rho = A[:2*m], B[:2*m] - np.ravel(cop), 4.
+            flow = .5 * (np.eye(2 * m, k=2) - np.eye(2 * m))[:-2]        # pressure rolls from foot to foot, no jumps
+            pull = np.sqrt(np.repeat(aim[:m, 2], 2))
+            M = np.linalg.pinv(np.vstack([A * (1 + rho) ** .5, flow @ A, np.diag(pull), E]))
+            rest = np.concatenate([flow @ known, pull * np.ravel(aim[:m, :2]), F])
+            q, u = pull_in(cop, area), np.zeros((m, 2))
+            for _ in range(800):
+                goal = (np.ravel(cop + rho * (q - u)) + (1 + rho) * known) / (1 + rho) ** .5
+                xy = (M @ np.concatenate([goal, rest])).reshape(-1, 2)
+                push = (A @ np.ravel(xy) - known).reshape(-1, 2)
+                q = pull_in(push + u, area)
+                u = u + push - q
+        if loop:
+            xy = np.vstack([xy, xy[:1]])
+            xy = xy + ends[0] - xy[0]
+        com = np.column_stack([xy, z])
+    return xy
 
 
 def solve_move(move, P0, parent):
@@ -310,12 +412,14 @@ def solve_move(move, P0, parent):
     S = Solver(P0, parent)
     N = move.frames
     cs = [move.sample(f) for f in range(1, N + 1)]
-    # platform track; its acceleration (in platform axes) is what the rider has to lean against
+    if move.spot or max(abs(c['pelvis'][0]) for c in cs) > 60:
+        S.yaw0 = cs[0]['pelvis'][0]
     rp = np.array([stage(c['root'][:3]) for c in cs])
-    rr = [ypr(c['root'][3:]) for c in cs]
-    top = np.array([p + R @ np.array([0, 0, S.stand]) for p, R in zip(rp, rr)])     # banking moves the body too
-    acc = np.gradient(np.gradient(smooth(top, 1.0), axis=0), axis=0) * FPS ** 2 + np.array([0, 0, G])
-    acc = np.einsum('tji,tj->ti', np.array(rr), acc) - np.array([0, 0, G])
+    rr = np.array([ypr(c['root'][3:]) for c in cs])
+    for i, c in enumerate(cs):
+        if move.world_look:                                       # a fixed target, seen from the moving platform
+            c['look'] = stage(rr[i].T @ (stage(c['look']) - rp[i]))
+    still = np.tile(np.eye(3), (N, 1, 1)), np.zeros((N, 3))       # off a platform the feet push on the ground itself
     cop = []
     for i, c in enumerate(cs):
         w = c['weight'][0]
@@ -331,13 +435,13 @@ def solve_move(move, P0, parent):
         w = move.guard_pressure()
         ctr = [np.array([c['foot' + s][0], -c['foot' + s][1]]) - (rot(Z, c['foot' + s][3]) @ -Y)[:2] * .055 for s in 'LR']
         ends.append(ctr[0] * w + ctr[1] * (1 - w) + stage([*c['lean'], 0])[:2])
-    cop = smooth(cop, .8)
-    if not move.platform:
-        acc = acc * 0
+    cop = smooth(cop, .8, move.loop)
+    area = soles(move, cs) if move.grounded else None
+    aim = np.array([c.get('aim', np.zeros(3)) for c in cs]) * (1, -1, 1)
     want = np.array([S.stand - c['sink'][0] for c in cs])
-    zs, h, az = want, S.stand + .08, 0.
+    zs, h = want, np.full(N, S.stand + .08)
     for _ in range(3):                                            # body path and hip height depend on each other
-        goal = balance_path(cop, ends, acc, h, az)
+        goal = balance_path(cop, ends, *((rr, rp) if move.platform else still), h, move.loop, area, aim)
         S._pel, S._twist = None, {}
         low, com_z = [], []
         for c, g, z, w in zip(cs, goal, zs, want):
@@ -345,13 +449,15 @@ def solve_move(move, P0, parent):
             low.append(S.hip_height(c, P['pelvis'][:2], w))
             com_z.append(S.com(P)[2])
         low = np.array(low)
-        zs = smooth(low, 1.6)
+        zs = smooth(low, 1.6, move.loop)
+        if move.loop:
+            zs, h = zs + low[0] - zs[0], smooth(com_z, 1., True)
+            continue
         zs = zs - max((zs - low).max() - .012, 0) * np.sin(np.linspace(0, np.pi, N)) ** .5
         fade = np.array([1 - np.clip(np.arange(N) / 7., 0, 1), 1 - np.clip(np.arange(N)[::-1] / 7., 0, 1)])
         fade = fade ** 2 * (3 - 2 * fade)
         zs = zs + (low[0] - zs[0]) * fade[0] + (low[-1] - zs[-1]) * fade[1]
         h = smooth(np.array(com_z)[:, None], 1.)[:, 0]
-        az = np.gradient(np.gradient(h)) * FPS ** 2
     S._pel, S._twist = None, {}
     out = []
     for i, c in enumerate(cs):                                    # pass 2: final pose
