@@ -11,6 +11,7 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from . import contract as C, textures as T
 from .refrig import make_object, weight_matrix, ring_uv
+from .solver import unit
 
 
 # -- small node helpers -------------------------------------------------------------------------------
@@ -90,7 +91,7 @@ class Nodes:
         self.link(base.outputs['Color'], bs.inputs[0])
         out = self.add('ShaderNodeCombineColor', -50)
         for i in (0, 1):
-            d = self.math('MULTIPLY', self.math('SUBTRACT', sep.outputs[i], .5, -350), strength, -300)
+            d = self.math('MULTIPLY', self.math('SUBTRACT', sep.outputs[i], .5, -350), strength, -300)     # number or socket
             self.link(self.math('ADD', bs.outputs[i], d, -150, True), out.inputs[i])
         self.link(bs.outputs[2], out.inputs[2])
         n = self.add('ShaderNodeNormalMap', 100)
@@ -193,8 +194,8 @@ def skin_maps(body, arm, out_dir, size=2048):
     g = lambda c, r: np.exp(-np.sum(((P - np.asarray(c)) / (np.asarray(r) * s)) ** 2, -1))
     side = lambda c, r: g(c, r) + g(np.asarray(c) * [-1, 1, 1], r)
     N = nose
-    blood = (1.0 * g(N + [0, .012, .004], [.017, .020, .014]) + .42 * side(N + [.040, .035, .008], [.026, .030, .024]) +
-             .9 * side([.088, .02, N[2] + .012], [.014, .03, .035]) + .35 * g(N + [0, .015, -.058], [.022, .02, .012]))
+    blood = (.50 * g(N + [0, .012, .004], [.019, .022, .017]) + .34 * side(N + [.040, .035, .008], [.030, .032, .028]) +
+             .7 * side([.088, .02, N[2] + .012], [.014, .03, .035]) + .22 * g(N + [0, .015, -.058], [.022, .02, .012]))
     for sd in 'lr':
         blood += .55 * g(J[f'lowerarm_{sd}'] + [0, .045, 0], [.05, .03, .05]) + .5 * g(J[f'calf_{sd}'] + [0, -.05, 0], [.05, .05, .05])
         for f in C.FINGERS:
@@ -276,11 +277,27 @@ def skin_material(body, arm, tex, out):
 
 
 # -- everything else ----------------------------------------------------------------------------------
-def tile_material(name, tex, prefix, scale, normal=1., wear=False, **kw):
+def tile_material(name, tex, prefix, scale, normal=1., wear=False, fade=None, **kw):
+    """fade = (from, to) metres from the camera over which threads finer than a pixel blend into their average,
+    the way mip-maps do in a game engine (otherwise they turn into false wood-grain patterns)."""
     n = Nodes(name)
     b = n.principled(**kw)
     p = lambda s: os.path.join(tex, f'{prefix}_{s}.png')
-    c = n.image(p('color'), data=False, scale=scale).outputs['Color']
+    c = n.image(p('color'), data=False, scale=scale)
+    near = None
+    if fade:
+        mean = np.asarray(c.image.pixels[:], np.float32).reshape(-1, 4)[:, :3].mean(0)
+        mr = n.add('ShaderNodeMapRange', -700, interpolation_type='SMOOTHSTEP', label='Thread detail by camera distance')
+        n.link(n.add('ShaderNodeCameraData', -950).outputs['View Distance'], mr.inputs['Value'])
+        for k, v in (('From Min', fade[0]), ('From Max', fade[1]), ('To Min', 1.), ('To Max', 0.)):
+            mr.inputs[k].default_value = v
+        near = mr.outputs[0]
+        c = n.mix((*[float(T.srgb_lin(v)) for v in mean], 1), c.outputs['Color'], near, 'MIX')
+        big = tuple(v * T.SIZES[prefix] / T.SIZES['folds'] for v in scale)  # creases, faded crowns, dusty valleys
+        wear_map = n.image(os.path.join(tex, 'folds_wear.png'), scale=big).outputs['Color']
+        c = n.mix(c, n.mix(wear_map, (2., 1.97, 1.92, 1)), 1.)
+    else:
+        c = c.outputs['Color']
     if wear:                                                              # optional dust / fade painted on hems
         a = n.add('ShaderNodeAttribute', -500, attribute_name='LD_Wear')
         # where the attribute is missing Blender returns 0 = no wear
@@ -289,7 +306,10 @@ def tile_material(name, tex, prefix, scale, normal=1., wear=False, **kw):
     s = n.add('ShaderNodeSeparateColor', -450)
     n.link(n.image(p('orm'), scale=scale).outputs['Color'], s.inputs[0])
     n.link(s.outputs[1], b.inputs['Roughness'])
-    n.link(n.normal(n.image(p('normal'), scale=scale), normal), b.inputs['Normal'])
+    nm = n.image(p('normal'), scale=scale)
+    if near:
+        nm = n.add_detail(n.image(os.path.join(tex, 'folds_normal.png'), scale=big), nm, n.math('MULTIPLY', near, normal))
+    n.link(nm if near else n.normal(nm, normal), b.inputs['Normal'])
     export_material(name, p('color'), p('orm'), p('normal'), scale, kw)
     return n.mat
 
@@ -343,12 +363,13 @@ def build_materials(body, arm, tex, out):
     m['hair'], m['strand'], m['cap'] = hair_materials(tex)
     cloth = {'Sheen Weight': .06, 'Sheen Roughness': .5, 'Sheen Tint': (.62, .56, .50, 1), 'Specular IOR Level': .30}
     s = lambda k: (1 / T.SIZES[k],) * 2                                    # for UVs in metres; see fit_scale()
-    m['robe'] = tile_material('LD_RobeFabric', tex, 'weave', s('weave'), 1., True, **cloth)
-    m['under'] = tile_material('LD_Underlayer', tex, 'matte', s('matte'), 1., False, **{'Sheen Weight': .03, 'Sheen Roughness': .6, 'Specular IOR Level': .18})
+    fade = (.35, 1.3)
+    m['robe'] = tile_material('LD_RobeFabric', tex, 'weave', s('weave'), 1., True, fade, **cloth)
+    m['under'] = tile_material('LD_Underlayer', tex, 'matte', s('matte'), 1., False, fade, **{'Sheen Weight': .03, 'Sheen Roughness': .6, 'Specular IOR Level': .18})
     for key, name in (('belt', 'LD_BeltLeather'), ('wrap', 'LD_WrapLeather'), ('boot', 'LD_BootLeather')):
         m[key] = tile_material(name, tex, 'leather', s('leather'), .9, False, **{'Coat Weight': .10, 'Coat Roughness': .45})
     m['strap'] = tile_material('LD_StitchedStrap', tex, 'strap', (1 / T.SIZES['strap'], 1), 1., False, **{'Coat Weight': .10, 'Coat Roughness': .45})
-    m['hem'] = tile_material('LD_HemStitch', tex, 'weave', s('weave'), 1.2, False, **cloth)
+    m['hem'] = tile_material('LD_HemStitch', tex, 'weave', s('weave'), 1.2, False, fade, **cloth)
     return m
 
 
@@ -533,6 +554,24 @@ def scalp_hair(body, arm, seed=5):
                 q = sp + d * L / (segs - 1)
             st.append((np.array(pts), np.array(sides)))
         out.append(strand_mesh(f'LD_Hair_LOD{lod}', st, width, 'LD_HairCard', arm, card=True))
+    # fine short hairs along the hairline, so it does not end like a cut edge
+    st = []
+    for i in range(9000):
+        k = np.searchsorted(cdf, rng.random())
+        p = co[tri[k]].mean(0) + rng.normal(0, .004, 3)
+        if inside(p, .009) or not inside(p, rng.uniform(-.007, .001)) or len(st) > 1500:
+            continue
+        L, pts, sides = rng.uniform(.008, .022), [], []
+        d0 = np.array([p[0] * 2.2, .75, .9 * np.clip((J[1] - .02 - p[1]) / .06, 0, 1) - .3]) + rng.normal(0, .38, 3)
+        for s_ in range(4):
+            sp, n = surf.near(p)
+            d = unit(d0 - n * np.dot(d0, n))
+            pts.append(sp + n * (.0006 + .0035 * np.sin(s_ / 3 * 1.5)))
+            sides.append(unit(np.cross(d, n)))
+            p = sp + d * L / 3
+        st.append((np.array(pts), np.array(sides)))
+    if st:
+        out.append(strand_mesh('LD_Hair_Line', st, .00055, 'LD_HairStrand', arm))
     # the cap stops short of the hairline so that only strands form the edge
     keep = inside(co[tri], .007).all(1)
     tri, nrm = tri[keep], nrm[keep]
@@ -549,8 +588,7 @@ def scalp_hair(body, arm, seed=5):
                       np.ones((len(used), 1)), ['Head'])
     out.append(cap)
     # the cap sits under LOD0 / LOD1 as the scalp shadow; LOD2 alone at distance
-    for o in out[1:2]:
-        o.hide_render = o.hide_viewport = True
+    out[1].hide_render = out[1].hide_viewport = True
     return out
 
 
@@ -691,7 +729,7 @@ def apply(arm, out_dir, mapping=None, assign_body=True, hair=True, stand_in=Fals
     info = dict(tile_size_m=T.SIZES, skin=dict(method='random walk (skin)', ior=1.40, scale_m=.0036, radius=[1, .37, .185]),
                 materials={k: v.name for k, v in m.items()}, export='use the *_Export twins for glTF: subsurface scattering, the tiled pore '
                 'detail and hem dust have no glTF equivalent; sheen, clear coat, colour, roughness and normals do',
-                hair_lods={o.name: len(o.data.polygons) for o in made if o.name.startswith('LD_Hair_')})
+                hair_lods={o.name: len(o.data.polygons) for o in made if o.name.startswith('LD_Hair_LOD')})
     with open(os.path.join(out_dir, 'lookdev.json'), 'w') as f:
         json.dump(info, f, indent=1)
     return m, made

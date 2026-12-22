@@ -1,109 +1,110 @@
-"""Labelled 30 fps demo reel: three hero chapters, then the other moves, each without and then with effects."""
+"""Labelled 30 fps demo reel: three hero chapters, then the other moves, each without and then with effects.
+
+  plan()    every reel frame: which picture it shows and what it is called
+  render()  the clean pictures, without text. Several processes share the work; pictures that are still valid are kept,
+            so after changing one move only that move is rendered again
+  encode()  titles, frame numbers and an event timeline on top, in Blender's own video editor, written as H.264 MP4
+"""
+import hashlib
 import json
 import os
-import shutil
-import subprocess
+import re
 import bpy
 import numpy as np
 from mathutils import Vector
 from . import fx, lighting as L
+from .bake import Preview
 
-HEROES = [('HERO 1   Splitstone Wedge', ['E01_Splitstone']),
-          ('HERO 2   Stone Wall + Rock Gauntlets', ['E02E04_WallGauntlets_Chain', 'E04_RockGauntlets_Uppercut', 'E04_RockGauntlets_Hammer']),
-          ('HERO 3   Water Jet + Tidal Rush', ['W01W04_JetTide_Chain']),
-          ('REMAINING MOVES', ['E03_SlabShot', 'S01_EarthBlock', 'S02_MountainSpikes', 'S03_StoneRide', 'S04_Dodge', 'S04_Dodge_Mirror',
-                               'W02_IceWall', 'W03_IceSpikes', 'W05_RisingColumn', 'W05_RisingColumnLift', 'R01_BreakFree'])]
+CHAPTERS = [('HERO 1', 'Splitstone Wedge', ['E01_Splitstone']),
+            ('HERO 2', 'Stone Wall + Rock Gauntlets', ['E02E04_WallGauntlets_Chain', 'E04_RockGauntlets_Uppercut', 'E04_RockGauntlets_Hammer']),
+            ('HERO 3', 'Water Jet + Tidal Rush', ['W01W04_JetTide_Chain']),
+            ('THE OTHER MOVES', 'Earth, stance, water and reaction',
+             ['E03_SlabShot', 'S01_EarthBlock', 'S02_MountainSpikes', 'S03_StoneRide', 'S04_Dodge', 'S04_Dodge_Mirror',
+              'W02_IceWall', 'W03_IceSpikes', 'W05_RisingColumn', 'W05_RisingColumnLift', 'R01_BreakFree'])]
+# camera per move: degrees round the character (0 = from the front), degrees up, distance in metres
 VIEWS = {'S03_StoneRide': (46, 9, 6.0), 'W04_TidalRush': (52, 9, 6.0), 'W01W04_JetTide_Chain': (50, 9, 6.2), 'S02_MountainSpikes': (32, 12, 6.2),
          'S04_Dodge': (18, 8, 5.4), 'S04_Dodge_Mirror': (-18, 8, 5.4), 'R01_BreakFree': (22, 8, 5.4), 'W05_RisingColumn': (-46, 9, 7.2),
          'W05_RisingColumnLift': (38, 5, 7.6), 'E03_SlabShot': (50, 8, 5.8), 'E01_Splitstone': (48, 9, 5.6)}
-TITLE_FRAMES, HOLD = 24, 5
+TITLE_FRAMES, HOLD = 30, 6
+AMBER, WHITE, GREY = (1., .60, .16), (1., .97, .92), (.66, .68, .72)
+LOOK_FILES = ('lookdev.py', 'lighting.py', 'textures.py', 'refrig.py')
 
 
-def plan(ids):
-    """Every reel frame: (clip number, chapter, move id or None, effects on?, move frame)."""
-    out, clip = [], 0
-    for ch, moves in HEROES:
-        moves = [m for m in moves if m in ids]
-        if not moves:
+def plan(lib, only=None, step=1):
+    """The running order, one dict per reel frame. lib: {move id: move}."""
+    out = []
+    for no, title, ids in CHAPTERS:
+        ids = [i for i in ids if i in lib and (not only or i in only)]
+        if not ids:
             continue
-        out += [(clip, ch, moves[0], False, None)] * TITLE_FRAMES
-        clip += 1
-        for m in moves:
+        out += [dict(chapter=no, title=title, move=ids[0], on=False, f=1, clip=ids[0] + ' title')] * TITLE_FRAMES
+        for i in ids:
+            n = lib[i].frames
             for on in (False, True):
-                out += [(clip, ch, m, on, f) for f in list(range(1, ids[m].frames + 1)) + [ids[m].frames] * HOLD]
-                clip += 1
+                out += [dict(move=i, on=on, f=f, clip=f'{i} {on}') for f in (*range(1, n + 1), *[n] * HOLD)]
+    return out[::step]
+
+
+def curve_values(action):
+    """All key values of an action, for telling whether it changed."""
+    if hasattr(action, 'fcurves'):
+        curves = action.fcurves
+    else:
+        curves = [c for layer in action.layers for strip in layer.strips for bag in strip.channelbags for c in bag.fcurves]
+    out = []
+    for c in curves:
+        a = np.empty(len(c.keyframe_points) * 2, np.float32)
+        c.keyframe_points.foreach_get('co', a)
+        out.append(a)
+    return np.concatenate(out).round(5).tobytes()
+
+
+def stamps(built, settings):
+    """{move id: (stamp of the plain pictures, stamp of the pictures with effects)}. A new stamp means: render again."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    read = lambda n: open(os.path.join(here, n), 'rb').read()
+    look = b''.join(map(read, LOOK_FILES))
+    out = {}
+    for m, act, _ in built:
+        a = hashlib.sha256(look + json.dumps([settings, VIEWS.get(m.id)], sort_keys=True, default=str).encode() + curve_values(act)).hexdigest()[:8]
+        b = hashlib.sha256(read('fx.py') + (a + json.dumps([m.fx, m.events], sort_keys=True, default=str)).encode()).hexdigest()[:8]
+        out[m.id] = (a, b)
     return out
 
 
-class Hud:
-    """Text locked to the camera: move title, effects state, frame number and events."""
-
-    def __init__(self, cam):
-        self.cam, self.o = cam, {}
-        m = bpy.data.materials.get('HUD') or bpy.data.materials.new('HUD')
-        m.use_nodes = True
-        b = m.node_tree.nodes['Principled BSDF']
-        b.inputs['Base Color'].default_value = (0, 0, 0, 1)
-        b.inputs['Emission Color'].default_value, b.inputs['Emission Strength'].default_value = (1, .96, .88, 1), 1.6
-        r = bpy.context.scene.render
-        w = 36 / cam.data.lens
-        h = w * r.resolution_y / r.resolution_x
-        for n, x, y, size, al in (('title', -.46, .40, .036, 'LEFT'), ('state', -.46, .345, .024, 'LEFT'), ('frame', .46, -.45, .030, 'RIGHT'),
-                                  ('event', -.46, -.45, .030, 'LEFT'), ('big', 0, .02, .060, 'CENTER'), ('sub', 0, -.07, .028, 'CENTER')):
-            c = bpy.data.curves.new('HUD_' + n, 'FONT')
-            c.size, c.align_x = size * w, al
-            c.materials.append(m)
-            o = bpy.data.objects.new('HUD_' + n, c)
-            bpy.context.scene.collection.objects.link(o)
-            o.parent, o.location = cam, (x * w, y * h, -1.0)
-            for k in ('visible_shadow', 'visible_diffuse', 'visible_glossy', 'visible_transmission', 'visible_volume_scatter'):
-                setattr(o, k, False)
-            self.o[n] = c
-
-    def set(self, **kw):
-        for n, c in self.o.items():
-            c.body = kw.get(n, '')
+def picture(stamp, move, on, f):
+    return f'{move}-{"fx" if on else "plain"}-{stamp[move][on]}-{f:03d}.png'
 
 
-def render(arm, built, out_dir, engine='CYCLES', quality='draft', res=(960, 540), shard=(0, 1), step=1, threads=0, light='studio', limit=None):
-    """Render the reel frames of one shard as PNGs. built: [(move, action, joints)]."""
+def prune(folder, stamp):
+    """Remove pictures of older versions of the moves (only files this module made)."""
+    keep = {f'{m}-{k}-{s}' for m, v in stamp.items() for k, s in zip(('plain', 'fx'), v)}
+    for n in os.listdir(folder):
+        hit = re.fullmatch(r'(\w+-(?:plain|fx)-[0-9a-f]{8})-\d{3}\.(?:png|same)', n)
+        if hit and hit[1] not in keep:
+            os.remove(os.path.join(folder, n))
+
+
+def render(arm, built, folder, P, stamp, engine='CYCLES', quality='draft', res=(960, 540), shard=(0, 1), threads=0, light='studio'):
+    """Render this process's share of the pictures. built: [(move, action, joints)]."""
     s = L.preset(engine, quality, res)
     s.frame_start, s.frame_end = -10, 200
     s.render.use_persistent_data = False                         # cached scenes can leave stale (black) objects between clips
     if threads:
         s.render.threads_mode, s.render.threads = 'FIXED', threads
     L.rig(light)
-    for l in bpy.data.collections['LD_Studio' if light == 'studio' else 'LD_Daylight'].objects:
-        l['reel_home'] = list(l.location)
+    if hasattr(s.world, 'cycles'):
+        s.world.cycles.sampling_method = 'NONE'                  # the soft backdrop needs no light sampling of its own (faster)
+    lamps = {l: l.location.copy() for l in bpy.data.collections['LD_Studio' if light == 'studio' else 'LD_Daylight'].objects if l.type == 'LIGHT'}
     cam = L.camera('action')
-    hud = Hud(cam)
     B = {m.id: (m, a, j) for m, a, j in built}
-    P = plan({k: v[0] for k, v in B.items()})
-    if limit:
-        P = [p for p in P if p[2] in limit]
-    os.makedirs(out_dir, exist_ok=True)
-    from .bake import Preview
-    fxs, current, last_png, last_key = {}, None, None, None
-    # whole clips go to one shard, so each process only builds what it needs
-    clips = sorted({p[0] for p in P}, key=lambda c: -sum(q[0] == c for q in P))
-    load = [0] * shard[1]
-    owner = {}
-    for c in clips:
-        k = int(np.argmin(load))
-        owner[c] = k
-        load[k] += len({q[4] for q in P if q[0] == c})
+    todo = sorted({(p['move'], p['on'], p['f']) for p in P})[shard[0]::shard[1]]
+    fxs, current = {}, None
     with Preview(arm) as pv:
-        for i, (clip, ch, mid, on, f) in enumerate(P):
-            if owner[clip] != shard[0] or i % step:
-                continue
-            path = os.path.join(out_dir, f'frame_{i // step:05d}.png')
-            key = (clip, f)
-            if key == last_key and last_png and os.path.exists(last_png):
-                shutil.copyfile(last_png, path)
-                continue
-            last_key, last_png = key, path
-            if os.path.exists(path) and os.path.getsize(path) > 1000:     # resume after an interruption
-                continue
+        for mid, on, f in todo:
+            path = os.path.join(folder, picture(stamp, mid, on, f))
+            if os.path.exists(path[:-3] + 'same') or os.path.exists(path) and os.path.getsize(path) > 1000:
+                continue                                         # already there from an earlier run
             m, act, J = B[mid]
             if (mid, on) != current:
                 current = (mid, on)
@@ -114,58 +115,139 @@ def render(arm, built, out_dir, engine='CYCLES', quality='draft', res=(960, 540)
                     if mid not in fxs:
                         fxs[mid] = fx.build(m, J)
                     fxs[mid].hide_render = fxs[mid].hide_viewport = False
-            fr = f or 1
-            s.frame_set(fr)
+            s.frame_set(f)
+            if on and all(o.hide_render for o in fxs[mid].objects):
+                open(path[:-3] + 'same', 'w').close()            # no effect in view yet: the plain picture does it
+                plain = path.replace(picture(stamp, mid, True, f), picture(stamp, mid, False, f))
+                if (mid, False, f) in {(p['move'], p['on'], p['f']) for p in P}:
+                    continue
+                path = plain
             # smooth follow camera and lights: average hip position over about a second
-            c = np.mean([J[int(np.clip(k, 1, m.frames)) - 1]['pelvis'] for k in range(fr - 14, fr + 15)], 0)
+            c = np.mean([J[int(np.clip(k, 1, m.frames)) - 1]['pelvis'] for k in range(f - 14, f + 15)], 0)
             az, el, d = VIEWS.get(mid, (38, 8, 5.2))
-            wide = max((c[2] - 1.02), 0)
-            L.aim(cam, (c[0] * .9, c[1] - .55, 1.02 + wide * .85), az, el, d)
-            for l in bpy.data.objects:
-                if 'reel_home' in l and l.type == 'LIGHT':
-                    l.location = Vector(l['reel_home']) + Vector((c[0], c[1], 0))
-            if f is None:
-                hud.set(big=ch, sub='V68 bending moves   30 fps')
-            else:
-                ev = [e['name'] for e in sorted(m.events, key=lambda e: e['frame']) if e['frame'] <= f <= e['frame'] + 5 and e['name'] != 'CHAIN_BLEND']
-                hud.set(title=f"{m.id.split('_')[0]}   {m.title}", state='EFFECTS ON' if on else 'EFFECTS OFF', frame=f'frame {f:02d} / {m.frames}',
-                        event=ev[-1].replace('_', ' ') if ev else '')
+            L.aim(cam, (c[0] * .9, c[1] - .55, 1.02 + max(c[2] - 1.02, 0) * .85), az, el, d)
+            for l, home in lamps.items():
+                l.location = home + Vector((c[0], c[1], 0))
             s.render.filepath = path
             bpy.ops.render.render(write_still=True)
-    return len(P) // step
 
 
-def encode(frames_dir, out, fps=30):
-    """PNG frames -> H.264 MP4, with ffmpeg if it is installed, otherwise with Blender's own encoder."""
-    n = len([f for f in os.listdir(frames_dir) if f.startswith('frame_') and f.endswith('.png')])
-    want = [f'frame_{i:05d}.png' for i in range(n)]
-    gone = [f for f in want if not os.path.exists(os.path.join(frames_dir, f))]
-    if gone or not n:
-        raise SystemExit(f'Reel is missing frames (first: {gone[0] if gone else "all"}); run the render again to fill the gaps.')
-    exe = shutil.which('ffmpeg')
-    if exe:
-        subprocess.run([exe, '-y', '-loglevel', 'error', '-framerate', str(fps), '-i', os.path.join(frames_dir, 'frame_%05d.png'),
-                        '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '19', '-preset', 'slow', '-movflags', '+faststart', out], check=True)
-        return out
+# -- titles, numbers and timeline ---------------------------------------------------------------------
+class Overlay:
+    """Text and bars in the video editor. Positions are fractions of the picture, sizes are pixels at 540 lines."""
+
+    def __init__(self, scene, res):
+        self.sc, self.res, self.u, self.n = scene, res, res[1] / 540, 0
+        ed = scene.sequence_editor_create()
+        self.strips = ed.strips if hasattr(ed, 'strips') else ed.sequences
+        fonts = bpy.utils.system_resource('DATAFILES', path='fonts')
+        self.font = {k: bpy.data.fonts.load(os.path.join(fonts, n), check_existing=True) if os.path.exists(os.path.join(fonts, n)) else None
+                     for k, n in (('text', 'Inter.woff2'), ('mono', 'DejaVuSansMono.woff2'))}
+
+    def effect(self, kind, ch, a, b):
+        self.n += 1
+        end = dict(length=b - a) if bpy.app.version >= (5, 0, 0) else dict(frame_end=b)
+        t = self.strips.new_effect(f'{kind.lower()}_{self.n}', kind, ch, frame_start=a, **end)
+        t.blend_type = 'ALPHA_OVER'
+        return t
+
+    def text(self, words, x, y, size, ch, a, b, color=WHITE, align='LEFT', font='text'):
+        t = self.effect('TEXT', ch, a, b)
+        t.text, t.font_size, t.location, t.color = words, size * self.u, (x, y), (*color, 1)
+        t.use_shadow, t.shadow_color = True, (0, 0, 0, .75)
+        if self.font[font]:
+            t.font = self.font[font]
+        for k, v in (('align_x', align), ('align_y', 'BOTTOM'), ('anchor_x', align), ('anchor_y', 'BOTTOM'), ('alignment_x', align)):
+            if hasattr(t, k):                                    # the names differ between Blender versions
+                setattr(t, k, v)
+
+    def bar(self, x0, x1, y, high, ch, a, b, color=WHITE, alpha=1.):
+        t = self.effect('COLOR', ch, a, b)
+        t.color, t.blend_alpha = color, alpha
+        t.transform.scale_x, t.transform.scale_y = x1 - x0, high * self.u / self.res[1]
+        t.transform.offset_x, t.transform.offset_y = ((x0 + x1) / 2 - .5) * self.res[0], (y - .5) * self.res[1]
+        return t
+
+
+def label(name):
+    return name.replace('_', ' ').replace('STEP L', 'LEFT STEP').replace('STEP R', 'RIGHT STEP')
+
+
+def titles(o, P, lib):
+    """All overlays for the plan."""
+    i, x0, x1, y = 0, .04, .96, .052
+    while i < len(P):
+        k = i
+        while k < len(P) and P[k]['clip'] == P[i]['clip']:
+            k += 1
+        p, a, b = P[i], i + 1, k + 1
+        m = lib[p['move']]
+        if 'title' in p:
+            o.bar(0, 1, .5, 540, 2, a, b, (0, 0, 0), .62)
+            o.text(p['chapter'], .5, .56, 20, 3, a, b, AMBER, 'CENTER')
+            o.text(p['title'], .5, .47, 40, 4, a, b, WHITE, 'CENTER')
+            o.text('V68 bending moves   /   30 frames per second', .5, .415, 15, 5, a, b, GREY, 'CENTER')
+            i = k
+            continue
+        o.text(f"{m.id.split('_')[0]}   {m.title}", x0, .895, 28, 2, a, b)
+        o.text('EFFECTS ON' if p['on'] else 'EFFECTS OFF', x0, .858, 15, 3, a, b, AMBER if p['on'] else GREY)
+        at = lambda f: x0 + (x1 - x0) * (f - 1) / max(m.frames - 1, 1)
+        o.bar(x0, x1, y, 2, 4, a, b, WHITE, .28)
+        ev = sorted((e for e in m.events if e['name'] != 'CHAIN_BLEND'), key=lambda e: e['frame'])
+        for j, e in enumerate(ev):                                # ticks: amber = effect trigger, grey = body and feet
+            o.bar(at(e['frame']) - .0011, at(e['frame']) + .0011, y, 11 if e['kind'] == 'fx' else 6, 5 + j, a, b, AMBER if e['kind'] == 'fx' else GREY, .95)
+        top = 6 + len(ev)
+        head = o.bar(0, .0045, y, 15, top, a, b, WHITE)
+        shown = last = None
+        for n in range(i, k):
+            f = P[n]['f']
+            head.transform.offset_x = (at(f) - .5) * o.res[0]
+            head.transform.keyframe_insert('offset_x', frame=n + 1)
+            now = [e for e in ev if e['frame'] <= f <= e['frame'] + 6]
+            now = now[-1] if now else None
+            if now is not shown:
+                if shown:
+                    o.text(label(shown['name']), x0, .078, 20, top + 1, since, n + 1, AMBER if shown['kind'] == 'fx' else WHITE)
+                shown, since = now, n + 1
+            if f != last:
+                e = n
+                while e < k and P[e]['f'] == f:
+                    e += 1
+                o.text(f'frame {f:02d} / {m.frames}', x1, .078, 18, top + 2, n + 1, e + 1, WHITE, 'RIGHT', 'mono')
+                last = f
+        if shown:
+            o.text(label(shown['name']), x0, .078, 20, top + 1, since, b, AMBER if shown['kind'] == 'fx' else WHITE)
+        i = k
+
+
+def encode(P, folder, stamp, lib, out, res, fps=30):
+    """Pictures + overlays -> H.264 MP4 with Blender's own encoder (nothing else needs to be installed)."""
+    names = []
+    for p in P:
+        n = picture(stamp, p['move'], p['on'], p['f'])
+        if os.path.exists(os.path.join(folder, n[:-3] + 'same')):
+            n = picture(stamp, p['move'], False, p['f'])
+        names.append(n)
+    gone = [n for n in dict.fromkeys(names) if not os.path.exists(os.path.join(folder, n))]
+    if gone or not names:
+        raise SystemExit(f'Reel is missing {len(gone)} picture(s) (first: {gone[0] if gone else "all"}); run the same command again to fill the gaps.')
     sc = bpy.data.scenes.new('LD_Encode')
-    im = bpy.data.images.load(os.path.join(frames_dir, want[0]))
-    sc.render.resolution_x, sc.render.resolution_y = im.size
-    sc.render.fps, sc.frame_start, sc.frame_end = fps, 1, n
+    r = sc.render
+    r.resolution_x, r.resolution_y, r.resolution_percentage, r.fps = res[0], res[1], 100, fps
+    sc.frame_start, sc.frame_end = 1, len(P)
     sc.view_settings.view_transform = 'Standard'
-    ed = sc.sequence_editor_create()
-    strips = ed.strips if hasattr(ed, 'strips') else ed.sequences
-    st = strips.new_image('reel', os.path.join(frames_dir, want[0]), channel=1, frame_start=1)
-    for f in want[1:]:
-        st.elements.append(f)
-    ims = sc.render.image_settings
+    o = Overlay(sc, res)
+    st = o.strips.new_image('pictures', os.path.join(folder, names[0]), channel=1, frame_start=1)
+    for n in names[1:]:
+        st.elements.append(n)
+    titles(o, P, lib)
+    ims = r.image_settings
     if hasattr(ims, 'media_type'):
         ims.media_type = 'VIDEO'
     ims.file_format = 'FFMPEG'
-    ff = sc.render.ffmpeg
-    ff.format, ff.codec, ff.constant_rate_factor, ff.gopsize = 'MPEG4', 'H264', 'HIGH', 15
-    sc.render.filepath = out
-    sc.render.use_file_extension = False
-    with bpy.context.temp_override(scene=sc):
-        bpy.ops.render.render(animation=True, scene=sc.name)
+    ff = r.ffmpeg
+    ff.format, ff.codec, ff.constant_rate_factor, ff.ffmpeg_preset, ff.gopsize, ff.audio_codec = 'MPEG4', 'H264', 'HIGH', 'GOOD', 15, 'NONE'
+    r.filepath, r.use_file_extension = out, False
+    bpy.ops.render.render(animation=True, scene=sc.name)
     bpy.data.scenes.remove(sc)
     return out

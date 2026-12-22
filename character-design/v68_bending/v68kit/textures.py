@@ -3,6 +3,7 @@
   skin_micro   3 cm tile    pores ~0.55 mm apart, fine crossing lines   (normal, roughness)
   weave        6 cm tile    2/1 twill, 16 threads per cm, near-black    (colour, normal, ORM)
   matte        6 cm tile    plain weave underlayer                      (colour, normal, ORM)
+  folds        60 cm tile   creases, faded crowns and dust in the cloth (normal, wear factor: mid grey = unchanged)
   leather      12 cm tile   grain and creases                           (colour, normal, ORM)
   strap        12 cm long, full strap width, two stitch rows            (colour, normal, ORM)
   iris         eye map: sclera, veins, limbal ring, iris fibres, pupil  (colour, normal, roughness)
@@ -13,7 +14,7 @@ import struct
 import zlib
 import numpy as np
 
-SIZES = dict(skin_micro=.03, weave=.06, matte=.06, leather=.12, strap=.12)     # metres per tile
+SIZES = dict(skin_micro=.03, weave=.06, matte=.06, folds=.60, leather=.12, strap=.12)     # metres per tile
 
 
 def png(path, a):
@@ -23,9 +24,10 @@ def png(path, a):
     h, w, c = a.shape
     raw = np.hstack([np.zeros((h, 1), np.uint8), a.reshape(h, -1)]).tobytes()
     ch = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
-    with open(path, 'wb') as f:
+    with open(path + '.part', 'wb') as f:                                # finished files only: another process may be reading
         f.write(b'\x89PNG\r\n\x1a\n' + ch(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, {1: 0, 3: 2, 4: 6}[c], 0, 0, 0)) +
                 ch(b'IDAT', zlib.compress(raw, 6)) + ch(b'IEND', b''))
+    os.replace(path + '.part', path)
     return path
 
 
@@ -86,7 +88,7 @@ def skin_micro(d, n=1024):
     pore = -np.exp(-(d1 / .22) ** 2)
     lines = -np.exp(-((d2 - d1) / .13) ** 2)                              # fine polygonal furrows between pores
     big = noise(n, 14, 40, 5)
-    h = pore * 24e-6 + lines * 13e-6 + big * 7e-6 + noise(n, 120, 260, 6) * 3e-6
+    h = pore * 26e-6 + lines * 14e-6 + big * 15e-6 + noise(n, 120, 260, 6) * 3e-6
     png(os.path.join(d, 'skin_micro_normal.png'), normal(h, T))
     png(os.path.join(d, 'skin_micro_rough.png'), np.clip(.5 + .16 * lines + .22 * pore + .10 * big, 0, 1))
 
@@ -117,6 +119,35 @@ def cloth(d, name, twill, base, warm, seed, threads=96, n=1024):
     ao = .55 + .45 * smooth(.0, .8, h)
     rough = np.clip(.86 - .10 * worn + .05 * fibre, 0, 1)
     png(os.path.join(d, name + '_orm.png'), np.stack([ao, rough, np.zeros_like(ao)], -1))
+
+
+def shifted(a, dx, dy):
+    """Tiling bilinear lookup of image a at positions moved by dx, dy pixels."""
+    n = a.shape[0]
+    y, x = np.mgrid[0:n, 0:n]
+    x, y = x + dx, y + dy
+    ix, iy = np.floor(x).astype(int), np.floor(y).astype(int)
+    u, v = x - ix, y - iy
+    p = lambda i, j: a[(iy + j) % n, (ix + i) % n]
+    return (p(0, 0) * (1 - u) + p(1, 0) * u) * (1 - v) + (p(0, 1) * (1 - u) + p(1, 1) * u) * v
+
+
+def folds(d, n=1024):
+    """What years on the road do to cloth: creases that run together and fade out, worn crowns, dust in the valleys."""
+    T = SIZES['folds']
+    wx, wy = noise(n, 2, 6, 51) * n * .035, noise(n, 2, 6, 52) * n * .035
+    h = noise(n, 2, 5, 53) * 2.2e-3
+    crown = np.zeros((n, n))
+    for lo, hi, st, seed, depth, thin in ((3, 7, (1, 2.4), 54, 2.6e-3, .30), (3, 7, (2.2, 1), 55, 1.7e-3, .30), (8, 18, (1, 1.8), 56, .9e-3, .26), (8, 18, (1.8, 1), 57, .7e-3, .26)):
+        a = shifted(noise(n, lo, hi, seed, st), wx, wy)
+        r = np.exp(-(a / thin) ** 2) * smooth(-.25, .55, shifted(noise(n, 2, 6, seed + 20), wy, wx))
+        h += r * depth
+        crown = np.maximum(crown, r * (depth / 2.6e-3) ** .5)
+    h += noise(n, 30, 90, 60) * .10e-3
+    patch = noise(n, 1.5, 5, 61)
+    wear = .5 + .17 * crown + .17 * smooth(.0, .9, patch) - .10 * smooth(.0, .9, -patch) + .05 * noise(n, 40, 140, 62)
+    png(os.path.join(d, 'folds_normal.png'), normal(h, T))
+    png(os.path.join(d, 'folds_wear.png'), np.clip(wear, 0, 1))
 
 
 def grain(n, T, seed):
@@ -221,13 +252,14 @@ def hair_card(d, n=512):
 def generate(d, force=False):
     os.makedirs(d, exist_ok=True)
     mark = os.path.join(d, '.version')
-    if not force and os.path.exists(mark) and open(mark).read() == '5':
+    if not force and os.path.exists(mark) and open(mark).read() == '6':
         return d
     skin_micro(d)
     cloth(d, 'weave', True, (.0130, .0125, .0132), (.046, .040, .034), 31)
     cloth(d, 'matte', False, (.016, .0140, .0125), (.030, .026, .021), 41, threads=60)
+    folds(d)
     leather(d)
     iris(d)
     hair_card(d)
-    open(mark, 'w').write('5')
+    open(mark, 'w').write('6')
     return d

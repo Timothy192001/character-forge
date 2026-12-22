@@ -50,19 +50,20 @@ def lamp(col, name, kind, at, to, power, k, size=1., size_y=None):
     return o
 
 
-def ground(col, name, color, rough, size=60):
+def ground(col, name, color, rough, haze, fade, size=120):
+    """Round floor that melts into the backdrop with distance (haze = backdrop colour, fade = from / to in metres)."""
+    n = 96
+    ring = [(np.cos(a) * size, np.sin(a) * size, 0) for a in np.linspace(0, 2 * np.pi, n, endpoint=False)]
     me = bpy.data.meshes.new(name)
-    s = size / 2
-    me.from_pydata([(-s, -s, 0), (s, -s, 0), (s, s, 0), (-s, s, 0)], [], [(0, 1, 2, 3)])
+    me.from_pydata([(0, 0, 0), *[tuple(map(float, v)) for v in ring]], [], [(0, i + 1, (i + 1) % n + 1) for i in range(n)])
     o = bpy.data.objects.new(name, me)
     m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
     m.use_nodes = True
     t = m.node_tree
-    b = t.nodes['Principled BSDF']
+    t.nodes.clear()
+    new = lambda kind: t.nodes.new('ShaderNode' + kind)
+    b, nz, rp, tc = new('BsdfPrincipled'), new('TexNoise'), new('ValToRGB'), new('TexCoord')
     b.inputs['Roughness'].default_value = rough
-    for n in [n for n in t.nodes if n.type in ('TEX_NOISE', 'VALTORGB', 'TEX_COORD')]:
-        t.nodes.remove(n)
-    nz, rp, tc = t.nodes.new('ShaderNodeTexNoise'), t.nodes.new('ShaderNodeValToRGB'), t.nodes.new('ShaderNodeTexCoord')
     nz.inputs['Scale'].default_value, nz.inputs['Detail'].default_value = 1.4, 9
     rp.color_ramp.elements[0].position, rp.color_ramp.elements[1].position = .35, .68
     rp.color_ramp.elements[0].color = (*[c * .72 for c in color], 1)
@@ -70,9 +71,24 @@ def ground(col, name, color, rough, size=60):
     t.links.new(tc.outputs['Object'], nz.inputs['Vector'])
     t.links.new(nz.outputs[0], rp.inputs[0])
     t.links.new(rp.outputs[0], b.inputs['Base Color'])
+    far, ln, mr, mix, out = new('Emission'), new('VectorMath'), new('MapRange'), new('MixShader'), new('OutputMaterial')
+    far.inputs['Color'].default_value, ln.operation, mr.interpolation_type = (*haze, 1), 'LENGTH', 'SMOOTHERSTEP'
+    mr.inputs['From Min'].default_value, mr.inputs['From Max'].default_value = fade
+    t.links.new(tc.outputs['Object'], ln.inputs[0])
+    t.links.new(ln.outputs['Value'], mr.inputs['Value'])
+    t.links.new(mr.outputs[0], mix.inputs[0])
+    t.links.new(b.outputs[0], mix.inputs[1])
+    t.links.new(far.outputs[0], mix.inputs[2])
+    t.links.new(mix.outputs[0], out.inputs[0])
+    if hasattr(m, 'cycles') and hasattr(m.cycles, 'emission_sampling'):
+        m.cycles.emission_sampling = 'NONE'                               # backdrop colour only, not a lamp
     me.materials.append(m)
     col.objects.link(o)
     return o
+
+
+HORIZON = dict(studio=(.018, .019, .022), daylight=(.70, .76, .82))
+SKY = dict(studio=1., daylight=.525)
 
 
 def world(kind):
@@ -88,15 +104,14 @@ def world(kind):
     t.links.new(rp.outputs[0], bg.inputs[0])
     e = rp.color_ramp.elements
     if kind == 'studio':
-        e[0].position, e[0].color = 0., (.018, .019, .022, 1)
+        e[0].position, e[0].color = 0., (*HORIZON[kind], 1)
         e[1].position, e[1].color = .8, (.040, .044, .052, 1)
-        bg.inputs[1].default_value = 1.
     else:                                                                 # simple clear sky, identical in every engine and version
-        e[0].position, e[0].color = 0., (.70, .76, .82, 1)
+        e[0].position, e[0].color = 0., (*HORIZON[kind], 1)
         e[1].position, e[1].color = .75, (.13, .27, .62, 1)
         m = e.new(.16)
         m.color = (.46, .60, .80, 1)
-        bg.inputs[1].default_value = 0.525
+    bg.inputs[1].default_value = SKY[kind]
     return w
 
 
@@ -114,11 +129,11 @@ def rig(kind, center=(0, 0, 0)):
         lamp(col, 'LD_Fill', 'AREA', at(-3.4, -2.4, 1.7), aim, 31, 6000, 2.4, 2.4)
         lamp(col, 'LD_Rim_L', 'AREA', at(2.1, 2.9, 2.7), at(0, 0, 1.3), 200, 7200, .5, 1.8)
         lamp(col, 'LD_Rim_R', 'AREA', at(-2.5, 2.5, 2.3), at(0, 0, 1.3), 150, 6500, .5, 1.8)
-        ground(col, 'LD_StudioFloor', (.050, .049, .048), .62)
+        ground(col, 'LD_StudioFloor', (.050, .049, .048), .62, HORIZON[kind], (5, 22))
     elif kind == 'daylight':
         col = collection('LD_Daylight')
         lamp(col, 'LD_Sun', 'SUN', at(3.2, -3.4, 5.4), at(0, 0, 0), 2.53, 4900, .53)
-        ground(col, 'LD_EarthGround', (.20, .155, .110), .95)
+        ground(col, 'LD_EarthGround', (.20, .155, .110), .95, [c * SKY[kind] for c in HORIZON[kind]], (14, 95))
     else:
         raise ValueError(kind)
     bpy.context.scene.world = world(kind)

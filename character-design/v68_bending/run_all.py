@@ -5,11 +5,11 @@
   blender -b -P run_all.py -- --stand-in                   without the V68 file
 
 Writes <out>/qa_report.md, qa_report.json, metadata/, V68_bending_working.blend and V68_bending_reel.mp4.
-Exit code 0 = all checks passed. Run it again after an interruption and the reel continues where it stopped.
+Exit code 0 = all checks passed. Run it again after an interruption and the reel continues where it stopped; after a
+change to one move, only the pictures of that move are rendered again.
 """
 import json
 import os
-import shutil
 import subprocess
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -27,10 +27,10 @@ def main():
     p.add_argument('--quality', choices=('draft', 'preview', 'final'), default='draft')
     p.add_argument('--res', default='960x540')
     p.add_argument('--rig', choices=('studio', 'daylight'), default='studio')
-    p.add_argument('--jobs', type=int, default=1, help='render processes side by side (2 suits 4 or more processor cores)')
+    p.add_argument('--jobs', type=int, default=0, help='render processes side by side (default: 1 with a graphics card, else half the processor cores, at most 4)')
     p.add_argument('--step', type=int, default=1, help='render every Nth frame, for a quick look')
     p.add_argument('--moves', nargs='*', help='only these move ids in the reel')
-    p.add_argument('--fresh', action='store_true', help='throw away reel frames from an earlier run')
+    p.add_argument('--fresh', action='store_true', help='render every reel picture again')
     p.add_argument('--shard', help=argparse_hidden())
     a = kitcli.args(p)
     if a.shard:
@@ -38,7 +38,7 @@ def main():
     arm = kitcli.open_rig(a)
     import bpy
     import numpy as np
-    from v68kit import bake, contract, lookdev, qa, reel
+    from v68kit import bake, contract, lighting, lookdev, qa, reel
     meta = os.path.join(a.out, 'metadata')
     before = contract.fingerprint(arm)
     print('Building actions')
@@ -62,14 +62,14 @@ def main():
     np.savez_compressed(os.path.join(a.out, 'joints.npz'), **{m.id: np.array([[j[b] for b in contract.BONES] for j in J]) for m, _, J in built})
     kitcli.save(work, a)
     frames = os.path.join(a.out, 'reel_frames')
-    # frames can only be reused by the same animation, code and settings
-    stamp = json.dumps([a.engine, a.quality, a.res, a.rig, a.step, a.moves, a.stand_in, a.lookdev, a.map, source_hash()])
-    mark = os.path.join(frames, 'settings.json')
-    if os.path.isdir(frames) and (a.fresh or not os.path.exists(mark) or open(mark).read() != stamp):
-        shutil.rmtree(frames)
     os.makedirs(frames, exist_ok=True)
-    with open(mark, 'w') as f:
-        f.write(stamp)
+    src = a.stand_in or [bpy.data.filepath, os.path.getsize(bpy.data.filepath), int(os.path.getmtime(bpy.data.filepath))]
+    stamp = reel.stamps(built, [a.engine, a.quality, a.res, a.rig, a.lookdev, a.map, src, bpy.app.version_string])
+    reel.prune(frames, {} if a.fresh else stamp)
+    with open(os.path.join(a.out, 'reel_plan.json'), 'w') as f:
+        json.dump(stamp, f, indent=1)
+    if not a.jobs:
+        a.jobs = 1 if a.engine == 'eevee' or lighting.use_gpu() else min(4, max(1, (os.cpu_count() or 2) // 2))
     here = os.path.abspath(__file__)
     exe = bpy.app.binary_path
     base = [exe, '-b', work, '--python-exit-code', '1', '-P', here, '--'] if exe else [sys.executable, here, '--blend', work]
@@ -81,7 +81,8 @@ def main():
     bad = [i for i, q in enumerate(ps) if q.wait()]
     if bad:
         raise SystemExit('A render process stopped early; see ' + ', '.join(f'reel_{i}.log' for i in bad) + '. Running again continues from there.')
-    out = reel.encode(frames, os.path.join(a.out, 'V68_bending_reel.mp4'), max(1, round(30 / a.step)))
+    lib = {m.id: m for m, _, _ in built}
+    out = reel.encode(reel.plan(lib, a.moves, a.step), frames, stamp, lib, os.path.join(a.out, 'V68_bending_reel.mp4'), size(a), max(1, round(30 / a.step)))
     print('Reel', out)
     return 0 if rep['passed'] else 1
 
@@ -91,14 +92,8 @@ def argparse_hidden():
     return argparse.SUPPRESS
 
 
-def source_hash():
-    import hashlib
-    h = hashlib.sha256()
-    d = os.path.join(kitcli.HERE, 'v68kit')
-    for n in sorted(os.listdir(d)):
-        if n.endswith('.py'):
-            h.update(open(os.path.join(d, n), 'rb').read())
-    return h.hexdigest()[:16]
+def size(a):
+    return tuple(int(v) for v in a.res.lower().split('x'))
 
 
 def shard(a):
@@ -111,10 +106,12 @@ def shard(a):
     built = [(m, bpy.data.actions[m.action], [dict(zip(contract.BONES, f)) for f in J[m.id]]) for m in moves.library()]
     if a.engine == 'cycles':
         lighting.use_gpu()
+    with open(os.path.join(a.out, 'reel_plan.json')) as f:
+        stamp = json.load(f)
     i, n = map(int, a.shard.split('/'))
     threads = 0 if n == 1 else max(1, (os.cpu_count() or 4) // n)
-    reel.render(arm, built, os.path.join(a.out, 'reel_frames'), a.engine.upper(), a.quality,
-                tuple(int(v) for v in a.res.split('x')), (i, n), a.step, threads, a.rig, a.moves)
+    reel.render(arm, built, os.path.join(a.out, 'reel_frames'), reel.plan({m.id: m for m, _, _ in built}, a.moves, a.step), stamp,
+                a.engine.upper(), a.quality, size(a), (i, n), threads, a.rig)
     return 0
 
 
