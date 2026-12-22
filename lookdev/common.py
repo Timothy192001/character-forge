@@ -18,6 +18,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.interpolate import poly_3d_calc
 from mathutils.kdtree import KDTree
 
 PREFIX = 'LDK_'
@@ -190,6 +191,7 @@ def landmarks(ch):
         skip.setdefault(o.name, set()).update(p.index for p in o.data.polygons if p.vertices[0] in s)
     L['eye_faces'] = skip
     tree = L['tree'] = ch.bvh([ch.body], skip)
+    L['tree_faces'] = [p.index for p in ch.body.data.polygons if p.index not in skip.get(ch.body.name, ())]
 
     def front(x, z):
         h = tree.ray_cast(Vector((x, -.6, z)), Vector((0, 1, 0)))[0]
@@ -312,12 +314,109 @@ def _nearest(ch, src, anchors, k, subset=None):
     return out
 
 
-def follow(ch, obj, anchors, src=None, k=4, subset=None, keys=True, rigid=None):
+def _under(ch, anchors):
+    """The spot of the Body's skin under each anchor: (positions, its polygon's corners and their exact shares)."""
+    L, P, me = landmarks(ch), ch.rest(ch.body), ch.body.data
+    at, near = np.empty((len(anchors), 3)), []
+    for u, a in enumerate(anchors):
+        p, _, f, _ = L['tree'].find_nearest(Vector(a))
+        ids = list(me.polygons[L['tree_faces'][f]].vertices)
+        near.append((ids, poly_3d_calc([Vector(P[j]) for j in ids], p)))
+        at[u] = p
+    k = max(len(i) for i, _ in near)
+    return at, [(i + i[:1] * (k - len(i)), np.array(list(w) + [0.] * (k - len(i)))) for i, w in near]
+
+
+def _patches(ch, at, near, count=16):
+    """The skin points round each spot (indices, weights) that show how the skin there turns when a face moves."""
+    me, P = ch.body.data, ch.rest(ch.body)
+    N = np.empty(len(me.vertices) * 3, np.float32)
+    me.vertices.foreach_get('normal', N)
+    N = N.reshape(-1, 3)
+    skin = np.setdiff1d(np.arange(len(P)), [i for o, ids in landmarks(ch)['eye_src'] if o == ch.body for i in ids])
+    kd = KDTree(len(skin))
+    for i in skin:
+        kd.insert(P[i], int(i))
+    kd.balance()
+    ids, w = np.zeros((len(at), count), int), np.zeros((len(at), count))
+    for u, (p, (corner, share)) in enumerate(zip(at, near)):
+        hit = kd.find_n(Vector(p), count * 2)
+        n = sum(N[i] * x for i, x in zip(corner, share))
+        hit = [h for h in hit if N[h[1]].dot(n) > .3 * np.linalg.norm(n)][:count] or hit[:count]   # not the other lid
+        d = np.array([h[2] for h in hit])
+        ids[u, :len(hit)], w[u, :len(hit)] = [h[1] for h in hit], np.exp(-(d / max(d.mean(), 1e-6)) ** 2)
+    return ids, w / w.sum(1, keepdims=True)
+
+
+def _turns(P, moved, ids, w):
+    """The rotation of every patch between two shapes of the skin (N x 3 x 3)."""
+    a, b = P[ids], moved[ids]
+    a, b = a - (a * w[..., None]).sum(1, keepdims=True), b - (b * w[..., None]).sum(1, keepdims=True)
+    u, _, vt = np.linalg.svd(np.einsum('nki,nkj,nk->nij', a, b, w))
+    flip = np.sign(np.linalg.det(np.einsum('nji,nkj->nik', vt, u)))
+    vt[:, 2] *= np.where(flip == 0, 1, flip)[:, None]
+    return np.einsum('nji,nkj->nik', vt, u)
+
+
+def _swing(at, move, centre, share=1.):
+    """The rotation round `centre` that carries each spot to its new place, or `share` times as far (N x 3 x 3)."""
+    a, b = at - centre, at + move - centre
+    a, b = (v / np.linalg.norm(v, axis=1, keepdims=True) for v in (a, b))
+    x = np.cross(a, b)
+    s = np.linalg.norm(x, axis=1)
+    x, t = x / np.maximum(s, 1e-12)[:, None], np.arctan2(s, (a * b).sum(1)) * share
+    K = np.zeros((len(a), 3, 3))
+    K[:, 0, 1], K[:, 0, 2], K[:, 1, 2] = -x[:, 2], x[:, 1], -x[:, 0]
+    K -= K.transpose(0, 2, 1)
+    return np.eye(3) + np.sin(t)[:, None, None] * K + (1 - np.cos(t))[:, None, None] * K @ K
+
+
+def key_deltas(ch, src):
+    """Yields (shape key, how far it moves every vertex of `src`, in rig space) for each key in use."""
+    sk = src.data.shape_keys
+    if not sk:
+        return
+    n, rot = len(src.data.vertices), np.array(ch.to_rig(src))[:3, :3]
+    buf, ref = np.empty(n * 3, np.float32), np.empty(n * 3, np.float32)
+    for kb in sk.key_blocks:
+        if kb != sk.reference_key and not kb.mute:
+            kb.data.foreach_get('co', buf)
+            kb.relative_key.data.foreach_get('co', ref)
+            yield kb, (buf - ref).reshape(-1, 3).astype(float) @ rot.T
+
+
+def driven_key(obj, kb, co, halfway=False):
+    """Set the shape key on `obj` that copies the slider of `kb`, the original character's key.
+    halfway: a second key for the same slider, strongest at 0.5 and gone at 0 and 1, because lids move in an arc."""
+    if not obj.data.shape_keys:
+        obj.shape_key_add(name='Basis', from_mix=False)
+    name = kb.name + (' halfway' if halfway else '')
+    nk = obj.data.shape_keys.key_blocks.get(name)
+    if not nk:
+        nk = obj.shape_key_add(name=name, from_mix=False)
+        nk.slider_min, nk.slider_max = kb.slider_min, kb.slider_max
+        dr = nk.driver_add('value').driver
+        dr.type = 'SCRIPTED' if halfway else 'SUM'
+        var = dr.variables.new()
+        var.name, var.type = 'v', 'SINGLE_PROP'
+        t = var.targets[0]
+        t.id_type, t.id = 'KEY', kb.id_data
+        t.data_path = f'key_blocks["{bpy.utils.escape_identifier(kb.name)}"].value'
+        if halfway:
+            dr.expression = '4 * v * (1 - v)'                       # simple enough to run without allowing scripts
+    nk.data.foreach_set('co', np.asarray(co, np.float32).ravel())
+    return nk
+
+
+def follow(ch, obj, anchors, src=None, k=4, subset=None, keys=True, rigid=None, skin=False, turn=True):
     """Make a kit mesh move exactly like the skin it sits on.
 
     anchors: one rest position per vertex (all vertices of a hair share its root, so hairs stay straight).
     Copies blended bone weights, and mirrors any shape key that moves those spots (brow raise, blink, gaze...)
     with a driver that reads the original key. rigid=(point indices) fits a rotation instead: used for eyeballs.
+    skin=True, for things on the face: uses the exact spot of the Body under each anchor instead of its nearest points
+    (a 0.6 mm hair would otherwise sink or float), and turns each hair with the skin it grows from. turn=False: only
+    shift it. turn=(centre, share): swing it round a point, as eyelids do round the eyeball.
     """
     src = src or ch.body
     anchors = np.asarray(anchors, float)
@@ -327,7 +426,7 @@ def follow(ch, obj, anchors, src=None, k=4, subset=None, keys=True, rigid=None):
         eyes = [i for o, i in ch._cache['landmarks']['eye_src'] if o == src]
         if eyes:                                                    # lids, not the eyeballs behind them, carry the hairs
             subset = np.setdiff1d(np.arange(len(src.data.vertices)), np.concatenate(eyes))
-    near = _nearest(ch, src, uniq, k, subset)
+    at, near = _under(ch, uniq) if skin else (uniq, _nearest(ch, src, uniq, k, subset))
     if not _deformed_by(src, ch.arm):                              # a rigid source object: ride on it instead
         m = ch.to_rig(src)
         obj.parent, obj.matrix_parent_inverse = src, m.inverted()
@@ -352,49 +451,35 @@ def follow(ch, obj, anchors, src=None, k=4, subset=None, keys=True, rigid=None):
                 (obj.vertex_groups.get(n) or obj.vertex_groups.new(name=n)).add(members[u], x, 'REPLACE')
         if not any(m.type == 'ARMATURE' for m in obj.modifiers):
             obj.modifiers.new('Armature', 'ARMATURE').object = ch.arm
-    sk = src.data.shape_keys
-    if not (keys and sk):
+    if not (keys and src.data.shape_keys):
         return obj
-    rot = np.array(ch.to_rig(src))[:3, :3]
     V = np.empty(len(obj.data.vertices) * 3, np.float32)
     obj.data.vertices.foreach_get('co', V)
     V = V.reshape(-1, 3).astype(float)
-    n = len(src.data.vertices)
-    buf, ref = np.empty(n * 3, np.float32), np.empty(n * 3, np.float32)
+    P = ch.rest(src)
     ids = np.array([i for i, _ in near])
     w = np.array([x for _, x in near])[..., None]
-    made = 0
-    for kb in sk.key_blocks:
-        if kb == sk.reference_key or kb.mute:
-            continue
-        kb.data.foreach_get('co', buf)
-        kb.relative_key.data.foreach_get('co', ref)
-        d = (buf - ref).reshape(-1, 3).astype(float) @ rot.T
+    patch, made = None, 0
+    for kb, d in key_deltas(ch, src):
         if rigid is not None:
-            a = ch.rest(src)[rigid]
+            a = P[rigid]
             b = a + d[rigid]
             if np.abs(d[rigid]).max() < 5e-5:
                 continue
-            ca, cb = a.mean(0), b.mean(0)
-            u, _, vt = np.linalg.svd((a - ca).T @ (b - cb))
-            R = vt.T @ np.diag((1, 1, np.sign(np.linalg.det(vt.T @ u.T)))) @ u.T
-            delta = (V - ca) @ R.T + cb - V
+            R = _turns(P, P + d, np.asarray(rigid)[None], np.full((1, len(a)), 1 / len(a)))[0]
+            delta = (V - a.mean(0)) @ R.T + b.mean(0) - V
         else:
-            delta = (d[ids] * w).sum(1)[inv]
-            if np.abs(delta).max() < 5e-5:
+            move = (d[ids] * w).sum(1)
+            if np.abs(move).max() < 5e-5:
                 continue
-        if not obj.data.shape_keys:
-            obj.shape_key_add(name='Basis', from_mix=False)
-        nk = obj.shape_key_add(name=kb.name, from_mix=False)
-        nk.slider_min, nk.slider_max = kb.slider_min, kb.slider_max
-        nk.data.foreach_set('co', (V + delta).astype(np.float32).ravel())
-        dr = nk.driver_add('value').driver
-        dr.type = 'SUM'
-        var = dr.variables.new()
-        var.type = 'SINGLE_PROP'
-        t = var.targets[0]
-        t.id_type, t.id = 'KEY', sk
-        t.data_path = f'key_blocks["{bpy.utils.escape_identifier(kb.name)}"].value'
+            delta = move[inv]
+            if skin and turn:
+                if turn is True:
+                    patch = patch or _patches(ch, at, near)
+                R = _turns(P, P + d, *patch) if patch else _swing(at, move, *turn)
+                arm_ = V - at[inv]
+                delta = delta + np.einsum('nij,nj->ni', R[inv], arm_) - arm_
+        driven_key(obj, kb, V + delta)
         made += 1
     if made:
         log(f'{obj.name}: follows {made} expression / gaze shape keys of {src.name}')
@@ -446,8 +531,46 @@ def assign_faces(obj, faces, mat):
     obj.material_slots[idx].material = mat
 
 
+SCENE_KEEP = ('render.engine', 'render.resolution_x', 'render.resolution_y', 'render.resolution_percentage', 'render.fps',
+              'render.fps_base', 'render.film_transparent', 'render.use_compositing', 'render.use_sequencer', 'render.use_border',
+              'render.use_simplify', 'render.filepath', 'view_settings.view_transform', 'view_settings.look',
+              'view_settings.exposure', 'view_settings.gamma')
+
+
+def remember_scene():
+    """Note the scene's own camera, world and main render settings before the kit changes them, so revert() can put them
+    back. Called again it does nothing."""
+    sc = bpy.context.scene
+    if 'ldk_scene' not in sc:
+        keep = {k: getattr(getattr(sc, k.split('.')[0]), k.split('.')[1]) for k in SCENE_KEEP}
+        own = lambda d: d.name if d and not d.name.startswith(PREFIX) else None
+        sc['ldk_scene'] = json.dumps(dict(keep, world=own(sc.world), camera=own(sc.camera)))
+
+
+def _restore_scene():
+    for sc in bpy.data.scenes:
+        if 'ldk_scene' in sc:
+            keep = json.loads(sc['ldk_scene'])
+            sc.world = bpy.data.worlds.get(keep.pop('world') or '')
+            sc.camera = bpy.data.objects.get(keep.pop('camera') or '')
+            for k, v in keep.items():
+                try:
+                    setattr(getattr(sc, k.split('.')[0]), k.split('.')[1], v)
+                except TypeError:                                   # e.g. a look that this Blender does not have
+                    pass
+            del sc['ldk_scene']
+
+
+def made_by_kit():
+    """Everything in the file whose name starts with LDK_, of any type: [(type, datablock)]."""
+    skip = ('screens', 'window_managers', 'workspaces', 'libraries')
+    return [(p.identifier, d) for p in bpy.data.bl_rna.properties if p.type == 'COLLECTION' and p.identifier not in skip
+            for d in getattr(bpy.data, p.identifier) if d.name.startswith(PREFIX)]
+
+
 def revert():
-    """Remove everything the kit added and restore every original material."""
+    """Remove everything the kit added, restore every original material, and give the scene its own camera, world and
+    render settings back."""
     for o in list(bpy.data.objects):
         if o.type != 'MESH' or o.name.startswith(PREFIX):
             continue
@@ -470,16 +593,17 @@ def revert():
             del o['ldk_slots']
         for a in [a.name for a in o.data.attributes if a.name.startswith(PREFIX)]:
             o.data.attributes.remove(o.data.attributes[a])
-    objs = [o for o in bpy.data.objects if o.name.startswith(PREFIX)]
-    bpy.data.batch_remove(objs)
-    for coll in (bpy.data.collections, bpy.data.meshes, bpy.data.hair_curves, bpy.data.materials, bpy.data.lights,
-                 bpy.data.cameras, bpy.data.node_groups, bpy.data.worlds, bpy.data.actions):
-        bpy.data.batch_remove([d for d in coll if d.name.startswith(PREFIX)])
+    _restore_scene()
+    bpy.data.batch_remove([o for o in bpy.data.objects if o.name.startswith(PREFIX)])
+    for sc in [x for x in bpy.data.scenes if x.name.startswith(PREFIX)]:
+        if len(bpy.data.scenes) > 1:
+            bpy.data.scenes.remove(sc)
+    bpy.data.batch_remove([d for kind, d in made_by_kit() if kind != 'scenes'])
     log('reverted: kit objects removed, original materials restored')
 
 
 def fingerprint(ch):
-    """Hashes of what must never change: Body shape, UVs, weights, shape keys, bones, and every action."""
+    """Hashes of what must never change: Body shape, UVs, weights, shape keys, bones, set-up and every action."""
     def h(*parts):
         m = hashlib.sha256()
         for p in parts:
@@ -494,7 +618,12 @@ def fingerprint(ch):
                        for b in ch.arm.data.bones])}
     for o in [ch.body] + ch.garments + ch.extras:
         me = o.data
-        out['shape:' + o.name] = h(grab(me.vertices, 'co', 3))
+        loops = np.empty(len(me.loops), np.int32)
+        me.loops.foreach_get('vertex_index', loops)
+        out['shape:' + o.name] = h(grab(me.vertices, 'co', 3), loops)
+        place = () if o.animation_data else (o.matrix_basis, o.matrix_parent_inverse)
+        out['setup:' + o.name] = h([round(x, 6) for m in place for r in m for x in r], o.parent.name if o.parent else '',
+                                   [(m.name, m.type, m.show_render) for m in o.modifiers], [g.name for g in o.vertex_groups])
         out['uv:' + o.name] = h(*[grab(u.data, 'uv', 2) for u in me.uv_layers])
         out['weights:' + o.name] = h([(g.group, round(g.weight, 6)) for v in me.vertices for g in v.groups])
         out['keys:' + o.name] = h(*[x for k in (me.shape_keys.key_blocks if me.shape_keys else [])
@@ -508,7 +637,7 @@ def fingerprint(ch):
 
 def compare(before, after):
     bad = sorted(k for k in before if after.get(k) != before[k]) + sorted(set(after) - set(before))
-    log('safety check:', f'{len(before)} items unchanged (bones, shape, UVs, weights, shape keys, actions)' if not bad
+    log('safety check:', f'{len(before)} items unchanged (bones, shape, UVs, weights, shape keys, set-up, actions)' if not bad
         else 'CHANGED ' + ', '.join(bad))
     return bad
 
