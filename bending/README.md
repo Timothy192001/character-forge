@@ -105,6 +105,7 @@ every move on every fighter, on the finished files:
 | --- | --- |
 | A standing foot slides | at most 20 mm |
 | A foot goes under the floor | at most 5 mm |
+| The hem of a robe in the deepest stances | at most 60 mm into the floor (a cloth would lie on the ground there) |
 | An arm goes into the body | not at all (3 mm of measuring blur) |
 | Body showing through the robe | at most 10 mm at a clearly visible place |
 | The face | never covered by hood, collar or hair |

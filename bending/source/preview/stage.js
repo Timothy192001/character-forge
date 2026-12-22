@@ -50,7 +50,10 @@ window.shoot = async (c) => {
   scene.add(floor)
   const grid = new T.GridHelper(60, 120, 0x55585c, 0x6c6f73)
   grid.position.y = .001
-  scene.add(grid)
+  if (c.plain) { // nothing but the fighter: the floor fades into the backdrop
+    scene.background = new T.Color(0x8d8a84)
+    scene.fog = new T.Fog(0x8d8a84, 6, 13)
+  } else scene.add(grid)
   const clay = new T.MeshStandardMaterial({ color: 0xb9a48f, roughness: .8, side: T.DoubleSide })
   model.traverse((o) => {
     if (!o.isMesh) return
@@ -126,6 +129,11 @@ window.shoot = async (c) => {
       if (what === 'hands') target.copy(at('hand_l').add(at('hand_r')).multiplyScalar(.5))
       if (/^middle/.test(what)) target.copy(at(what))
       if (what === 'feet') { target.copy(at('foot_l').add(at('foot_r')).multiplyScalar(.5)); target.y += .1 }
+      if (c.fit) { // the body in the middle of the picture, as large as fits
+        const box = new T.Box3().setFromPoints(['Head', 'hand_l', 'hand_r', 'foot_l', 'foot_r', 'pelvis'].map(at))
+        box.getCenter(target)
+        far = Math.max(3, 1.15 + 2.05 * Math.max(box.max.y - box.min.y + .25, (box.max.x - box.min.x + box.max.z - box.min.z) * .75 + .2)) / c.zoom
+      }
       cam.position.copy(target).addScaledVector(d, far)
       cam.up.set(0, name === 'top' ? 0 : 1, name === 'top' ? -1 : 0)
       cam.lookAt(target)
