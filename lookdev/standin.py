@@ -66,7 +66,7 @@ def _body(separate_eyes):
             o.data.normals_split_custom_set([(0, 0, 0)] * len(o.data.loops))
         o.data.shade_smooth()
 
-    # three expression keys, to prove the new brows / lashes / eyes follow them
+    # expression keys, to prove that the new brows, lids, lashes, beard and eyes follow them
     left = E[E[:, 0] > 0]
     c, r, _ = C.fit_sphere(left)
 
@@ -93,8 +93,42 @@ def _body(separate_eyes):
             near[:0 if separate_eyes else nb] = False
             out[near] = (Q[near] - cc) @ R.T + cc
         return out
+
+    # edges of this head's eye opening, in degrees seen from the middle of the eyeball: outward, lower lid, upper lid
+    rim = np.radians(((-62, -12.5, -12.5), (-58, -14.6, -10.4), (-46, -23, -1.4), (-34, -27.5, 3.7), (-22, -30.5, 8.5), (-10, -32.3, 11.5), (2, -32.3, 13.9),
+                      (14, -30.5, 14.5), (26, -28.4, 14.2), (38, -23.9, 13.9), (50, -18.8, 12.4), (62, -7.7, 10.3), (72, 2.2, 7.6), (76, 5, 5))).T
+
+    def blink(side):
+        def close(Q):
+            """The upper lid rolls down over the ball and the lower one lifts a little, until they meet."""
+            v = (Q - c * (side, 1, 1)) * (side, 1, 1)
+            d = np.linalg.norm(v, axis=1)
+            az, el = np.arctan2(v[:, 0], -v[:, 1]), np.arcsin(v[:, 2] / np.maximum(d, 1e-9))
+            low, top = (np.interp(az, rim[0], y) for y in rim[1:])
+            up = el > (low + top) / 2
+            w = 1 - ease(np.where(up, el - top, low - el), 0, np.radians(33))
+            w = w * ease(az, rim[0, 0] - .14, rim[0, 0]) * ease(-az, -rim[0, -1] - .14, -rim[0, -1])
+            w = w * (d > r - .0016) * ease(-d, -r - .014, -r - .005)
+            w[nb if not separate_eyes else len(Q):] = 0             # not the eyeballs
+            el = el + (low + .12 * (top - low) - np.where(up, top, low)) * w
+            d = d + (np.minimum(d, r + .0010) - d) * w * (d > r)    # and lies close over the ball
+            n = np.c_[np.sin(az) * np.cos(el), -np.cos(az) * np.cos(el), np.sin(el)] * d[:, None]
+            return np.where((w > 0)[:, None], (n + c) * (side, 1, 1), Q)
+        return close
+
+    def jaw(Q):
+        hinge, a = np.array((0., .012, c[2] - .020)), math.radians(14)
+        v = Q - hinge
+        turned = np.c_[v[:, 0], v[:, 1] * math.cos(a) - v[:, 2] * math.sin(a), v[:, 1] * math.sin(a) + v[:, 2] * math.cos(a)] + hinge
+        below = ease(-Q[:, 2], -(c[2] - .0745), -(c[2] - .0775)) * ease(-Q[:, 1], .0, .05)
+        neck = ease(Q[:, 2], c[2] - .150, c[2] - .105)
+        return Q + (turned - Q) * (below * neck)[:, None]
+    ease = lambda x, lo, hi: (lambda t: t * t * (3 - 2 * t))(np.clip((x - lo) / (hi - lo), 0, 1))
     key(body, 'BrowsUp', brow)
     key(body if not separate_eyes else eyes, 'GazeLeft', gaze)
+    key(body, 'Blink_L', blink(1))
+    key(body, 'Blink_R', blink(-1))
+    key(body, 'JawOpen', jaw)
     return arm, body
 
 
@@ -222,13 +256,14 @@ def _robe(ch):
     rt = np.array([reach(waist + .02, a) for a in A])
     rt = np.convolve(np.r_[rt[:6][::-1], rt, rt[-6:][::-1]], np.ones(13) / 13, 'valid')
     grid = []
+
+    def skirt(t, fold):
+        k = min(1, t * 5) ** .8
+        return rt * (1 - k) + r0 * k + .040 + .075 * t ** .9 + fold * (.004 + .016 * t ** .8)
     for j in range(nz):
         t = j / (nz - 1)
         z = ztop + (zbot - ztop) * t
-        k = min(1, t * 5) ** .8
-        r = rt * (1 - k) + r0 * k + .040 + .075 * t ** .9
-        fold = np.array([math.sin(11 * a + 1.3 * math.sin(3 * a)) + .5 * math.sin(23 * a + 2) for a in A])
-        r = r + fold * (.004 + .016 * t ** .8)
+        r = skirt(t, np.array([math.sin(11 * a + 1.3 * math.sin(3 * a)) + .5 * math.sin(23 * a + 2) for a in A]))
         a = A + (.10 * t) * np.cos(A / 2)
         zz = z + .012 * np.sin(5 * A) * t + .010 * np.array([noise.noise(Vector((q * 9, 1, 0))) for q in A]) * t
         grid.append(np.c_[r * np.sin(a), cy - r * np.cos(a), zz])
@@ -242,7 +277,7 @@ def _robe(ch):
     bv = []
     for h, o in ((.026, .0), (.024, .005), (-.024, .005), (-.026, .0)):
         for a in np.linspace(0, 2 * math.pi, nb):
-            r = np.interp(a, A, rt) + .050 + o
+            r = np.interp(a, A, skirt(max(0, ztop - waist - .02 - h) / (ztop - zbot), 1.5)) + .003 + o     # over the skirt's folds
             bv.append((r * math.sin(a), cy - r * math.cos(a), waist + .02 + h))
     add(np.array(bv), [(j * nb + i, (j + 1) * nb + i, (j + 1) * nb + i + 1, j * nb + i + 1) for j in range(3) for i in range(nb - 1)],
         7, 1)
