@@ -205,4 +205,25 @@ if (existsSync(one)) await test('the one-file version has every clip and the old
     near(c.duration, lib.info(n).duration, 1e-3, k)
   }
 })
+await test('a file that did not come is asked for again, and nothing is paid for it', async () => {
+  let down = true
+  const asked: string[] = []
+  const shaky = new BendingLibrary(manifest, async (file) => {
+    asked.push(file)
+    if (down) throw Error('no connection')
+    return parse(join(HOME, file))
+  })
+  await assert.rejects(shaky.spawn('water'), /no connection/)
+  down = false
+  const fighter = await shaky.spawn('water')
+  await shaky.spawn('water')
+  assert.equal(asked.filter((f) => f === 'fighters/water.glb').length, 2, 'once in vain, once for good')
+  down = true
+  await assert.rejects(fighter.cast('Water_Jet_Burst'), /no connection/)
+  assert.equal(fighter.stamina, 100, 'stamina after a move that never began')
+  down = false
+  assert.equal(await fighter.cast('Water_Jet_Burst'), true, 'the same move a moment later')
+  assert(fighter.stamina < 100 && fighter.current?.name === 'Water_Jet_Burst')
+})
+
 console.log(`${checked} groups of tests passed`)

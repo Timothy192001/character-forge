@@ -148,27 +148,32 @@ export class BendingLibrary {
     return info
   }
 
-  async spawn(name: FighterName) {
-    if (!this.fighters.has(name)) this.fighters.set(name, this.open(`fighters/${name}.glb`).then((g) => g.scene))
-    return new Bender(this, clone(await this.fighters.get(name)!) as T.Group)
+  /** Load something once. What did not come (no connection) is forgotten, so that the next time asks for it again. */
+  private once<V>(kept: Map<string, Promise<V>>, name: string, get: () => Promise<V>): Promise<V> {
+    let got = kept.get(name)
+    if (!got) {
+      kept.set(name, (got = get()))
+      got.catch(() => kept.delete(name))
+    }
+    return got
   }
 
-  pack(name: string) {
-    if (!this.packs.has(name)) {
-      this.packs.set(
-        name,
-        this.open(this.manifest.packs[name].file).then(({ scene, animations }) => {
-          const rest = scene.getObjectByName('root')!.quaternion
-          return new Map(
-            animations.map((clip) => {
-              const info = this.info(clip.name)
-              return [clip.name, { clip, info, travel: takeTravel(clip, info, rest), fx: [...info.fx].sort((a, b) => a.time - b.time) }]
-            }),
-          )
+  async spawn(name: FighterName) {
+    const model = await this.once(this.fighters, name, () => this.open(`fighters/${name}.glb`).then((g) => g.scene))
+    return new Bender(this, clone(model) as T.Group)
+  }
+
+  pack(name: string): Promise<Map<string, Ready>> {
+    return this.once(this.packs, name, async () => {
+      const { scene, animations } = await this.open(this.manifest.packs[name].file)
+      const rest = scene.getObjectByName('root')!.quaternion
+      return new Map(
+        animations.map((clip) => {
+          const info = this.info(clip.name)
+          return [clip.name, { clip, info, travel: takeTravel(clip, info, rest), fx: [...info.fx].sort((a, b) => a.time - b.time) }]
         }),
       )
-    }
-    return this.packs.get(name)!
+    })
   }
 
   async ready(name: string): Promise<Ready> {
@@ -253,7 +258,13 @@ export class Bender {
     if (!this.free && (!this.next || this.lib.info(this.next) !== info)) return false
     this.stamina = Math.min(100, this.stamina - info.stamina)
     this.cooling.set(info, info.cooldown)
-    await this.play(name)
+    try {
+      await this.play(name)
+    } catch (e) {
+      this.stamina += Math.max(0, info.stamina) // its file did not come: nothing is paid
+      this.cooling.delete(info)
+      throw e
+    }
     return true
   }
 
