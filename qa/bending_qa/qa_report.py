@@ -38,7 +38,7 @@ actions[].metrics.*.unit | str | mm, deg, %, f = frames, deg/f² and mm/f = per 
 actions[].metrics.*.gate | bool | false = advice only, never fails the action
 actions[].metrics.*.pass | bool | the value is within the limit
 actions[].per_frame.*[] | number | one value per frame; foot_slide and planted also per foot (_l, _r), planted is 0 or 1
-actions[].info.* | any | measurements behind the checks: cues, whip, joint ranges, joints over their limit by frame, ...
+actions[].info.* | any | measurements behind the checks: cues, whip, joint ranges, joints over their limit by frame, meshes (the body, its garments, hidden ones that were left out), not_measured (check: reason), ...
 '''
 FIELDS = [tuple(x.strip() for x in line.split('|')) for line in FORMAT.strip().splitlines()]
 TYPES = {'int': int, 'str': str, 'bool': bool, 'number': (int, float), 'int/null': (int, type(None)), 'any': object}
@@ -98,14 +98,29 @@ def cell(x):
 def markdown(rep):
     acts = rep['actions']
     ok = sum(a['pass'] for a in acts)
-    L = ['# Bending QA report', '',
-         f"**{'All' if ok == len(acts) else ok} {'' if ok == len(acts) else 'of '}{len(acts)} clips pass every check.**", '',
+    verdict = f'All {ok} clips pass' if ok == len(acts) else f'{ok} of {len(acts)} clips pass'
+    if len(acts) == 1:
+        verdict = 'The clip passes' if ok else 'The clip does not pass'
+    L = ['# Bending QA report', '', f'**{verdict} every check.**', '',
          f"Tested on `{rep['rig']}` in Blender {rep['blender']}. The rig {rep['rig_status']}. "
          + ('Nothing that was already in the file changed.' if rep['existing_data_unchanged'] else
             '**Existing data in the file changed during the test. That must not happen: do not use the file.**'), '']
+    m = next((a['info']['meshes'] for a in acts if 'meshes' in a['info']), None)
+    if m:
+        code = lambda names: ', '.join(f'`{n}`' for n in names)
+        L += [f"Measured on the skin of `{m['body']}`" + (f", dressed in {code(m['garments'])}." if m['garments'] else '; no clothes were found.')
+              + (f" Hidden and left out: {code(m['hidden'])}." if m['hidden'] else '')
+              + (f" Even in the rest pose the clothes reach {m['clothes_below_floor_mm']} mm below the floor (the boots?), so they will do that in "
+                 'every move. The ground checks are about the bare feet.' if m['clothes_below_floor_mm'] > 1 else ''), '']
     if rep['standin']:
         L += ['> This is the test body with a preview robe, not the Athlete V68 file. Run the same test on the V68 file for the '
               'final word.', '']
+    absent = lambda a, k: a['info'].get('not_measured', {}).get(k, '')
+    gone = {}
+    for k in LIMITS:
+        for why in {absent(a, k) for a in acts if LIMITS[k].gate} - {''}:
+            gone.setdefault(why, []).append(LIMITS[k].label)
+    L += [x for why, names in gone.items() for x in (f"> Not measured, so not part of the result: {', '.join(names)} ({why}).", '')]
     L += ['| Clip | Length | Result | What is wrong |', '|---|---|---|---|']
     for a in acts:
         p = a['problems']
@@ -123,18 +138,17 @@ def markdown(rep):
                     what = LIMITS[k].meaning
                     L.append(f"- **{x['label']}** is {show(x['value'], x['unit'])}{at}; it should be {limit_text(x)}. "
                              f'{what[0].upper()}{what[1:]}.')
-    keys = [k for k in LIMITS if any(k in a['metrics'] for a in acts)]
+    keys = [k for k in LIMITS if any(k in a['metrics'] or absent(a, k) for a in acts)]
     L += ['', '## Worst value of every check', '',
           'The number in brackets is the frame where it happens. Empty = the check does not apply to that clip.', '',
           '| Check | Limit | ' + ' | '.join(a['title'] for a in acts) + ' |', '|---|---|' + '---|' * len(acts)]
     for k in keys:
         rows = [a['metrics'].get(k) for a in acts]
         lims = sorted({limit_text(x) for x in rows if x})
-        lim = lims[0] if len(lims) == 1 else 'set per clip'
-        advice = '' if any(x and x['gate'] for x in rows) else ' (advice)'
-        L.append(f'| {LIMITS[k].label}{advice} | {lim} | ' + ' | '.join(cell(x) for x in rows) + ' |')
-    if any('not_judged' in a['info'] for a in acts):
-        L.append(f"| {LIMITS['garment_exposure_pct'].label} | | " + ' | '.join(a['info'].get('not_judged', '') for a in acts) + ' |')
+        lim = lims[0] if len(lims) == 1 else 'set per clip' if lims else ''
+        advice = '' if any(x['gate'] for x in rows if x) or not lims and LIMITS[k].gate else ' (advice)'
+        none = lambda why: why if why.startswith('not ') or not why else 'not measured'
+        L.append(f'| {LIMITS[k].label}{advice} | {lim} | ' + ' | '.join(cell(x) or none(absent(a, k)) for a, x in zip(acts, rows)) + ' |')
     cued = [(a, c) for a in acts for c in a['info'].get('cues', [])]
     if cued:
         L += ['', '## Effect timing', '', 'The frame an effect is marked on, and the moment the body really does it.', '',

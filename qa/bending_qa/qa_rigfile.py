@@ -10,6 +10,8 @@ import bpy
 
 import qa_cameras as cams
 import ws_rig
+from qa_capture import visible
+from qa_hud import shown
 from qa_stage import Stage, aim, mat
 
 HOLD = 15                                                         # frames to rest on the last pose
@@ -26,7 +28,7 @@ def check_path(path):
 
 def twin(arm, scene):
     """Copies of the armature and its meshes that share all data but can play their own animation."""
-    new = {o: o.copy() for o in [arm] + ws_rig.deform_meshes(arm)}
+    new = {o: o.copy() for o in [arm] + visible(arm)}
     for old, o in new.items():
         o.name = 'Showcase_' + old.name
         scene.collection.objects.link(o)
@@ -60,9 +62,7 @@ def platform(st, who):
 def save(arm, actions, args, views, camera_targets):
     path = check_path(args.save_rig)
     st = Stage(arm, args, character=False)
-    sc, extra = st.scene, []
-    old = bpy.context.window.scene
-    shots = []
+    sc, extra, shots = st.scene, [], []
     with ws_rig.Playback(arm) as play:                            # read the camera paths from the original
         for act, meta in actions:
             play.play(act)
@@ -98,15 +98,14 @@ def save(arm, actions, args, views, camera_targets):
                 t += n + HOLD
         sc.camera = cameras[views[0]]
         sc.frame_start, sc.frame_end = 1, t - 1
-        bpy.context.window.scene = sc
-        sc.frame_set(1)
-        for area in bpy.context.window.screen.areas:
-            if area.type == 'VIEW_3D':
-                area.spaces.active.region_3d.view_perspective = 'CAMERA'
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        bpy.ops.wm.save_as_mainfile(filepath=path, copy=True)
+        with shown(sc):
+            sc.frame_set(1)
+            for area in bpy.context.window.screen.areas:
+                if area.type == 'VIEW_3D':
+                    area.spaces.active.region_3d.view_perspective = 'CAMERA'
+            bpy.ops.wm.save_as_mainfile(filepath=path, copy=True)
     finally:
-        bpy.context.window.scene = old
         for o in extra:
             acts = o.animation_data
             if acts and o.type == 'ARMATURE':

@@ -17,14 +17,14 @@ import qa_cameras as cams
 import qa_rigfile
 import ws_rig
 from qa_cameras import H, LAYOUTS, NAMES, PANES, VIEWS, W         # noqa: F401  other tools read VIEWS and PANES from here
-from qa_hud import BAD, CARD, DIM, GOOD, INK, LINE, MARK, PAGE, SERIES, Canvas, Reel
+from qa_hud import BAD, CARD, DIM, GOOD, INK, LINE, MARK, PAGE, SERIES, Canvas, Reel, shown
 from motion_quality import runs_of
-from qa_limits import show, used
+from qa_limits import SKIN, show, used
 from qa_stage import Effects, Stage
 
 TAIL = 24                                                         # frames to hold each result on screen
 CURVES = ('foot_slide_mm', 'ground_penetration_mm', 'hood_margin_mm')
-BOARD = ('foot_slide_mm', 'ground_penetration_mm', 'joint_violations', 'hood_margin_mm', 'chest_turn_deg', 'com_low_pct',
+BOARD = ('foot_slide_mm', 'ground_penetration_mm', 'joint_violations', 'hood_margin_mm', *SKIN, 'chest_turn_deg', 'com_low_pct',
          'dodge_clearance_mm', 'loop_jump_mm', 'cue_error_frames', 'whip_faults', 'balance_mm', 'skirt_margin_mm',
          'recovery_mm', 'pop_deg', 'face_visible_pct', 'silhouette_pct')
 OFF = (.20, .24, .29)                                             # a contact light that is off
@@ -35,12 +35,17 @@ HANDS = {f'{b}_{s}': r for s in 'lr' for b, r in (('hand', .07), ('middle_04_lea
 
 
 def options(p):
-    p.add_argument('--video', action='store_true', help='render the MP4 reel')
-    p.add_argument('--stills', action='store_true', help='render key-frame stills instead of the full reel')
+    """What only the showcase can do."""
+    p.add_argument('--stills', action='store_true', help='render the key frames as pictures')
     p.add_argument('--layout', choices=sorted(LAYOUTS), default='reel', help='which views share the screen (default: reel)')
+    p.add_argument('--save-rig', metavar='FILE', help='write a .blend copy with cameras, lights and markers, ready to play')
+    p.add_argument('--video', action='store_true', help='write the MP4 reel')
+
+
+def render_options(p):
+    """How pictures are made; the comparison has these as well."""
     p.add_argument('--views', nargs='+', choices=list(VIEWS), metavar='VIEW', help='your own choice of: ' + ', '.join(VIEWS))
     p.add_argument('--slow', action='store_true', help='play every clip again at half speed')
-    p.add_argument('--save-rig', metavar='FILE', help='write a .blend copy with cameras, lights and markers, ready to play')
     p.add_argument('--no-fx', action='store_true', help='leave out the preview water, ice and stone')
     p.add_argument('--samples', type=int, default=6, help='Cycles samples per pixel (default 6)')
     p.add_argument('--denoise', action='store_true', help='denoise each frame (smoother, about three times slower)')
@@ -49,18 +54,45 @@ def options(p):
     p.add_argument('--frames-dir', help='keep and reuse rendered frames here')
     p.add_argument('--render-only', action='store_true', help='render the frames but do not write the MP4')
     p.add_argument('--compose-only', action='store_true', help='write the MP4 from frames already in --frames-dir')
+    p.add_argument('--share', metavar='K/N', help='do nothing but render share K of N of the clips into --frames-dir, so that '
+                   'several Blenders can work at once; finish with --compose-only')
 
 
 def check_options(a):
     """Settle the views and refuse combinations that cannot work, before any slow step starts."""
     a.fit_height = True
     a.video = a.video or a.render_only or a.compose_only
-    if (a.render_only or a.compose_only) and not a.frames_dir:
-        raise ws_rig.RigError('--render-only and --compose-only need --frames-dir.')
-    views = tuple(dict.fromkeys(a.views or LAYOUTS[a.layout]))
-    cams.use(views)
-    if a.save_rig:
+    if (a.render_only or a.compose_only or a.share) and not a.frames_dir:
+        raise ws_rig.RigError('--render-only, --compose-only and --share need --frames-dir.')
+    if a.share:
+        share_of([], a.share)
+    cams.use(tuple(dict.fromkeys(a.views or LAYOUTS[a.layout])))
+    if getattr(a, 'save_rig', None):
         qa_rigfile.check_path(a.save_rig)
+
+
+def share_of(actions, part):
+    """'2/4' -> the clips the second of four processes should work on; every share has about the same number of frames."""
+    try:
+        k, n = (int(x) for x in part.split('/'))
+        assert 1 <= k <= n
+    except (ValueError, AssertionError):
+        raise ws_rig.RigError(f'--share {part}: expected something like 1/4, 2/4, 3/4 or 4/4') from None
+    bins = [[] for _ in range(n)]
+    for x in sorted(actions, key=lambda x: -x[1]['frames'][1]):
+        min(bins, key=lambda b: sum(m['frames'][1] for _, m in b)).append(x)
+    return [x for x in actions if x in bins[k - 1]]
+
+
+def render_share(arm, actions, a):
+    """--share: nothing but the pictures of these clips; the process that composes does the tests and the report."""
+    print(f'Share {a.share}: ' + (', '.join(m['title'] for _, m in actions) or 'nothing left to do'))
+    render(arm, actions, a, os.path.abspath(a.frames_dir), every_frame(actions))
+    return 0
+
+
+def every_frame(actions):
+    return {act.name: (range(1, m['frames'][1] + 1), list(PANES)) for act, m in actions}
 
 
 # ---------------------------------------------------------------- rendering
@@ -113,10 +145,8 @@ def prepare_folder(folder, view, key):
 def render(arm, actions, a, out, jobs):
     """jobs: {action name: (frames, views)}. Writes <out>/<action>/<view>_<frame>.png and skips frames that are there."""
     st = Stage(arm, a)
-    old = bpy.context.window.scene
-    bpy.context.window.scene = st.scene
     try:
-        with ws_rig.Playback(arm) as play:
+        with shown(st.scene), ws_rig.Playback(arm) as play:
             threat = ws_rig.rest_world(arm)['spine_03'][2] - .05
             for act, meta in actions:
                 frames, views = jobs[act.name]
@@ -142,15 +172,16 @@ def render(arm, actions, a, out, jobs):
                     fx.clear()
                 print(f'  rendered {act.name}: {len(frames)} frames x {len(views)} views in {time.time() - t:.0f} s')
     finally:
-        bpy.context.window.scene = old
         st.close()
 
 
 # ---------------------------------------------------------------- one clip on screen
 
 def board(res, most=10):
-    """The checks worth showing: failed ones first, then the usual ones."""
+    """The checks worth showing: failed ones first, then the usual ones. Of the four gaps between body parts only the tightest."""
     m = res['metrics']
+    worst = max((k for k in SKIN if k in m), key=lambda k: share(m[k], m[k]['value']), default=None)
+    m = {k: x for k, x in m.items() if k not in SKIN or k == worst}
     bad = [k for k, x in m.items() if x['gate'] and not x['pass']]
     return (bad + [k for k in BOARD if k in m and k not in bad])[:most]
 
@@ -297,13 +328,13 @@ def callouts(reel, meta, box, a, z, hold=1):
 
 
 def title_card(reel, results, heading, standin, frames=90):
-    ok = sum(r['pass'] for r in results)
+    ok, some = sum(r['pass'] for r in results), results[:24]
     plate = Canvas(W, H)
     plate.box(80, 402, 60, 4, MARK, 2)
-    rows = (len(results) + 1) // 2 if len(results) > 5 else len(results)
+    rows = (len(some) + 1) // 2 if len(some) > 5 else len(some)
     pitch = min(34, 290 / max(rows, 1))
     spot = lambda i: (80 + (i // rows) * 580, 366 - (i % rows) * pitch)
-    for i, r in enumerate(results[:24]):
+    for i, r in enumerate(some):
         plate.sign(r['pass'], spot(i)[0] + 7, spot(i)[1], 6)
     a, z = reel.begin(plate, frames)
     reel.text(heading, 80, 590, a, z, 54, room=1120, bold=True)
@@ -313,7 +344,7 @@ def title_card(reel, results, heading, standin, frames=90):
               80, 470, a, z, 28, INK, bold=True)
     if standin:
         reel.text('Shown on the test body with a preview robe, not on the final Athlete V68', 80, 432, a, z, 16, DIM)
-    for i, r in enumerate(results[:24]):
+    for i, r in enumerate(some):
         x, y = spot(i)
         t = reel.text(r['title'], x + 26, y, a, z, 17, room=230)
         note = 'pass' if r['pass'] else ', '.join(p.split(':')[0].lower() for p in r['problems'])
@@ -338,10 +369,8 @@ def make(arm, actions, results, a, out):
     frames = os.path.abspath(a.frames_dir) if a.frames_dir else tempfile.mkdtemp(prefix='wsqa_')
     work = tempfile.mkdtemp(prefix='wsqa_hud_')
     try:
-        if a.compose_only:
-            check_frames(actions, a, frames, views)
-        else:
-            render(arm, actions, a, frames, {act.name: (range(1, m['frames'][1] + 1), views) for act, m in actions})
+        if not a.compose_only:
+            render(arm, actions, a, frames, every_frame(actions))
         if a.render_only:
             return None
         own = all(m['code'] for _, m in actions)
@@ -362,13 +391,14 @@ def make(arm, actions, results, a, out):
             shutil.rmtree(frames, ignore_errors=True)
 
 
-def check_frames(actions, a, frames, views):
-    """--compose-only: every frame must be there and must show this version of the action."""
-    for act, m in actions:
-        for v in views:
-            key = os.path.join(frames, act.name, v + '.key')
+def check_frames(actions, a):
+    """--compose-only: every frame must be there and must show this version of the action. Asked before the slow tests."""
+    for act, m in actions if a.compose_only else ():
+        folder = os.path.join(a.frames_dir, act.name)
+        for v in PANES:
+            key = os.path.join(folder, v + '.key')
             if not os.path.exists(key) or open(key).read() != stamp(act, m, v, a):
                 raise ws_rig.RigError(f'The {NAMES[v]} frames of {act.name} are missing or show another version; render them again.')
-            gone = [f for f in range(1, m['frames'][1] + 1) if not os.path.exists(os.path.join(frames, act.name, f'{v}_{f:04d}.png'))]
+            gone = [f for f in range(1, m['frames'][1] + 1) if not os.path.exists(os.path.join(folder, f'{v}_{f:04d}.png'))]
             if gone:
                 raise ws_rig.RigError(f'{len(gone)} {NAMES[v]} frames of {act.name} are missing, first: {gone[0]}')

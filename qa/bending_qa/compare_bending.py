@@ -11,6 +11,7 @@
 Writes comparison.md, comparison.json and, with --video, comparison.mp4. Exit code: 0 = done, 1 = something that passed
 before now fails, 2 = could not run. Actions from other files are only borrowed; the open .blend is never saved.
 """
+import argparse
 import fnmatch
 import json
 import math
@@ -32,7 +33,7 @@ import qa_diff                                                    # noqa: E402
 import showcase                                                   # noqa: E402
 import ws_rig                                                     # noqa: E402
 from qa_cameras import H, W                                       # noqa: E402
-from qa_hud import BAD, CARD, DIM, GOOD, INK, MARK, PAGE, Canvas, Reel    # noqa: E402
+from qa_hud import BAD, CARD, DIM, GOOD, INK, MARK, PAGE, Canvas, Reel, shown     # noqa: E402
 from qa_limits import show                                        # noqa: E402
 
 MOVIES = ('.mp4', '.mov', '.m4v', '.avi', '.mkv', '.webm')
@@ -43,7 +44,7 @@ HALVES = ((0, 638), (642, 638))                                   # x and width 
 # ---------------------------------------------------------------- the other version
 
 def borrow(path, wanted):
-    """Load actions from another .blend. Returns the new, temporary action blocks."""
+    """Load actions from another .blend. Returns {temporary action: its name over there}."""
     if not os.path.exists(path):
         raise ws_rig.RigError(f'File not found: {path}')
     with bpy.data.libraries.load(path, link=False) as (src, dst):
@@ -51,8 +52,8 @@ def borrow(path, wanted):
         if not names:
             raise ws_rig.RigError(f'{os.path.basename(path)} has none of these moves. It has: '
                                   + (', '.join(src.actions[:12]) or 'no actions'))
-        dst.actions = names
-    return [a for a in dst.actions if a]
+        dst.actions = list(names)                                 # Blender swaps the names in its list for the actions
+    return {a: n for a, n in zip(dst.actions, names) if a}
 
 
 def per_move(words, what):
@@ -92,13 +93,14 @@ def movie_frames(path, start, count, folder, name, size, turn=0):
         s.transform.scale_x = s.transform.scale_y = min(size[0] / wide, size[1] / tall)
         s.transform.rotation = math.radians(turn)
         out = []
-        for i in range(count):
-            f = min(max(round((start + i / 30) * fps) + 1, 1), n)
-            out.append(os.path.join(folder, f'{name}_{f:06d}.png'))
-            if not os.path.exists(out[-1]):
-                sc.frame_set(f)
-                r.filepath = out[-1]
-                bpy.ops.render.render(write_still=True, scene=sc.name)
+        with shown(sc):
+            for i in range(count):
+                f = min(max(round((start + i / 30) * fps) + 1, 1), n)
+                out.append(os.path.join(folder, f'{name}_{f:06d}.png'))
+                if not os.path.exists(out[-1]):
+                    sc.frame_set(f)
+                    r.filepath = out[-1]
+                    bpy.ops.render.render(write_still=True, scene=sc.name)
         return out
     finally:
         bpy.data.scenes.remove(sc)
@@ -127,7 +129,7 @@ def chapter(reel, move, sides, views, count, hold=1):
         now = dict(size=13, bold=True, color=INK if r['now_pass'] else BAD)
         if paired and r['before'] is not None:
             texts.append((show(r['before'], unit), x + 205, y, dict(size=13, align='RIGHT', color=INK if r['before_pass'] else BAD)))
-            texts.append(('→', x + 218, y, dict(size=13, align='CENTER', color=DIM)))
+            plate.arrow(x + 212, x + 224, y, DIM)
         texts.append((show(r['now'], unit), x + 232, y, now))
         good = r['change'] in qa_diff.GOOD
         word = qa_diff.WORDS[r['change']] if paired else ('≤ ' if r['rule'] == 'max' else '≥ ') + show(r['limit'], unit)
@@ -160,7 +162,7 @@ def chapter(reel, move, sides, views, count, hold=1):
             reel.live([f"slide {show(per['foot_slide_mm'][f], 'mm')}" for f in at], x + 20, 156, a, hold, z, size=13, color=DIM)
             reel.live([f"hood gap {show(per['hood_margin_mm'][f], 'mm')}" for f in at], x + 20, 138, a, hold, z, size=13, color=DIM)
             reel.playhead(x + 150, x + w - 22, 167, 20, a + wait * hold, m * hold, z, since=a)
-            showcase.callouts(reel, s['meta'], (x, BAND, w, 0), a + wait * hold, z, hold)
+            showcase.callouts(reel, s['meta'], (x, BAND + 26, w, 0), a + wait * hold, z, hold)       # above the names of the views
     for t, x, y, look in texts:
         reel.text(t, x, y, a, z, **look)
 
@@ -186,9 +188,10 @@ def title_card(reel, rep, standin, frames=90):
 # ---------------------------------------------------------------- all of it
 
 def options():
-    p = qa.options()
-    p.prog = 'compare_bending.py'
-    p.description = 'Two versions of the same move side by side.'
+    p = argparse.ArgumentParser(prog='compare_bending.py', description='Two versions of the same move side by side.')
+    qa.test_options(p)
+    p.add_argument('--video', action='store_true', help='write the MP4 as well')
+    showcase.render_options(p)
     p.add_argument('--with', dest='other', required=True, metavar='SOURCE', help='a .blend, an action name or pattern, or a video')
     p.add_argument('--sync', nargs='+', metavar='EVENT', help='event to keep in step, for all moves or as W01=JET_ON')
     p.add_argument('--start', nargs='+', metavar='W01=SECONDS', help='video only: when each move starts (or reaches --sync)')
@@ -209,7 +212,7 @@ def main():
     before = ws_rig.fingerprint(arm)
     now = qa.matching(a.match) if a.match else qa.collect(arm, set(a.only) if a.only else None, a.rebuild)[0]
     movie = a.other if a.other.lower().endswith(MOVIES) else None
-    borrowed, sync, starts = [], per_move(a.sync, 'sync'), per_move(a.start, 'start')
+    borrowed, sync, starts = {}, per_move(a.sync, 'sync'), per_move(a.start, 'start')
     try:
         if movie:
             if not os.path.exists(movie):
@@ -225,10 +228,14 @@ def main():
                 old = [x for x in bpy.data.actions if fnmatch.fnmatchcase(x.name, a.other) and qa.on_rig(x)]
             table = {x.name: x for x in old}
             byname = {x.name: (x, m) for x, m in now}
-            pairs = [(byname[n], (table[o], {**qa.read_meta(table[o]), 'action': o}))
+            pairs = [(byname[n], (table[o], {**qa.read_meta(table[o]), 'action': o, 'shown': borrowed.get(table[o], o)}))
                      for n, o in qa_diff.pair(list(byname), list(table))]
             if not pairs:
                 raise ws_rig.RigError(f'Nothing to compare: {a.other} has no other version of ' + ', '.join(byname))
+        both = [x for pair in pairs for x in pair if x]
+        if a.share:
+            return showcase.render_share(arm, showcase.share_of(both, a.share), a)
+        showcase.check_frames(both, a)
         rep, work = compare(arm, pairs, a, sync, starts, movie)
         os.makedirs(out, exist_ok=True)
         with open(os.path.join(out, 'comparison.json'), 'w', encoding='utf-8') as f:
@@ -252,7 +259,7 @@ def main():
 def compare(arm, pairs, a, sync, starts, movie):
     """Measure both sides. Returns (comparison.json, what the film needs)."""
     acts = [x for new, old in pairs for x in (old, new) if x]
-    res = {r['action']: r for r in qa.run(arm, acts, a.garments, gate_garment=a.gate_garment)}
+    res = {r['action']: r for r in qa.run(arm, acts, a.garments, gate_garment=a.gate_garment, body=a.body)}
     moves, work = [], []
     for new, old in pairs:
         meta, om = new[1], old and old[1]
@@ -268,7 +275,7 @@ def compare(arm, pairs, a, sync, starts, movie):
         start = qa_diff.seconds(for_move(starts, meta)) - (fn - 1) / 30 if movie else 0
         r, o = res[meta['action']], old and res[om['action']]
         moves.append({'code': meta['code'], 'title': meta['title'], 'frames': length,
-                      'before': {'name': om['action'] if om else os.path.basename(movie), 'pass': o and o['pass']},
+                      'before': {'name': om['shown'] if om else os.path.basename(movie), 'pass': o and o['pass']},
                       'now': {'name': meta['action'], 'pass': r['pass']}, 'metrics': qa_diff.compare(o, r),
                       'sync': {'event': event, 'now_frame': fn, 'before_frame': fo}})
         work.append((new, old, r, o, wait, old_wait, start))
@@ -283,10 +290,8 @@ def film(arm, work, rep, a, views, movie, out):
     tmp = tempfile.mkdtemp(prefix='wsqa_hud_')
     try:
         acts = [x for new, old, *_ in work for x in (old, new) if x]
-        if a.compose_only:
-            showcase.check_frames(acts, a, frames, views)
-        else:
-            showcase.render(arm, acts, a, frames, {x.name: (range(1, m['frames'][1] + 1), views) for x, m in acts})
+        if not a.compose_only:
+            showcase.render(arm, acts, a, frames, showcase.every_frame(acts))
         if a.render_only:
             return
         reel = Reel(os.path.join(out, 'comparison.mp4'), tmp)
@@ -295,7 +300,7 @@ def film(arm, work, rep, a, views, movie, out):
             def side(x, result, w):
                 n, name = x[1]['frames'][1], x[0].name
                 clip = [min(max(f - w, 1), n) for f in range(1, move['frames'] + 1)]
-                return {'name': name, 'meta': x[1], 'result': result, 'wait': w,
+                return {'name': x[1].get('shown', name), 'meta': x[1], 'result': result, 'wait': w,
                         'files': {v: [os.path.join(frames, name, f'{v}_{f:04d}.png') for f in clip] for v in views}}
             left = side(old, o, old_wait) if old else {
                 'name': os.path.basename(movie), 'result': None,

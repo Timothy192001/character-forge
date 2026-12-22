@@ -4,6 +4,7 @@ Shapes are painted with numpy into one background plate per clip; numbers and th
 Blender's own video editor, which also lays out the pictures and writes the MP4. No outside tools are needed.
 """
 import os
+from contextlib import contextmanager
 
 import blf
 import bpy
@@ -76,6 +77,10 @@ class Canvas:
             self.line([(x - s * .8, y - s * .8), (x + s * .8, y + s * .8)], BAD, 2.2)
             self.line([(x - s * .8, y + s * .8), (x + s * .8, y - s * .8)], BAD, 2.2)
 
+    def arrow(self, x0, x1, y, color):
+        self.line([(x0, y), (x1, y)], color, 1.5)
+        self.line([(x1 - 4, y + 4), (x1, y), (x1 - 4, y - 4)], color, 1.5)
+
     def save(self, path):
         u = self.up
         a = self.px.reshape(self.h, u, self.w, u, 3).mean((1, 3))
@@ -86,6 +91,17 @@ class Canvas:
         im.save()
         bpy.data.images.remove(im)
         return path
+
+
+@contextmanager
+def shown(scene):
+    """Make this the scene in Blender's window for a while; videos stay black in any other scene."""
+    old = bpy.context.window.scene
+    bpy.context.window.scene = scene
+    try:
+        yield scene
+    finally:
+        bpy.context.window.scene = old
 
 
 def runs(values):
@@ -100,7 +116,7 @@ def runs(values):
 class Reel:
     """A video timeline. Places are pixels from the bottom left; times are video frames, the end is not included."""
 
-    LAYERS = {'back': 1, 'picture': 4, 'shade': 14, 'text': 30}
+    LAYERS = {'back': 1, 'picture': 2, 'shade': 11, 'text': 33}   # first channel of each; Blender has 128
 
     def __init__(self, path, folder):
         sc = self.sc = bpy.data.scenes.new('WSQA_Reel')
@@ -257,12 +273,10 @@ class Reel:
 
     def write(self):
         self.sc.frame_start, self.sc.frame_end = 1, self.t - 1
-        old = bpy.context.window.scene
-        bpy.context.window.scene = self.sc
         try:
-            bpy.ops.render.render(animation=True, scene=self.sc.name)
+            with shown(self.sc):
+                bpy.ops.render.render(animation=True, scene=self.sc.name)
         finally:
-            bpy.context.window.scene = old
             self.close()
         if not os.path.exists(self.path) or os.path.getsize(self.path) < 5000:
             raise OSError(f'The video was not written: {self.path}')

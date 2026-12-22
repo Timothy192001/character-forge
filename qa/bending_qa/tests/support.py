@@ -13,14 +13,23 @@ for _p in (TESTS, QA, KIT):
 
 
 def main(module):
-    """Run the tests of a file, or only those named after '--' (inside Blender) or on the command line."""
-    names = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else [] if 'bpy' in sys.modules else sys.argv[1:]
+    """Run the tests of a file. After '--' in Blender, or as plain arguments: names of tests, or part=2/3 for a third of all."""
+    words = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else [] if 'bpy' in sys.modules else sys.argv[1:]
+    part, names = [w[5:] for w in words if w.startswith('part=')], [w for w in words if not w.startswith('part=')]
     loader, mod = unittest.TestLoader(), sys.modules[module]
-    suite = loader.loadTestsFromNames(names, mod) if names else loader.loadTestsFromModule(mod)
-    result = unittest.TextTestRunner(stream=sys.stdout, verbosity=2).run(suite)
+    tests = list(flat(loader.loadTestsFromNames(names, mod) if names else loader.loadTestsFromModule(mod)))
+    if part:
+        k, n = (int(x) for x in part[0].split('/'))
+        tests = tests[k - 1::n]
+    result = unittest.TextTestRunner(stream=sys.stdout, verbosity=2).run(unittest.TestSuite(tests))
     sys.stdout.flush()
     sys.stderr.flush()
     os._exit(0 if result.wasSuccessful() and result.testsRun else 1)       # blender -b would always return 0
+
+
+def flat(suite):
+    for t in suite:
+        yield from flat(t) if isinstance(t, unittest.TestSuite) else (t,)
 
 
 def standin():

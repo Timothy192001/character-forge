@@ -18,9 +18,10 @@ def unit(v):
 
 
 def rot(axis, deg):
+    """Right-handed: + about Z turns to the left, + about X leans forward."""
     k = np.cross(np.eye(3), unit(axis))
     a = np.radians(deg)
-    return np.eye(3) - np.sin(a) * k + (1 - np.cos(a)) * k @ k
+    return np.eye(3) + np.sin(a) * k + (1 - np.cos(a)) * k @ k
 
 
 def frame(along, hinge):
@@ -93,12 +94,12 @@ class Body:
                       C @ np.array([sg * .55, .35, -1.]))
             fore = T[f'lowerarm_{s}'] @ self.off[f'hand_{s}']
             across = unit(np.cross(Z, unit(fore)))
-            palm = frame(rot(across, -flick[s]) @ unit(fore), across)
+            palm = frame(rot(across, flick[s]) @ unit(fore), across)
             T[f'hand_{s}'] = palm @ frame(sg * X, -Y * sg).T
         return self.pose(T, P['pelvis'])
 
 
-FEET = {'l': (np.array([.155, -.21, .0265]), 0.), 'r': (np.array([-.155, .11, .0265]), -30.)}
+FEET = {'l': (np.array([.165, -.21, .0265]), 0.), 'r': (np.array([-.165, .11, .0265]), 30.)}
 READY = {'l': np.array([.20, -.38, .02]), 'r': np.array([-.17, -.34, -.04])}
 
 
@@ -134,12 +135,24 @@ class Motion:
         for D, P in self.frames:
             body.bend(D, P, f'upperarm_{side}', f'lowerarm_{side}', f'hand_{side}', place(D, P), np.array(pole, float))
             if fingers is not None:
-                D[f'hand_{side}'] = frame(np.array(fingers, float), Y) @ frame(X if side == 'l' else -X, -Z).T
+                to = unit(fingers)
+                D[f'hand_{side}'] = frame(to, Y if abs(to @ Y) < .9 else Z) @ frame(X if side == 'l' else -X, -Z).T
             for b in body.under[f'hand_{side}'][1:]:
                 D[b] = D[f'hand_{side}']
             for b in body.under[f'upperarm_{side}'][1:]:
                 p = body.parent[b]
                 P[b] = P[p] + D[p] @ body.off[b]
+
+    def step(self, body, side, path, tip=None):
+        """Carry a foot by path(frame) metres, the leg follows; tip(frame): degrees the toes point up."""
+        thigh, calf, foot = f'thigh_{side}', f'calf_{side}', f'foot_{side}'
+        for f, (D, P) in enumerate(self.frames, 1):
+            body.bend(D, P, thigh, calf, foot, P[foot] + path(f), D[foot] @ -Y)
+            turned = rot(X, -tip(f)) if tip else np.eye(3)
+            for b in body.under[foot]:
+                D[b] = turned @ D[b]
+            for b in body.under[thigh][1:]:
+                P[b] = P[body.parent[b]] + D[body.parent[b]] @ body.off[b]
 
     def freeze(self, a=1, b=None):
         """Hold frame a until frame b."""
@@ -151,14 +164,14 @@ class Motion:
         self.frames = self.frames[:n]
         m = self.meta
         m['frames'], m['gaze_target'] = [1, n], m['gaze_target'][:n]
-        m['events'] = [e for e in m['events'] if e['frame'] <= n]
+        m['events'], m['hero_frames'] = [e for e in m['events'] if e['frame'] <= n], [f for f in m['hero_frames'] if f <= n]
         for c in m['contacts'].values():
             c['planted'] = [[a, min(b, n)] for a, b in c['planted'] if a < n]
 
 
 def strike(body):
-    hips = lambda f: keys(f, (1, -12.), (14, -30.), (23, 6.), (45, -12.))
-    chest = lambda f: keys(f, (1, -20.), (15.5, -48.), (25, 10.), (45, -20.))
+    hips = lambda f: keys(f, (1, 12.), (14, 22.), (23, -6.), (45, 12.))
+    chest = lambda f: keys(f, (1, 20.), (15.5, 48.), (25, -10.), (45, 20.))
     at = body.P0['pelvis']
     out = []
     for f in range(1, 46):
@@ -175,11 +188,11 @@ def dodge(body):
     n = 57
     out, gaze = [], []
     for f in range(1, n + 1):
-        yaw = float(keys(f, (6, 0.), (52, 360.)))
-        away = yaw - 18.                                          # where the chest faces; the head stays on the target as
+        yaw = float(keys(f, (6, 0.), (52, -360.)))
+        away = yaw + 18.                                          # where the chest faces; the head stays on the target as
         gone = (away + 180) % 360 - 180                           # long as the neck can, then finds it again
-        neck = -gone / (1 + (abs(gone) / 70) ** 6) ** (1 / 6) if not 95 < away < 265 else np.interp(away, (95, 265), (-68.3, 68.3))
-        D, P = body.stand(body.P0['pelvis'] + (0, .02, -.03), -6., -18., READY, {'l': 45., 'r': 45.}, FEET, float(neck) - 18.,
+        neck = -gone / (1 + (abs(gone) / 70) ** 6) ** (1 / 6) if not -265 < away < -95 else np.interp(away, (-265, -95), (-68.3, 68.3))
+        D, P = body.stand(body.P0['pelvis'] + (0, .02, -.03), 6., 18., READY, {'l': 45., 'r': 45.}, FEET, float(neck) + 18.,
                           sink=float(keys(f, (1, 0.), (26, .15), (32, .15), (n, 0.))))
         R, T = rot(Z, yaw), np.array([keys(f, (1, 0.), (n, .85)), 0, 0])
         out.append(({b: R @ m for b, m in D.items()}, {b: R @ v + T for b, v in P.items()}))
@@ -195,5 +208,5 @@ def idle(body):
         a = 2 * np.pi * (f - 1) / (n - 1)
         sway = np.array([.012 * np.sin(a), .006 * np.sin(2 * a), -.03 - .008 * (1 - np.cos(a))])
         hands = {s: READY[s] + np.array([0, .004 * np.sin(a), .010 * np.sin(a + k)]) for s, k in (('l', 0.), ('r', .7))}
-        out.append(body.stand(body.P0['pelvis'] + sway, -12., -18. + 2 * np.sin(a), hands, {'l': 42., 'r': 45.}, FEET, 0.))
+        out.append(body.stand(body.P0['pelvis'] + sway, 12., 18. - 2 * np.sin(a), hands, {'l': 42., 'r': 45.}, FEET, 0.))
     return Motion('BendWS_I00_CombatIdle_test', 'Test idle', out, [{'frame': 1, 'name': 'IDLE_LOOP'}])

@@ -10,10 +10,10 @@ MAX, MIN = 'max', 'min'
 
 LIMITS = {
     'foot_slide_mm': Check(20., MAX, 'mm', True, 'Foot slide', 'furthest a planted foot moves on its support (120 Hz)'),
-    'skid_mm': Check(20., MAX, 'mm', True, 'Skid', 'travel of a foot that brushes the ground while it should be in the air'),
-    'ground_penetration_mm': Check(5., MAX, 'mm', True, 'Below ground', 'deepest any point of the body goes below the floor, or below the platform it stands on'),
+    'skid_mm': Check(20., MAX, 'mm', True, 'Skid', 'how far a foot slides close to the floor before it lands, after it lifts or in mid-step (skin under 6 mm, 120 Hz)'),
+    'ground_penetration_mm': Check(5., MAX, 'mm', True, 'Below ground', 'deepest any point of the body goes below the floor, or below the platform it stands on (whole mesh, 120 Hz)'),
     'foot_hover_mm': Check(12., MAX, 'mm', True, 'Foot hover', 'largest gap under a foot that should be planted'),
-    'joint_violations': Check(0, MAX, '', True, 'Joint limits', 'joint samples outside human range (120 Hz)'),
+    'joint_violations': Check(0, MAX, '', True, 'Joint limits', 'how often a joint is outside human range (120 Hz)'),
     'pop_deg': Check(25., MAX, 'deg/f²', True, 'Sudden jerk', 'largest change of any joint speed from one frame to the next'),
     'balance_mm': Check(80., MAX, 'mm', True, 'Balance', 'how far the dynamic balance point leaves the feet'),
     'com_shift_mm': Check(50., MIN, 'mm', True, 'Weight shift', 'centre-of-mass travel over the support, all directions'),
@@ -26,6 +26,10 @@ LIMITS = {
     'skirt_margin_mm': Check(0., MIN, 'mm', True, 'Coat gap', 'hands and forearms to the coat over hips and thighs'),
     'torso_margin_mm': Check(0., MIN, 'mm', True, 'Tunic gap', 'hands and forearms to the tunic'),
     'arms_margin_mm': Check(0., MIN, 'mm', True, 'Arm-to-arm gap', 'forearms and hands to each other'),
+    'arm_body_gap_mm': Check(20., MIN, 'mm', True, 'Arm to body', 'smallest gap between forearms or hands and torso, head or legs, skin to skin every half frame; below 0 = inside, 100 = 100 or more'),
+    'elbow_gap_mm': Check(-3., MIN, 'mm', True, 'Elbow to body', 'smallest gap between an elbow and the torso, skin to skin; a light touch is fine, going inside (below 0) is not'),
+    'arm_arm_gap_mm': Check(10., MIN, 'mm', True, 'Hand to hand', 'smallest gap between the left and the right forearm, hand and fingers, skin to skin; below 0 = inside'),
+    'leg_gap_mm': Check(5., MIN, 'mm', True, 'Leg to leg', 'smallest gap between the legs below the top of the thighs, skin to skin; below 0 = inside'),
     'hem_span_mm': Check(950., MAX, 'mm', True, 'Hem spread', 'ankle spread the coat hem has to open to'),
     'knee_flex_deg': Check(100., MAX, 'deg', True, 'Knee bend', 'deepest bend of either knee; more would push it through the cloth'),
     'cues': Check(1, MIN, '', True, 'Timed effects', 'effect events that are tied to something the body does'),
@@ -52,8 +56,10 @@ TARGETS = {'StoneRide': {'chest_turn_deg': 350., 'com_low_pct': 84.},
            'DodgeSpin': {'chest_turn_deg': 350., 'com_low_pct': 88.}}
 TURN_AWAY = {'S03': 14, 'S04': 14}                                # frames in a row; every other move: none
 # What can be asked of an action this package did not make. The rest is still measured, but only as advice.
+# Hands may touch each other there: it could be a clap.
 UNIVERSAL = ('foot_slide_mm', 'ground_penetration_mm', 'joint_violations', 'pop_deg', 'hood_margin_mm',
-             'skirt_margin_mm', 'torso_margin_mm', 'arms_margin_mm', 'hem_span_mm')
+             'skirt_margin_mm', 'torso_margin_mm', 'arm_body_gap_mm', 'elbow_gap_mm', 'leg_gap_mm', 'hem_span_mm')
+SKIN = ('arm_body_gap_mm', 'elbow_gap_mm', 'arm_arm_gap_mm', 'leg_gap_mm')     # these share one line on screen
 NEED_AUTHOR = ('cues', 'cue_error_frames', 'strikes', 'whip_faults', 'stall_frames', 'eye_angle_deg', 'silhouette_pct',
                'turned_away_frames', 'recovery_mm', 'recovery_deg', 'end_speed_mm', 'com_shift_mm', 'hip_chest_deg')
 
@@ -69,7 +75,7 @@ def limits_for(meta, gate_garment=False):
     out = dict(LIMITS)
     if gate_garment:
         out['garment_exposure_pct'] = out['garment_exposure_pct']._replace(gate=True)
-    own = TARGETS.get(base_name(meta), {})
+    own = {} if meta.get('detected') else TARGETS.get(base_name(meta), {})
     for k in ('chest_turn_deg', 'com_low_pct'):
         if k in own:
             out[k] = out[k]._replace(limit=own[k])
@@ -94,8 +100,8 @@ def used(rule, limit, value):
     """Share of the limit that is used up: 0 = plenty of room, 1 = exactly at the limit, above 1 = over it."""
     if rule == MAX:
         return max(value, 0) / limit if limit else float(value > 0) * (1 + value)
-    if not limit:                                                 # a gap that only may not close: 50 mm is plenty of room
-        return max(1 - value / 50., 0.)
+    if limit <= 0:                                                # a gap that may close: 50 mm more is plenty of room
+        return max(1 - (value - limit) / 50., 0.)
     return limit / value if value > limit / 2 else 3 - 2 * value / limit
 
 

@@ -8,7 +8,7 @@ On the slab everything is relative to the slab, which carries the rider.
 """
 import numpy as np
 
-from ws_channels import FOOT_L, FOOT_R, GUARD, Move, coast, ease
+from ws_channels import FOOT_L, FOOT_R, Move, coast, ease
 
 G = 9.81
 

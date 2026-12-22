@@ -152,6 +152,23 @@ def runs_of(flags):
     return list(zip(np.flatnonzero(f == 1).tolist(), np.flatnonzero(f == -1).tolist()))
 
 
+def skim(sole, planted, height=.006, band=.004):
+    """How far a foot that is not planted travels sideways close to the floor: metres, one value per sample.
+
+    sole: (samples, points, 3) skin of the foot, relative to what it stands on; planted: is it in a contact?
+    The points that are lowest at that moment are followed to where the same points land, or were when they lifted off;
+    if the foot only brushes the floor, to where that began. The lowest spot itself proves nothing: in a good landing it
+    jumps from heel to toe.
+    """
+    low, out = sole[..., 2].min(1), np.zeros(len(sole))
+    for a, b in runs_of(~planted & (low < height)):
+        ends = [i for i in (a - 1, b) if 0 <= i < len(low) and planted[i]] or [a]
+        for i in range(a, b):
+            p = sole[:, sole[i, :, 2] < low[i] + band, :2]
+            out[i] = max(np.linalg.norm(p[i] - p[e], axis=1).min() for e in ends)
+    return out
+
+
 def run_of(flags):
     """(first index, length) of the longest run of True."""
     return max(((a, b - a) for a, b in runs_of(flags)), key=lambda r: r[1], default=(0, 0))

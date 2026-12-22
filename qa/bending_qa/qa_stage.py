@@ -9,7 +9,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 import qa_cameras as cams
-import ws_rig
+from qa_capture import visible
 
 SKY = (.30, .345, .39)                                           # linear colour of the backdrop
 
@@ -38,7 +38,7 @@ class Stage:
         self.made = []
         self.fit = getattr(args, 'fit_height', False)
         sc = self.scene = bpy.data.scenes.new('WSQA_Showcase')
-        for o in [arm] + ws_rig.deform_meshes(arm) if character else ():
+        for o in [arm] + visible(arm) if character else ():
             sc.collection.objects.link(o)
         r = sc.render
         r.engine = args.engine

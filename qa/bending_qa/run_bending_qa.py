@@ -10,7 +10,7 @@ Test any other action that is already on the rig, without changing it:
 
   blender -b Athlete_V68.blend -P qa/bending_qa/run_bending_qa.py -- --match "Bend_E0*" --out qa_out
 
-Writes report.md (for people), report.json, per_frame.csv and, with --video, bending_showcase.mp4 into --out.
+Writes report.md (for people), report.json, per_frame.csv and, with --video, water_stone_showcase.mp4 into --out.
 Exit code: 0 = everything passed, 1 = a check failed, 2 = could not run. The open .blend is never saved.
 """
 import argparse
@@ -35,7 +35,7 @@ import qa_report                                                  # noqa: E402
 import showcase                                                   # noqa: E402
 import ws_moves                                                   # noqa: E402
 import ws_rig                                                     # noqa: E402
-from qa_limits import IDLE, show                                  # noqa: E402
+from qa_limits import IDLE, LIMITS, show                          # noqa: E402
 
 
 def on_rig(action):
@@ -44,9 +44,14 @@ def on_rig(action):
 
 def read_meta(action):
     """What the action says about itself, or a bare description if it says nothing. Never writes to the action."""
-    if 'ws_metadata' in action:
-        return json.loads(action['ws_metadata'])
     a, b = (int(round(x)) for x in action.frame_range)
+    if 'ws_metadata' in action:
+        m = json.loads(action['ws_metadata'])
+        n = m['frames'][1]
+        if (a, b) != (1, n) or not all(1 <= f <= n for f in (*m['hero_frames'], *(e['frame'] for e in m['events']))):
+            raise ws_rig.RigError(f'{action.name} has keys from frame {a} to {b}, but its notes describe frames 1 to {n}. '
+                                  'Its timing was changed after it was built; add --rebuild to test a fresh one.')
+        return m
     return {'action': action.name, 'code': '', 'title': action.name.replace('_', ' '), 'mirrored': False, 'detected': True,
             'purpose': 'Existing action; the planted feet are read from the motion', 'fps': 30, 'first_frame': a,
             'frames': [1, b - a + 1], 'hero_frames': [], 'events': [], 'contacts': None, 'platform': False, 'gaze_target': None}
@@ -66,9 +71,11 @@ def matching(patterns):
     return [x for x in metas if x[0].name not in short]
 
 
-def collect(arm, only=None, rebuild=False):
+def collect(arm, only=None, rebuild=False, share=None):
     """The Water & Stone actions already in the file, plus any that still have to be built."""
     moves = ws_moves.pick(ws_moves.library(), only)
+    if share:                                                     # settled before building, which takes a while
+        moves = [m for m, _ in showcase.share_of([(m, {'frames': [1, m.frames]}) for m in moves], share)]
     have = {} if rebuild else {m.action: bpy.data.actions.get(m.action) for m in moves}
     have = {k: a for k, a in have.items() if a and 'ws_metadata' in a}
     todo = {m.name for m in moves if m.action not in have}
@@ -81,34 +88,24 @@ def in_order(actions):
     seen, rank = set(), {}
     for a, m in actions:
         rank[a.name] = 3 if m['code'] == IDLE else 2 if m.get('mirrored') else int(m['code'] in seen)
-        seen.add(m['code'])
+        if not m.get('mirrored'):
+            seen.add(m['code'])
     return sorted(actions, key=lambda x: rank[x[0].name])
 
 
-def share_of(actions, part):
-    """'2/4' -> the clips the second of four processes should work on; every share has about the same number of frames."""
-    try:
-        k, n = (int(x) for x in part.split('/'))
-        assert 1 <= k <= n
-    except (ValueError, AssertionError):
-        raise ws_rig.RigError(f'--share {part}: expected something like 1/4, 2/4, 3/4, 4/4') from None
-    bins = [[] for _ in range(n)]
-    for x in sorted(actions, key=lambda x: -x[1]['frames'][1]):
-        min(bins, key=lambda b: sum(m['frames'][1] for _, m in b)).append(x)
-    return [x for x in actions if x in bins[k - 1]]
-
-
-def run(arm, actions, garments=None, log=print, gate_garment=False, see=True):
+def run(arm, actions, garments=None, log=print, gate_garment=False, see=True, body=None):
     """Measure every (action, metadata). see=False skips the slow checks of face and garment visibility."""
-    meshes = qa_capture.Meshes(arm, garments)
+    meshes = qa_capture.Meshes(arm, garments, body)
     rest_P = ws_rig.rest_world(arm)
     results = []
-    with ws_rig.Playback(arm) as play:
+    with ws_rig.Playback(arm) as play, meshes.plain():
         arm.data.pose_position = 'REST'
         bpy.context.view_layer.update()
-        meshes.read_rest(bpy.context.evaluated_depsgraph_get(), rest_P['Head'])
+        meshes.read_rest(bpy.context.evaluated_depsgraph_get(), rest_P)
         arm.data.pose_position = 'POSE'
         log(f'Body {meshes.body.name!r}, garments {[o.name for o in meshes.garments] or "none (simple shapes only)"}')
+        for k, why in meshes.skin.not_measured().items():
+            log(f'{LIMITS[k].label} is not measured: {why}')
         for act, meta in actions:
             t = time.time()
             play.play(act)
@@ -131,16 +128,22 @@ def report(arm, results, unchanged):
             'existing_data_unchanged': unchanged, 'passed': all(r['pass'] for r in results), 'actions': results}
 
 
-def options():
-    p = argparse.ArgumentParser(prog='run_bending_qa.py')
+def test_options(p):
+    """What to test, and against what; the comparison has these as well."""
     builder.rig_options(p)
     p.add_argument('--match', nargs='+', metavar='PATTERN', help='test existing actions by name, e.g. "Bend_E0*" (read-only)')
     p.add_argument('--out', default='qa_out', help='folder for the results (default: qa_out)')
-    p.add_argument('--garments', nargs='+', metavar='OBJECT', help='garment mesh names (default: found by name)')
+    p.add_argument('--body', metavar='OBJECT', help='the mesh with the skin (default: found by itself)')
+    p.add_argument('--garments', nargs='+', metavar='OBJECT', help='the meshes of the clothes (default: found by themselves)')
     p.add_argument('--gate-garment', action='store_true', help='fail when skin pokes through the real garment')
     p.add_argument('--rebuild', action='store_true', help='rebuild the Water & Stone actions even if the file has them')
-    p.add_argument('--share', metavar='K/N', help='do only share K of N of the clips, to split a big render over several processes')
+
+
+def options():
+    p = argparse.ArgumentParser(prog='run_bending_qa.py', description='Motion and robe checks, and the MP4 showcase.')
+    test_options(p)
     showcase.options(p)
+    showcase.render_options(p)
     return p
 
 
@@ -153,17 +156,14 @@ def main():
     if a.match:
         actions = matching(a.match)
         print(f'{len(actions)} existing actions match; they are only read.')
+        actions = showcase.share_of(actions, a.share) if a.share else actions
     else:
-        actions, found = collect(arm, set(a.only) if a.only else None, a.rebuild)
+        actions, found = collect(arm, set(a.only) if a.only else None, a.rebuild, a.share)
         print(f'{len(found)} actions read from the file, {len(actions) - len(found)} built in memory.')
-    if not actions:
-        raise ws_rig.RigError('No move matches --only.')
     if a.share:
-        actions = share_of(actions, a.share)
-        print(f"Share {a.share}: " + (', '.join(m['title'] for _, m in actions) or 'nothing left to do'))
-        if not actions:
-            return 0
-    results = run(arm, actions, a.garments, gate_garment=a.gate_garment)
+        return showcase.render_share(arm, actions, a)
+    showcase.check_frames(actions, a)
+    results = run(arm, actions, a.garments, gate_garment=a.gate_garment, body=a.body)
     rep = report(arm, results, ws_rig.fingerprint(arm) == before)
     print('Report:', qa_report.write(rep, out))
     if not rep['existing_data_unchanged']:
@@ -176,6 +176,7 @@ def main():
 
 def finish(fn):
     """Run fn and leave with its exit code; blender -b would otherwise always return 0."""
+    sys.stdout.reconfigure(line_buffering=True)                   # progress shows at once, also through a pipe
     try:
         code = fn()
     except (ws_rig.RigError, OSError) as e:

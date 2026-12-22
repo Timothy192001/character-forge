@@ -130,12 +130,12 @@ class Result:
 
 def feet(c, r):
     c.planted = {}
-    hover, slides = np.zeros(c.N), []
-    skid = np.zeros(c.N)
+    hover, slides, skids = np.zeros(c.N), [], []
     for s in 'lr':
         ball, ank = c.P[f'ball_{s}'], c.P[f'foot_{s}']
         flat = np.degrees(np.arccos(np.clip(c.D[f'foot_{s}'][:, 2, 2], -1, 1))) < 1.5
-        low = np.array([b[c.mesh.foot[s], 2].min() for b in c.body])
+        sole = np.einsum('tki,tij->tkj', c.cap['feet'][s] - c.T0[:, None], c.R0)
+        low = sole[c.whole][..., 2].min(1)
         piv = np.zeros(len(c.t), bool)
         for a, b in c.meta['contacts'][s]['pivot']:
             piv |= (c.t >= a) & (c.t <= b)
@@ -157,15 +157,11 @@ def feet(c, r):
         r.per[f'planted_{s}'] = c.planted[s].astype(float)
         r.per[f'foot_slide_{s}_mm'] = c.per_frame(drift) * 1000
         slides.append(r.per[f'foot_slide_{s}_mm'])
-        step, run = np.linalg.norm(np.diff(ball[c.whole][:, :2], axis=0), axis=1), 0.
-        for f in range(1, c.N):                                   # a foot that is not planted must not scrape along
-            scrape = not (c.planted[s][f] or c.planted[s][f-1]) and max(low[f], low[f-1]) < .004
-            run = run + step[f-1] if scrape else 0.
-            skid[f] = max(skid[f], run)
-    r.track('foot_slide_mm', np.maximum(*slides), why=np.where(slides[0] >= slides[1], 'left foot', 'right foot'))
-    r.track('skid_mm', skid * 1000)
+        skids.append(c.per_frame(mq.skim(sole, on)) * 1000)
+    for k, v in (('foot_slide_mm', slides), ('skid_mm', skids)):
+        r.track(k, np.maximum(*v), why=np.where(v[0] >= v[1], 'left foot', 'right foot'))
     # the world floor counts on moving platforms too: a slab that tilts near the ground takes a foot through it
-    support, floor = (np.array([1000 * max(-b[:, 2].min(), 0) for b in v]) for v in (c.body, c.cap['body']))
+    support, floor = (c.per_frame(np.maximum(-v, 0)) * 1000 for v in c.cap['low'].T)
     r.track('ground_penetration_mm', np.maximum(support, floor),
             why=np.where(floor > support, 'through the world floor', 'through the platform') if c.meta['platform'] else None)
     r.track('foot_hover_mm', hover * 1000)
@@ -289,6 +285,18 @@ def robe(c, r):
         r.track('eye_angle_deg', np.degrees(np.arccos(np.clip(-d[:, 1], -1, 1))), where=c.toward)
 
 
+def skin(c, r):
+    """Arms and legs against the rest of the body, on the real skin (see qa_skin.py)."""
+    r.info['meshes'] = c.mesh.names
+    r.info['not_measured'] = c.mesh.skin.not_measured()
+    for k in c.cap['gaps'][0]:
+        per, who = np.full(c.N, np.inf), [''] * c.N
+        for f, pose in zip(c.near[::2], c.cap['gaps']):           # half frames
+            if pose[k][0] < per[f]:
+                per[f], who[f] = pose[k]
+        r.track(k, per, least=True, why=who)
+
+
 def outline(c, r):
     if 'face' in c.cap:
         face = c.cap['face']
@@ -297,9 +305,8 @@ def outline(c, r):
         r.info['face_visible_by_camera_pct'] = {f'{a:+d}°': [round(float(face[:, j].min()), 1), round(float(face[:, j].mean()), 1)]
                                                 for j, a in enumerate(FACE_CAMS)}
         if c.mesh.garments:
-            r.info['garments'] = [o.name for o in c.mesh.garments]
-            if all(n.startswith('STANDIN_') for n in r.info['garments']):
-                r.info['not_judged'] = 'not judged (preview robe)'
+            if all(o.name.startswith('STANDIN_') for o in c.mesh.garments):
+                r.info['not_measured']['garment_exposure_pct'] = 'not judged (preview robe)'
             else:
                 r.track('garment_exposure_pct', c.cap['exposed'])
     sil = {f: silhouette(c.cap['body'][f-1], c.mesh.arms) for f in c.meta['hero_frames']}
@@ -400,7 +407,7 @@ def measure(cap, meta, meshes, rest_P, gate_garment=False):
     if meta['contacts'] is None:
         meta['contacts'] = detect_contacts(cap, meshes)
     c, r = Clip(cap, meta, meshes, rest_P), Result()
-    for check in (feet, joints, pops, balance, torso, robe, outline):
+    for check in (feet, joints, pops, balance, torso, robe, skin, outline):
         check(c, r)
     timing(c, r, dodge(c, r))
     rows = {}
