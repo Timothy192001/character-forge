@@ -61,6 +61,23 @@ def tucked(person, covered, clothes):
     return person
 
 
+def shadowed(person, parts, strength):
+    """The shadow of a deep hood on the face, as vertex colours, so that it is there in any light: darkest under the brim and beside
+    the cheeks, lighter toward the chin."""
+    eye, chin, ear = (person.landmarks[k] for k in ('eye_l', 'chin', 'ear_l'))
+    neck = person.design_world[human.N['neck_01'], :3, 3]
+    for p in parts:
+        at = human.pose(p.points, p.joints, p.weights, person.design_world)
+        mine = np.where(np.isin(p.joints, [human.N['Head'], human.N['neck_01']]), p.weights, 0).sum(1)
+        up = human.step((at[:, 1] - chin[1] + .02) / (eye[1] + .03 - chin[1]))
+        aside = np.clip(np.abs(at[:, 0]) / ear[0], 0, 1) ** 2
+        if p.name.startswith(('Tunic', 'Coat')):                   # their collars stand in the hood
+            mine = human.step((.11 - np.hypot(at[:, 0], at[:, 2] - neck[2])) / .02) * human.step((at[:, 1] - neck[1] + .03) / .04)
+        dark = strength * mine * np.clip(.66 + .26 * up + .25 * aside, 0, 1)
+        colour = np.ones((len(at), 3)) if p.color is None else np.array(p.color)[:, :3]
+        p.color = colour * (1 - dark[:, None] * [.94, .97, 1.])
+
+
 def make(name, recipe):
     person = human.fit_body({**recipe, 'name': name})
     if 'outfit' in recipe:
@@ -74,6 +91,9 @@ def make(name, recipe):
     rest = sum(len(p.tris) for some, _ in pieces for p in some)
     inner = person if covered is None else tucked(person, covered, draped)
     pieces.insert(0, skin.build(inner, recipe['skin'], covered, draped, int(np.clip(TRIANGLES - rest, 6000, 8600))))
+    if recipe.get('hooded'):
+        shadowed(person, [p for some, _ in pieces for p in some if p.name in ('Skin', 'Eyes', 'Hair', 'Brows', 'Lashes', 'Tunic', 'TunicTrim',
+                                                                       'Coat', 'CoatTrim')], recipe['hooded'])
     parts = [p for some, _ in pieces for p in some]
     table = {k: m for _, some in pieces for k, m in some.items()}
     up = lambda p: round(float(p[1] + rig.SOLE) * person.scale, 4)

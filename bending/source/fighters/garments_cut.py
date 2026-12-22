@@ -287,6 +287,7 @@ def top(form, gap=.008, belt=1.075, body_rows=24, hole=22, columns=24, nape_colu
             c.line('trim_' + s, arm[-1 - cuff])
         c.line('edge_' + s, strip[:, 0])
         c.line('collar_' + s, strip[:, -1])
+    c.line('spine', edge['back_l'][:, -1])
     c.line('belt', np.r_[edge['front_l'][0], edge['front_r'][0], edge['back_l'][0], edge['back_r'][0]])
     return c, edge
 
@@ -455,11 +456,18 @@ def skirt(form, space, belt=1.085, hem=.50, opening=(8., 20.), columns=116, rows
 
 # ------------------------------------------------------------------------------------------------ hood and mantle
 
-def face_edge(form, n, width=.034, top=.020, front=.0, low=.034):
+def face_edge(form, n, width=.034, top=.020, front=.0, low=.034, brim=None):
     """The hood's opening, from the middle of the forehead down the left side to the middle under the chin: (n, 3). It stays clear
-    of the face: `width` beside the temples, `top` above the brow line, `low` under the chin."""
+    of the face: `width` beside the temples, `top` above the brow line, `low` under the chin. brim: a deep hood instead, pulled down
+    to this height above the eyes and standing `front` ahead of them, so that no hair shows and the face lies in its shadow."""
     m = form.mark
     eye, ear, chin, crown = m['eye_l'], m['ear_l'], m['chin'], m['crown']
+    if brim is not None:
+        z = eye[2] + front
+        return curve([[0, eye[1] + brim, z + .010], [ear[0] * .42, eye[1] + brim - .002, z + .005],
+                      [ear[0] * .86, eye[1] + brim * .72, z - .012], [ear[0] + width * .72, eye[1] - .004, z - .024],
+                      [ear[0] + width * .52, mix(eye[1], chin[1], .60), z - .030], [ear[0] * .80, chin[1] - low * .36, z - .024],
+                      [ear[0] * .38, chin[1] - low * .90, z - .016], [0, chin[1] - low, z - .012]], n)
     knots = [[0, crown[1] + top - .012, eye[2] + front + .006], [ear[0] * .50, crown[1] + top - .022, eye[2] + front - .002],
              [ear[0] + width * .62, mix(eye[1], crown[1], .52), eye[2] + front - .026],
              [ear[0] + width * .86, eye[1] - .010, eye[2] + front - .042],
@@ -470,14 +478,15 @@ def face_edge(form, n, width=.034, top=.020, front=.0, low=.034):
 
 
 def hood(form, points, tris, head_rows=30, neck_rows=9, mantle_rows=26, columns=50, gap=.020, back=.022, reach=(.150, .235, .235),
-         edge=None, cowl=(1.22, 1.12), full=1.15, neck_gap=.024, peak=.006, trim=(.022, 3), hem_rows=2, throat=.092, down=False):
+         opening=None, cowl=(1.22, 1.12), full=1.15, neck_gap=.024, peak=.006, trim=(.022, 3), hem_rows=2, throat=.092, down=False, lag=0.):
     """Hood and mantle in one piece, sewn over the crown, down the back of the head and under the chin. points, tris: what it lies
     on. reach: how far the mantle runs down in front, over the arm and behind. cowl: spare cloth around and along the neck. trim:
     width and columns of the band around the face. throat: how wide the neck of the mantle is, outside of any collar. down: the
-    hood is pushed back and starts as a bag behind the neck."""
+    hood is pushed back and starts as a bag behind the neck. opening: options of `face_edge`. lag: how much of its crown and back stays
+    behind when the head turns or nods."""
     c, m, j = Cut(), form.mark, form.j
     middle = np.array([0, m['eye_l'][1] + .012, m['ear_l'][2] - .008])
-    face = face_edge(form, head_rows) if edge is None else edge
+    face = face_edge(form, head_rows, **(opening or {}))
     skull = form.tris['head']
     # back seam: from the back of the crown down to the nape
     up = np.radians(np.linspace(62, -52, head_rows))
@@ -581,7 +590,7 @@ def hood(form, points, tris, head_rows=30, neck_rows=9, mantle_rows=26, columns=
     c.line('crown', ids[rows - 1])
     c.line('neck', ids[level == head_rows + neck_rows])
     out = dict(grid=ids, face=ids[head_level, 0], level=level, head_rows=head_rows, neck_rows=neck_rows, rows=rows,
-               columns=columns, dome=spread(half), down=down)
+               columns=columns, dome=spread(half), down=down, lag=lag)
     if down:
         sheet, nape = bag(mantle, share, head_rows)
         out['start'] = spread(np.concatenate([sheet, neck_part(nape), mantle]))

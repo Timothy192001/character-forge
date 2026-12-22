@@ -103,11 +103,13 @@ class Field:
         half[np.unique(e['skirt_l'])], half[np.unique(e['skirt_r'])] = 1, -1
         half[np.intersect1d(e['skirt_l'], e['skirt_r'])] = 0
         back = np.exp(-(x[:, 0] / .07) ** 2) * (x[:, 2] < -.02)
-        return self.belted(x, mix(self.hanging(x, half), self.hanging(x, seam=.06), back[:, None]), .02)
+        return self.belted(x, mix(self.hanging(x, half, swing=e['swing']), self.hanging(x, seam=.06, swing=e['swing']),
+                                  back[:, None]), .02)
 
-    def hanging(self, x, half=None, seam=.12):
+    def hanging(self, x, half=None, seam=.12, swing=0.):
         """Something that hangs from the belt over the thighs. half: 1 / -1 = it belongs to the left / right one, 0 = to both.
-        seam: in the middle both share a strip this wide."""
+        seam: in the middle both share a strip this wide. swing: from how much further up (metres) the back and the sides are
+        thrown about by the lower leg, too."""
         y, one = x[:, 1], np.zeros((len(x), len(N)))
         hip, knee = self.form.j['thigh_l'][1], self.form.j['calf_l'][1]
         # a lifted thigh carries the front from just below the hip, the back later
@@ -115,7 +117,7 @@ class Field:
         thigh = smooth01((self.belt[0] - y) / (self.belt[0] - mix(hip, knee, mix(.46, .26, ahead))))
         # a bent knee pushes the calf against the back and the sides of the cloth
         front = smooth01((x[:, 2] - .04) / .10 + .5)
-        calf = mix(1., .45, front) * smooth01((knee + .13 - y) / .20)
+        calf = mix(1., .45, front) * smooth01((knee + .13 + swing * (1 - front) - y) / (.20 + .5 * swing))
         both = smooth01(x[:, 0] / seam + .5)
         left = both if half is None else np.where(half == 0, both, half > 0)
         for s, share in (('l', left), ('r', 1 - left)):
@@ -135,6 +137,10 @@ class Field:
         k = np.clip((level - (e['head_rows'] - 3)) / (e['neck_rows'] + 5), 0, 1)
         head = 1 - smooth01(k * 1.25)
         neck = .45 * np.sin(np.pi * k) ** 2
+        if e['lag']:                                              # loose cloth: the further behind the rim, the later it follows
+            back = np.zeros(len(x))
+            back[e['grid'].ravel()] = np.tile(np.linspace(0, 1, e['columns']), len(e['grid']))
+            neck = np.maximum(neck, e['lag'] * smooth01((back - .30) / .55))
         head *= 1 - neck
         w = w * (1 - head - neck)[:, None]
         w[:, N['Head']] += head

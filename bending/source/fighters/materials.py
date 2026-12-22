@@ -142,6 +142,8 @@ def motif(name, w):
     """Embroidery as lines (points in metres along x and across y, 0 .. w) with their thickness: [(line, width)]. It repeats every
     LENGTH."""
     out = []
+    if name == 'plain':                                           # only the seams
+        return out
     if name == 'wave':                                            # curling crests, one after the other, over a calm line
         for k in range(5):
             x, p = (k + .55) * LENGTH / 5, LENGTH / 5
