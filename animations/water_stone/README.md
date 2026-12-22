@@ -38,6 +38,16 @@ blender -b --factory-startup -P animations/water_stone/build_water_stone.py -- -
 The script stops, and saves nothing, if the rig differs from the verified V68 numbers or if any existing action,
 NLA track, bind pose, weight or shape key changed. Testing and the demo video: `qa/bending_qa/README.md`.
 
+## Tested
+
+All twelve clips pass every check of `qa/bending_qa` in Blender 4.3.2 on two test bodies with the V68 skeleton: the built-in
+one, and the look-dev kit's with its stand-in hooded robe (it borrows the names of the Fit robe but is not that robe). Its
+report is in `qa/bending_qa/sample_report/`. The clips have not been played on the V68 file or in the Fit 1.4 robe yet. The
+reference video was not available either, so the moves follow the written brief.
+
+In the stand-in robe at most 0.75 % of the covered skin shows through on any frame, nearly all of it on the neck inside the
+hood, in Stone Ride and the dodges. The boots reach at most 4 mm below the floor; 2 mm of that is already there at rest.
+
 ## Chaining the clips
 
 - Every clip starts and ends at rest on the same guard (left foot forward), so any clip can follow any other, cut or

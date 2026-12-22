@@ -85,7 +85,7 @@ class Playback(unittest.TestCase):
 
 
 class WhoIsWho(unittest.TestCase):
-    """Which mesh is the body and which ones are clothes. V68 calls them Body and S1Fit_Outfit, and the robe has more points."""
+    """Which mesh is the body and which ones are clothes. V68 calls them Body and S1Fit_Outfit; a robe can have more points."""
 
     def setUp(self):
         self.arm, _ = support.standin()

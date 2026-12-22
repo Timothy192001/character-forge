@@ -37,6 +37,8 @@ left out.
 (described in `REPORT_FORMAT.md`), and `water_stone_showcase.mp4`. Exit code 0 = everything passed, 1 = a check failed,
 2 = it could not run.
 
+`sample_report/` holds such a report: all twelve clips on the look-dev kit's test body in its stand-in hooded robe.
+
 | Option | What it does |
 |---|---|
 | `--only W01 Dodge` | just these moves |
