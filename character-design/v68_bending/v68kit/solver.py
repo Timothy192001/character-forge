@@ -8,7 +8,9 @@ rotations from them:
     reaching out with the arms makes the hips counter-shift;
   * feet are pinned to the ground through the ball of the foot (two-bone leg IK, heel roll, toes flat);
   * hands use two-bone arm IK with a moving collarbone, forearm twist and soft wrist limits;
-  * all rotations are world-space "deltas" from the rest pose, so bone roll never matters.
+  * all rotations are world-space "deltas" from the rest pose, so bone roll never matters;
+  * moves that ask for it (natural() in moves.py) also get hips that tilt with the real load on each foot, and hands
+    that trail and whip like the loose ends they are.
 
 Stage axes used for authoring: (lat, fwd, up) = (+X character's left, -Y, +Z). Angles in degrees:
 yaw + = turn left, pitch + = lean forward, roll + = lean to the character's left.
@@ -112,6 +114,31 @@ def centre_of_mass(P, head_up=np.array([0, 0, .09])):
 ELBOW_MIN, KNEE_MIN = 6., 7.          # never fully lock a joint
 TWIST_MID, TWIST_HALF = 78., 92.      # forearm: 0 = palm-down T-pose, + = towards palm up
 WRIST_MAX = 68.
+HEEL_BACK = .035                      # the heel turns on the floor this far behind the ankle joint (m)
+HIP_DROP = 4.5                        # pelvis tilt with all the weight on one leg (deg)
+SWING_MAX, SWING_GAIN = 15., .30      # loose hand: largest swing (deg), and deg per m/s2 of wrist acceleration
+
+
+def spring(want, freq, damping, sub=8):
+    """Follow a (frames x values) signal like a damped spring: a little late, with a small overshoot."""
+    w, dt = 2 * np.pi * freq, 1 / (30 * sub)
+    x, v, out = np.zeros(want.shape[1]), np.zeros(want.shape[1]), [np.zeros(want.shape[1])]
+    for i in range(1, len(want)):
+        for k in range(sub):
+            aim = want[i-1] + (want[i] - want[i-1]) * (k + .5) / sub
+            v = v + dt * (w * w * (aim - x) - 2 * damping * w * v)
+            x = x + dt * v
+        out.append(x)
+    return np.array(out)
+
+
+def between(vals, f):
+    """Smooth value at fractional frame f of a list that starts at frame 1."""
+    i = int(np.clip(np.floor(f) - 1, 0, len(vals) - 2))
+    u = f - 1 - i
+    a, b = vals[i], vals[i+1]
+    ma, mb = (b - vals[max(i-1, 0)]) / 2, (vals[min(i+2, len(vals)-1)] - a) / 2
+    return (1 + 2*u) * (1-u)**2 * a + u * (1-u)**2 * ma + u*u * (3 - 2*u) * b + u*u * (u-1) * mb
 
 
 class Solver:
@@ -125,7 +152,7 @@ class Solver:
                         np.linalg.norm(P[f'hand_{s}'] - P[f'lowerarm_{s}'])) for s in 'lr'}
         self.leg = {s: (np.linalg.norm(P[f'calf_{s}'] - P[f'thigh_{s}']),
                         np.linalg.norm(P[f'foot_{s}'] - P[f'calf_{s}'])) for s in 'lr'}
-        self._pel = self._hip_z = None
+        self._pel = self._hip_z = self._swing = None
 
     # -- two-bone IK ----------------------------------------------------------------------------------
     @staticmethod
@@ -190,13 +217,20 @@ class Solver:
         """
         dt = 1 / (30 * sub)
         fs = np.arange(0, (move.frames - 1) * sub + 1) / sub + 1
-        up = lambda s, f: any(k['foot'] == 'foot_' + s and k['start'] <= f <= k['end'] for k in move.contacts)
-        z = []
+        spans = [(k['foot'], k['start'], k['end']) for k in move.contacts] + list(move.touch)
+        up = lambda s, f: any(n == 'foot_' + s and a <= f <= b for n, a, b in spans)
+        z, share = [], []
         for f in fs:
-            c = move.sample(f)
+            c = move.sample(f, ('footL', 'footR', 'com', 'wt'))
             l, r = up('l', f), up('r', f)
-            z.append(self.pressure_point(c, c['wt'][0] if l == r else float(l)))
+            share.append(c['wt'][0] if l == r else float(l))
+            z.append(self.pressure_point(c, share[-1]))
         z = np.array(z)
+        # the same load, softened over about 0.1 s, for the tilt of the hips
+        d = np.arange(-4 * sub, 4 * sub + 1)
+        kern = np.exp(-.5 * (d / (1.3 * sub)) ** 2)
+        soft = np.convolve(np.pad(share, 4 * sub, mode='edge'), kern / kern.sum(), 'valid')
+        self._load = lambda f: float(np.interp(f, fs, soft))
         tau = np.sqrt(1.02 / 9.81)
         n = int(6 * tau / dt)
         k = np.exp(-np.abs(np.arange(-n, n + 1)) * dt / tau)
@@ -214,21 +248,60 @@ class Solver:
     def solve_move(self, move, frames=None):
         """Solve every frame of a move. Yields (frame, controls, D, P)."""
         goal = self.balance(move)
-        self._pel = self._hip_z = None
+        self._pel = self._hip_z = self._swing = None
         fs = np.arange(1, move.frames + 1)
-        z = np.array([self.solve(move.sample(f), goal(f))[1]['pelvis'][2] for f in fs])
+        cs = [self.enliven(move.sample(f), f) for f in fs]
+        first = [self.solve(c, goal(f)) for c, f in zip(cs, fs)]
+        z = np.array([P['pelvis'][2] for D, P in first])
         d = np.arange(-6, 7)
         k = np.exp(-.5 * (d / 1.7) ** 2)
         zs = np.convolve(np.pad(z, 6, mode='edge'), k / k.sum(), 'valid')
         e = np.clip(np.minimum(fs - 1, move.frames - fs) / 5, 0, 1)         # exact guard height at both ends
         zs = z + (zs - z) * e
         self._pel = None
+        if any(c['auto'][1] for c in cs):
+            self._swing = self.hand_swing(first, zs - z)
         for f in (frames if frames is not None else fs):
-            c = move.sample(f)
+            c = self.enliven(move.sample(f), f)
             self._hip_z = float(np.interp(f, fs, zs))
             D, P = self.solve(c, goal(f))
             yield f, c, D, P
-        self._hip_z = None
+        self._hip_z = self._swing = None
+
+    # -- automatic life (only for moves that call natural()) ---------------------------------------------
+    def enliven(self, c, f):
+        """Add what follows from the physics of the move to the controls of frame f."""
+        hips, wrist = c['auto']
+        if hips:                     # the side without weight drops, the ribs lean a little back over the standing leg
+            u = 1 - 2 * self._load(f)
+            r = hips * HIP_DROP * u * abs(u) ** .5
+            c['pelvis'], c['chest'] = c['pelvis'] + [0, 0, r], c['chest'] + [0, 0, -.25 * r]
+        if wrist and self._swing:
+            for S in 'LR':
+                turn, flex = (between(v, f) for v in self._swing[S])
+                loose = wrist * (1 - .6 * np.clip(c['curl' + S][1:].mean(), 0, 1))       # a fist keeps the wrist firm
+                c['swing' + S] = loose * turn
+                c['curl' + S] = c['curl' + S] + loose * flex * np.array([[.3], [1], [1.05], [1.1], [1.15]])
+        return c
+
+    def hand_swing(self, first, lift):
+        """How far each hand swings behind (or ahead of) its forearm: a loose mass on a springy wrist."""
+        out = {}
+        for s, sg in (('l', 1), ('r', -1)):
+            p = np.array([P[f'hand_{s}'] for D, P in first])
+            p[:, 2] += lift
+            along = np.array([D[f'hand_{s}'] @ [sg, 0, 0] for D, P in first])
+            palm = np.array([D[f'hand_{s}'] @ [0, 0, -1.] for D, P in first])
+            q = np.pad(p, ((1, 1), (0, 0)), mode='edge')
+            acc = (q[2:] - 2 * q[1:-1] + q[:-2]) * 900
+            q = np.pad(acc, ((1, 1), (0, 0)), mode='edge')
+            acc = q[:-2] * .25 + q[1:-1] * .5 + q[2:] * .25
+            turn = spring(-SWING_GAIN * np.cross(along, acc), 4.2, .6)      # degrees about each world axis
+            n = np.linalg.norm(turn, axis=1, keepdims=True)
+            turn = turn * SWING_MAX * np.tanh(n / SWING_MAX) / np.maximum(n, 1e-9)
+            flex = spring(-.0022 * (acc * palm).sum(1, keepdims=True), 3.4, .6)      # fingers swing a moment later
+            out[s.upper()] = turn, .09 * np.tanh(flex / .09)
+        return out
 
     def foot(self, f, P0, s):
         lat, fwd, lift, yaw, heel = f
@@ -238,7 +311,7 @@ class Solver:
         ball0, ank0 = P0[f'ball_{s}'], P0[f'foot_{s}']
         ball = np.array([lat, -fwd, ball0[2] + lift])
         if heel < 0:
-            hp0 = np.array([ank0[0], ank0[1] + .035, 0.])
+            hp0 = np.array([ank0[0], ank0[1] + HEEL_BACK, 0.])
             hp = ball + R @ (hp0 - ball0)
             ball = hp + F @ (ball0 - hp0)
         return {'ankle': ball + F @ (ank0 - ball0), 'ball': ball, 'D': F, 'toe': R if heel >= 0 else F, 'yaw': yaw}
@@ -249,16 +322,19 @@ class Solver:
         Dp, Dc = ypr(*c['pelvis']), ypr(*c['chest'])
         D['pelvis'] = Dp
         # hip height: the straighter of the two legs gets the authored knee bend (soft minimum of both)
-        zs = []
+        zs, top = [], []
         for s in 'lr':
             off = Dp @ (P0[f'thigh_{s}'] - P0['pelvis'])
             l1, l2 = self.leg[s]
-            d2 = l1*l1 + l2*l2 + 2*l1*l2*np.cos(np.radians(max(c['bend'][0], KNEE_MIN + 2)))
             h2 = np.sum((pel[:2] + off[:2] - feet[s]['ankle'][:2]) ** 2)
-            zs.append(feet[s]['ankle'][2] + np.sqrt(max(d2 - h2, .04)) - off[2])
+            for out, flex in ((zs, max(c['bend'][0], KNEE_MIN + 2)), (top, KNEE_MIN + 1)):
+                d2 = l1*l1 + l2*l2 + 2*l1*l2*np.cos(np.radians(flex))
+                out.append(feet[s]['ankle'][2] + np.sqrt(max(d2 - h2, .04)) - off[2])
         z = -.012 * np.logaddexp(-zs[0] / .012, -zs[1] / .012) + .012 * np.log(2)
         if self._hip_z is not None:                                         # second pass: time-smoothed height
             z = min(self._hip_z, min(zs) + .015)
+            if c['auto'][0]:                                                # never so high that a foot is pulled off the floor
+                z += min(c['auto'][0], 1) * (-.002 * np.logaddexp(-z / .002, -min(top) / .002) - z)
         P['pelvis'] = np.array([pel[0], pel[1], z])
         fk = lambda b: P[PARENT[b]] + D[PARENT[b]] @ (P0[b] - P0[PARENT[b]])
         rel = Dp.T @ Dc
@@ -282,8 +358,8 @@ class Solver:
             h = c['hand' + S]
             # collarbone: lifts with the arm, comes forward with a reach, plus an optional shrug
             sh0 = P['spine_03'] + Dc @ (P0[f'upperarm_{s}'] - P0['spine_03'])
-            el = 9 * np.tanh(max(h[2] + .22, 0) / .3) + c['shrug'][0]
-            pr = 13 * np.tanh((h[1] - .12) / .4)
+            el = 9 * np.tanh(max(h[2] + .22, 0) / .3) + c['shrug'][0] + c['clav' + S][0]
+            pr = 13 * np.tanh((h[1] - .12) / .4) + c['clav' + S][1]
             b = f'clavicle_{s}'
             P[b] = fk(b)
             D[b] = Dc @ axis_rot(Z, -sg * pr) @ axis_rot(Y, -sg * el)
@@ -311,6 +387,9 @@ class Solver:
         M = quat_mat(q)                                                     # columns: fingers, palm (out,fwd,up)
         flip = np.array([sg, -1, 1.])
         want = Dc @ frame_from(M[:, 0] * flip, M[:, 1] * flip) @ frame_from([sg, 0, 0], [0, 0, -1]).T
+        v = c.get('swing' + s.upper())
+        if v is not None and np.linalg.norm(v) > 1e-9:
+            want = axis_rot(v, np.linalg.norm(v)) @ want
         fore = D[f'lowerarm_{s}']
         ax = sg * unit(self.P0[f'hand_{s}'] - self.P0[f'lowerarm_{s}'])       # rest forearm axis, pointing to +X
         swing, tw = swing_twist(fore.T @ want, ax)
@@ -326,7 +405,8 @@ class Solver:
     def fingers(self, c, D, P):
         P0 = self.P0
         for s, sg in (('l', 1), ('r', -1)):
-            curl, spread, thumb = c['grip' + s.upper()]
+            spread = c['grip' + s.upper()][1]
+            curls = np.clip(c['curl' + s.upper()], (-.16, -.06, -.06), 1.06)          # finger joints barely bend backwards
             H, palm, base = D[f'hand_{s}'], np.array([0, 0, -1.]), P[f'hand_{s}']
             for i, f in enumerate(FINGERS):
                 n = [f'{f}_01_{s}', f'{f}_02_{s}', f'{f}_03_{s}', f'{f}_04_leaf_{s}']
@@ -334,13 +414,15 @@ class Solver:
                 d = unit(P0[n[1]] - P0[n[0]])
                 if f == 'thumb':
                     ax = unit(np.cross(d, unit([-.25 * sg, .9, -.35])))
-                    bend = [thumb * 24 - 8 * (1 - thumb), thumb * 34, thumb * 46]
-                    R = H @ axis_rot([sg, 0, 0], sg * thumb * 14)
+                    t0, t1, t2 = np.maximum(curls[0], 0)
+                    bend = [t0 * 24 - 8 * (1 - t0), t1 * 34, t2 * 46]
+                    R = H @ axis_rot([sg, 0, 0], sg * t0 * 14)
                 else:
                     ax = unit(np.cross(d, palm))
                     more = 1 + .07 * (i - 2)                                # little finger closes a bit more
-                    bend = [curl * 78 * more, curl * 96 * more, curl * 62 * more]
-                    R = H @ axis_rot(palm, sg * (i - 2.2) * -7 * spread * (1 - min(curl, 1)))
+                    c0, c1, c2 = curls[i]
+                    bend = [c0 * 78 * more, c1 * 96 * more, c2 * 62 * more]
+                    R = H @ axis_rot(palm, sg * (i - 2.2) * -7 * spread * (1 - np.clip(c0, 0, 1)))
                 for j, b in enumerate(n):
                     if j < 3:
                         R = R @ axis_rot(ax, bend[j])
