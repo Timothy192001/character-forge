@@ -206,6 +206,7 @@ class Move:
     world_look = False                                # platform moves: `look` stays put in the world, not on the platform
     loop = False                                      # the clip runs on into its own first frame
     grounded = False                                  # the feet only push where a sole stands; `weight` is just a wish
+    flowing = FLOWING                                 # the controls that flow() lets run through their keys
 
     def __init__(self, code, name, frames, title, purpose, hero, platform=False, target=None):
         self.code, self.name, self.frames = code, name, frames
@@ -375,7 +376,7 @@ class Move:
             return self._fine
         N, F = self.frames, self.fluid
         t = np.arange((N - 1) * FINE + 1) / FINE + 1
-        c = {n: self._track(n, t) for n in self.keys if n.rstrip('LR') in FLOWING}
+        c = {n: self._track(n, t) for n in self.keys if n.rstrip('LR') in self.flowing}
         fade = ease(np.minimum((t - 1) / 5., (N - t) / 8.))[:, None]
         if F['alive']:                                            # nobody holds perfectly still
             b = lambda hz, ph: np.sin(2 * np.pi * hz * (t - 1) / FPS + ph)[:, None]
@@ -417,7 +418,7 @@ class Move:
 
     def sample(self, f):
         c = {n: self._val(n, f) for n in self.keys if not n.startswith('pose') and
-             not (self.fluid and n.rstrip('LR') in FLOWING)}
+             not (self.fluid and n.rstrip('LR') in self.flowing)}
         c['weight'] = np.array([self.pressure(f)])
         if self.fluid:
             whole, t, dense = self.fine()

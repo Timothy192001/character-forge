@@ -378,6 +378,7 @@ def balance_path(cop, ends, R, T, z, loop=False, area=None, aim=None):
                 M = R[i].T @ R[j] * q * FPS ** 2
                 A[row, 2*j:2*j+2] -= k * M[:2, :2]
                 B[row] += k * (M[:2, 2] * z[j] + (R[i].T @ T[j])[:2] * q * FPS ** 2)
+        E, F = np.zeros((0, 2 * m)), np.zeros(0)
         if not loop:
             E, F = np.zeros((12, 2 * m)), np.zeros(12)
             pin = 200 if area is None else 1e4
@@ -388,8 +389,11 @@ def balance_path(cop, ends, R, T, z, loop=False, area=None, aim=None):
         if area is None:
             xy = np.linalg.lstsq(A, B, rcond=None)[0].reshape(-1, 2)
         else:                                                     # ADMM: settle between the wish, the soles and the ends
+            cop, area = cop[:m], area[:m]
             A, known, rho = A[:2*m], B[:2*m] - np.ravel(cop), 4.
             flow = .5 * (np.eye(2 * m, k=2) - np.eye(2 * m))[:-2]        # pressure rolls from foot to foot, no jumps
+            if loop:
+                flow = .5 * (np.roll(np.eye(2 * m), 2, 1) - np.eye(2 * m))
             pull = np.sqrt(np.repeat(aim[:m, 2], 2))
             M = np.linalg.pinv(np.vstack([A * (1 + rho) ** .5, flow @ A, np.diag(pull), E]))
             rest = np.concatenate([flow @ known, pull * np.ravel(aim[:m, :2]), F])
@@ -402,7 +406,8 @@ def balance_path(cop, ends, R, T, z, loop=False, area=None, aim=None):
                 u = u + push - q
         if loop:
             xy = np.vstack([xy, xy[:1]])
-            xy = xy + ends[0] - xy[0]
+            if area is None:
+                xy = xy + ends[0] - xy[0]
         com = np.column_stack([xy, z])
     return xy
 

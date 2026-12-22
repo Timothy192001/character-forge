@@ -1,0 +1,446 @@
+"""Locomotion clips: how a fighter stands, walks, runs, turns, jumps and lands."""
+import clips
+import numpy as np
+
+from motion.chain import arrive, pose
+from motion.clip import Clip
+from motion.gait import Foot, gait
+from motion.solver import CALF, FORE, HEEL, OFF, P0, STAGE, THIGH, UPPER
+from motion.take import Take
+from motion.vec import between, two_bone, unit
+from ws_channels import ease, flow_slopes, hermite, pchip
+
+
+# ------------------------------------------------------------------------------------------------------------ arms and legs that swing
+def loose(hand, elbow, palm=25., bend=6.):
+    """Pose of a hand that simply goes on from its forearm, as in a relaxed arm: palm = 0 faces the body, + turns it backwards / down.
+    bend: the fingers hang that many degrees towards the palm."""
+    hand, shoulder = np.array([abs(hand[0]), *hand[1:]]), np.array([.231, 0, 0])
+    e, want = np.radians(elbow), unit(hand - shoulder)
+    pole = np.array([np.sin(e), -.30 - .8 * max(-want[2], 0) ** 2, -np.cos(e)])      # bends the elbow the way the solver does
+    fore = unit(hand - two_bone(shoulder, hand, UPPER, FORE, pole, 12., 142.)[0])
+    inward = unit(np.array([-1., 0, 0]) + fore * fore[0])
+    p, b = np.radians(palm), np.radians(bend)
+    face = inward * np.cos(p) + np.cross(inward, fore) * np.sin(p)
+    return tuple(fore * np.cos(b) + face * np.sin(b)), tuple(face)
+
+
+def around(a, b, c, d):
+    """A smooth closed path through four places a quarter of a cycle apart: a function of the phase 0..1."""
+    a, b, c, d = (np.asarray(v, float) for v in (a, b, c, d))
+    return lambda u: ((a + b + c + d) + 2 * (a - c) * np.cos(2 * np.pi * u) + 2 * (b - d) * np.sin(2 * np.pi * u)
+                      + (a + c - b - d) * np.cos(4 * np.pi * u)) / 4
+
+
+def swing_arms(m, front, down, back, up, elbow=(20, 24, 30, 22), phase=.25, palm=15., bend=6., even=.94):
+    """Arms of a gait: each hand goes round front, down (on its way back), back, up (on its way forward again), half a cycle apart. phase:
+    when the left hand is in front. even: how big the right arm's swing is against the left one's; nobody is the same on both sides."""
+    T, path, bow = m.frames - 1, around(front, down, back, up), around(*elbow)
+    middle = path(np.arange(4)[:, None] / 4).mean(0)
+    for s, sg, late, big in (('L', 1, 0., 1.), ('R', -1, .5, even)):
+        for i in range(8):
+            u = i / 8 - phase - late
+            at, e = middle + (path(u) - middle) * big, float(bow(u))
+            m.k(1 + T * i / 8, **{'hand' + s: at * (sg, 1, 1), 'elbow' + s: e, 'pose' + s: loose(at, e, palm, bend)})
+    return m
+
+
+def tip(v, pitch):
+    """A (fwd, up) arrow of a foot after it has rolled over its toes by pitch degrees."""
+    c, s = np.cos(np.radians(pitch)), np.sin(np.radians(pitch))
+    return np.array([v[0] * c + v[1] * s, v[1] * c - v[0] * s])
+
+
+class Limb(Foot):
+    """A foot of `gait` whose way through the air comes from the angles of hip and knee as they are measured on people: the knee leads, the
+    heel folds up behind and the shin swings out by itself. hip: where the hip joint is, (fwd, up, how far it bobs, share of the cycle at which
+    it is lowest). roll: rows (share of the stance, pitch of the foot). swing: rows (share of the swing, thigh, knee, foot against the shin);
+    thigh + is forward, foot + is pointed. Where the foot leaves and meets the ground, the angles are those of the standing leg."""
+    BALL, HEEL = OFF['ball_l'][1:] * (-1, 1), HEEL[1:] * (-1, 1)                    # (fwd, up): ankle to ball, ball to the edge of the heel
+
+    def __init__(self, foot, hip, roll, swing):
+        self.__dict__.update(vars(foot))
+        self.hip, self.roll, d = hip, np.array(roll, float), self.duty
+        near = np.array([0, .05, .10])
+        self.keys = np.concatenate([d * (1 - near[::-1]), [d + (1 - d) * r[0] for r in swing], 1 + d * near])
+        self.bends = np.array([self.bend(p) for p in self.keys[:3]] + [r[1:] for r in swing] + [self.bend(p - 1) for p in self.keys[-3:]], float)
+        self.slopes = flow_slopes(self.keys, self.bends, ())
+
+    def stand(self, p):
+        """(fwd, pitch) of the standing foot."""
+        return self.at[1] + self.run[1] * (self.ahead - p / self.duty), float(pchip(self.roll[:, 0], self.roll[:, 1:], p / self.duty)[0])
+
+    def joint(self, p):
+        fwd, up, bob, low = self.hip
+        return np.array([fwd, up - bob * np.cos(4 * np.pi * (p - low))])
+
+    def bend(self, p):
+        """Thigh, knee and foot of the standing leg."""
+        x, pitch = self.stand(p)
+        ball = np.array([x, P0['ball_l'][2]])
+        if pitch < 0:
+            ball = ball + self.HEEL - tip(self.HEEL, pitch)
+        way = ball - tip(self.BALL, pitch) - self.joint(p)
+        r = min(np.hypot(*way), THIGH + CALF - 1e-4)
+        knee = np.degrees(np.arccos((r * r - THIGH ** 2 - CALF ** 2) / (2 * THIGH * CALF)))
+        thigh = np.degrees(np.arctan2(way[0], -way[1]) + np.arcsin(CALF * np.sin(np.radians(knee)) / r))
+        return thigh, knee, pitch + thigh - knee
+
+    def __call__(self, f):
+        p = float(self.phase(f))
+        if p <= self.duty:
+            x, pitch = self.stand(p)
+            return np.array([self.at[0], x, 0., self.yaw, pitch, 0.])
+        u = (p - self.duty) / (1 - self.duty)
+        thigh, knee, flex = hermite(self.keys, self.bends, self.slopes, np.array([p]))[0]
+        a, b, pitch = np.radians(thigh), np.radians(thigh - knee), knee - thigh + flex
+        ball = self.joint(p) + THIGH * np.array([np.sin(a), -np.cos(a)]) + CALF * np.array([np.sin(b), -np.cos(b)]) + tip(self.BALL, pitch)
+        if pitch < 0:
+            ball = ball - self.HEEL + tip(self.HEEL, pitch)
+        return np.array([self.at[0] + np.sign(self.at[0]) * self.out * np.sin(np.pi * u) ** 2, ball[0], ball[1] - P0['ball_l'][2], self.yaw, pitch,
+                         pitch * float(ease(u / .3))])
+
+
+def stride(m, speed, hip=None, roll=None, swing=None, **how):
+    """gait() with the natural leg swing of Limb and an event for every footfall."""
+    gait(m, speed, **how)
+    T = m.frames - 1
+    for f0, f1, *_ in list(m.airs):                               # a flight near the seam also counts for the frames on its other side
+        m.air(f0 - T, f1 - T).air(f0 + T, f1 + T)
+    for s, foot in m.paths.items():
+        if swing:
+            m.paths[s] = Limb(foot, hip, roll, swing)
+        for f in range(1, m.frames):
+            if foot.phase(f) < 1 / T - 1e-9:
+                m.event(f, 'step', foot=s.lower())
+    return m
+
+
+def twice(m, speed, **how):
+    """The feet of a loop that holds two quick cycles instead of one."""
+    half = stride(Clip('half', m.frames // 2 + 1, loop=True), speed, **how)
+    T, t = half.frames - 1, np.arange(1, m.frames + 1)
+    m.paths, m.belt, m.loads, m.free_heels, m.auto_root = half.paths, half.belt, half.loads, half.free_heels, False
+    for f0, f1, *_ in half.airs:
+        m.air(f0 + T, f1 + T)
+    m.airs = [*half.airs, *(a for a in m.airs if a not in half.airs)]
+    for foot in m.paths.values():
+        on = t[foot.phase(t) <= foot.duty + 1e-9]
+        foot.stands = [[int(r[0]), int(r[-1])] for r in np.split(on, np.flatnonzero(np.diff(on) > 1) + 1)]
+    for e in half.events:
+        m.event(e['frame'], e['name'], foot=e['foot']).event(e['frame'] + T, e['name'], foot=e['foot'])
+    return m
+
+
+def roll_on(m, back=-.08, front=.06):
+    """The pressure under a walking foot travels from the heel to the toes, which is what keeps the body going at an even pace."""
+    both = 2 * m.paths['L'].duty - 1                              # share of a step in which both feet stand
+    return m.wave('lean', (0, 1), 2, 0, lambda u: np.interp(u, (0, both, 1), (front, back, front)))
+
+
+# ------------------------------------------------------------------------------------------------------------ forward gaits
+HALF_OPEN = ((.36, .30, .42, .36, .47, .42, .52, .46, .55), (3, 2, 0, -2, -4))         # the hand of a relaxed arm
+
+
+def walk():
+    m = Clip('Walk_Forward', 33, 'Walk', loop=True)
+    stride(m, (0, 1.45), hip=(0, 1.04, .015, .05), duty=.605, wide=.075, ahead=.525, yaw=(6, -7), out=.012,
+           roll=((0, -20), (.14, 0), (.53, 0), (.82, 17), (1, 62)),
+           swing=((.24, 6, 58, 9), (.42, 19, 64, 0), (.68, 28.5, 37, -4), (.89, 27.5, 11, -2)))
+    m.k(1, sink=.030, lean=(0, .055), pelvis=(0, 3, 0), chest=(0, 6, 0), look=(0, 9, 1.62), gripL=HALF_OPEN, gripR=HALF_OPEN)
+    swing_arms(m, (.22, .29, -.44), (.27, .11, -.515), (.28, -.11, -.525), (.27, .07, -.535), elbow=(24, 26, 28, 26), phase=.52, palm=20)
+    roll_on(m).wave('sink', .015, 2, .15).wave('pelvis', (5, 0, 0), 1, .75).wave('pelvis', (0, 0, -4.5), 1, .10).wave('pelvis', (0, 1.2, 0), 2, .1)
+    m.wave('chest', (6, 0, 0), 1, .23).wave('chest', (0, 0, 1.5), 1, .08).wave('chest', (0, 1.4, 0), 2, .07)
+    return m
+
+
+def jog():
+    m = Clip('Jog_Forward', 23, 'Jog', loop=True)
+    stride(m, (0, 3.4), hip=(0, 1.015, .026, .15), duty=.34, wide=.065, ahead=.44, yaw=(5, -6), out=.02,
+           roll=((0, -8), (.2, 0), (.5, 2), (.78, 24), (1, 56)),
+           swing=((.15, -20, 50, 24), (.45, 14, 92, 12), (.75, 40, 62, 3), (.92, 33, 28, 2)))
+    m.grounded = False
+    m.k(1, sink=.042, lean=(0, .14), pelvis=(0, 8, 0), chest=(0, 14, 0), look=(0, 9, 1.55), gripL=HALF_OPEN, gripR=HALF_OPEN)
+    swing_arms(m, (.18, .33, -.17), (.26, .15, -.36), (.31, -.10, -.34), (.27, .11, -.37), elbow=(22, 26, 36, 26), phase=.31, palm=12)
+    m.wave('pelvis', (7, 0, 0), 1, .95).wave('pelvis', (0, 0, -3.5), 1, .10).wave('chest', (-12, 0, 0), 1, .93).wave('chest', (0, 0, 2), 1, .08)
+    m.wave('pelvis', (0, 2, 0), 2, .3).wave('chest', (0, 1.8, 0), 2, .2)
+    return m
+
+
+def sprint():
+    m = Clip('Sprint_Loop', 19, 'Sprint', loop=True)
+    stride(m, (0, 6.6), hip=(.03, 1.012, .024, .11), duty=.215, wide=.055, ahead=.42, yaw=(4, -4), out=.02,
+           roll=((0, 7), (.3, 2), (.55, 9), (.8, 32), (1, 58)),
+           swing=((.13, -27, 48, 30), (.36, 14, 112, 14), (.66, 74, 88, 4), (.86, 53, 46, 6), (.95, 38, 31, 11)))
+    m.grounded = False                                            # he falls into the run: the push comes from far behind the toes
+    m.k(1, sink=.06, lean=(0, .15), pelvis=(0, 16, 0), chest=(0, 30, 0), look=(0, 9, 1.3), gripL=HALF_OPEN, gripR=HALF_OPEN)
+    swing_arms(m, (.17, .35, -.03), (.26, .10, -.34), (.30, -.18, -.35), (.27, .06, -.36), elbow=(18, 24, 38, 24), palm=8)
+    m.wave('pelvis', (10, 2, 3), 1, 0.).wave('chest', (-17, 0, -4), 1, -.02).wave('chest', (0, 1.5, 0), 2, .3)
+    return m
+
+
+# ------------------------------------------------------------------------------------------------------------ gaits on guard
+def ready(m, bounce=.014, late=.12, **keys):
+    """The upper body of a fighter who moves with his hands up: a loose guard that gives a little with every step, the hands last."""
+    m.k(1, **{**dict(pelvis=(-11, 4, 0), chest=(-19, 9, 0), look=(0, 6, 1.6), handL=(.36, .36, -.10), handR=(-.19, .31, -.16), elbowL=26, elbowR=32), **keys})
+    m.wave('handL', (.010, .012, bounce), 2, late).wave('handR', (-.008, .010, bounce * .85), 2, late + .07)
+    return m.wave('handL', (.012, -.022, 0), 1, .30).wave('handR', (.010, .024, 0), 1, .34)
+
+
+def walk_back():
+    """Gives ground without turning away: the toes feel for the floor behind him, the heel comes down, the front foot peels off last."""
+    m = Clip('Walk_Back', 31, 'Walk backwards', loop=True)
+    stride(m, (0, -1.15), hip=(0, 1.0, .012, .06), duty=.62, wide=.10, ahead=.42, yaw=(3, -20), out=.01,
+           roll=((0, 34), (.22, 9), (.42, 0), (.84, 0), (1, -13)),
+           swing=((.22, 21, 35, -8), (.52, 9, 58, -2), (.82, -11, 43, 8)))
+    roll_on(m, .05, -.08).wave('sink', .012, 2, .15).wave('pelvis', (4, 0, 0), 1, .25).wave('pelvis', (0, 0, -3), 1, .10).wave('chest', (-3.5, 0, 0), 1, .22).wave('chest', (0, 0, 1.4), 1, .1)
+    return ready(m, sink=.065, lean=(0, .075))
+
+
+def aside(name, title, way):
+    """Step and close to the side (way = 1: left): the leading foot reaches out, the other one follows and never crosses it."""
+    m = Clip(name, 23, title, loop=True)
+    stride(m, (1.1 * way, 0), duty=.61, wide=.30, fwd=(.10, -.10), yaw=(4, -22), lift=.075, strike=-10, push=26, ahead=.5, peak=.45, out=0)
+    m.wave('sink', .022, 2, .20).wave('pelvis', (0, 0, 2.6 * way), 2, .62).wave('chest', (0, 0, -2.2 * way), 2, .55).wave('pelvis', (3.5, 0, 0), 1, .1)
+    return ready(m, sink=.115, pelvis=(-10, 5, 0), chest=(-18, 10, 1.5 * way))
+
+
+def walk_left():
+    return aside('Walk_Left', 'Walk to the left', 1)
+
+
+def walk_right():
+    return aside('Walk_Right', 'Walk to the right', -1)
+
+
+def jog_back():
+    m = Clip('Jog_Back', 21, 'Jog backwards', loop=True)
+    stride(m, (0, -2.6), hip=(0, .99, .022, .17), duty=.36, wide=.085, ahead=.40, yaw=(3, -16), out=.02,
+           roll=((0, 40), (.3, 14), (.6, 5), (1, 3)),
+           swing=((.18, 27, 46, 8), (.48, 24, 80, 10), (.8, -2, 66, 16)))
+    m.grounded = False
+    m.wave('pelvis', (6, 0, 0), 1, .45).wave('pelvis', (0, 0, -2.5), 1, .08).wave('chest', (-6, 0, 0), 1, .42).wave('chest', (0, 1.6, 0), 2, .2)
+    return ready(m, .02, .30, sink=.075, lean=(0, .03), pelvis=(-9, 8, 0), chest=(-16, 15, 0))
+
+
+def skip(name, title, way):
+    """Two quick side steps with a small flight (way = 1: left): the rear foot kicks the ground away, the front foot catches the body."""
+    m = Clip(name, 23, title, loop=True)
+    twice(m, (2.8 * way, 0), duty=.40, wide=.30, fwd=(.08, -.08), yaw=(6, -20), lift=.085, strike=-14, push=34, ahead=.5, peak=.45, out=0,
+          offset=.42 if way > 0 else .58)
+    m.wave('pelvis', (0, 0, 3 * way), 2, .62).wave('chest', (0, 0, -2 * way), 2, .55).wave('chest', (3, 0, 0), 1, .1)
+    return ready(m, .02, .30, sink=.12, pelvis=(-9, 6, 2 * way), chest=(-16, 12, 4 * way))
+
+
+def jog_left():
+    return skip('Jog_Left', 'Side steps to the left', 1)
+
+
+def jog_right():
+    return skip('Jog_Right', 'Side steps to the right', -1)
+
+
+# ------------------------------------------------------------------------------------------------------------ in the air
+HANGING = dict(poseL=((-.05, .20, -.97), (-.98, .1, 0)), poseR=((-.05, .20, -.97), (-.98, .1, 0)))         # hands that swing past the thighs
+
+
+def apex():
+    """Hangs in the air: the left knee is up, the right leg trails, the arms are out like the pole of a rope walker."""
+    m = Clip('Jump_Apex', 27, 'In the air', loop=True)
+    m.free('L', None, None).free('R', None, None).float(-99, 999)
+    handL, handR = (.55, .30, -.17), (-.65, -.07, .13)
+    m.k(1, hips=(0, 0, 1.10), pelvis=(-9, 5, 3), chest=(-3, 13, -5), look=(0, 5, 1.0), handL=handL, handR=handR, elbowL=48, elbowR=78,
+        poseL=loose(handL, 48, 62, -10), poseR=loose(handR, 78, 74, -12), gripL='balance', gripR='balance',
+        legL=(.10, .30, -.52), kneeL=10, flexL=24, legR=(.05, -.16, -.76), kneeR=6, flexR=42, toeR=6)
+    m.wave('handL', (.012, .02, .045), 1, .1).wave('handR', (.014, -.02, .05), 1, .45).wave('elbowL', 7, 1, .95).wave('elbowR', 7, 1, .3)
+    m.wave('legL', (.008, .025, .02), 1, .6).wave('legR', (.006, -.03, .015), 1, .3).wave('flexL', 7, 1, .8).wave('flexR', 6, 1, .5)
+    m.wave('chest', (2.5, 1.6, 1.5), 1, .7).wave('pelvis', (-1.5, 1.2, 1), 1, .55)
+    m.blend = .15
+    return m
+
+
+def jump():
+    """Deep dip with the arms swung back, then the arms tear him off the ground while hips, knees and ankles open one after the other."""
+    m = Clip('Jump_Start', 20, 'Take-off')
+    arrive(m, 20, 'Jump_Apex', 1)
+    m.k(4, sink=.10, weight=.5, lean=(0, .01), pelvis=(-14, 10, 0), chest=(-19, 20, 0), look=(0, 3.6, 1.45), handL=(.42, .10, -.46), handR=(-.37, .06, -.47),
+        elbowL=60, elbowR=62, **HANGING)
+    m.k(8.5, sink=.38, lean=(0, .03), pelvis=(-8, 28, 0), chest=(-9, 48, 0), look=(0, 4, 1.30), handL=(.38, -.33, -.34), handR=(-.38, -.34, -.31), elbowL=118, elbowR=120,
+        poseL=((.1, -.7, -.7), (-.75, .4, -.5)), poseR=((.1, -.7, -.7), (-.75, .4, -.5)), gripL='balance', gripR='balance', heelL=0, heelR=10)
+    m.k(10.8, handL=(.36, .08, -.50), handR=(-.35, .04, -.51), elbowL=72, elbowR=74, **HANGING)
+    m.k(13, handL=(.36, .50, -.03), handR=(-.34, .46, .06), elbowL=36, elbowR=44, poseL=((-.05, .97, .2), (-.5, .15, -.85)), poseR=((-.05, .93, .35), (-.5, .3, -.8)))
+    m.k(14, sink=-.05, heelL=54, heelR=54, pelvis=(-6, 2, 0), chest=(-6, 0, 0), look=(0, 5, 1.75))
+    m.air(14, None, speed=3.6).free('L', 14, None).free('R', 14, None)
+    m.k(16.5, legL=(.06, .06, -.84), legR=(.04, -.10, -.86), flexL=48, flexR=52, handL=(.54, .42, .02), handR=(-.48, .26, .30))
+    m.event(14, 'leap', foot='r').cancel(15, 20, 'any').cost(4, .1)
+    return m
+
+
+def falling(name, frames, title, **start):
+    """A clip that takes over from Jump_Apex on its way down."""
+    m = Clip(name, frames, title, start={**pose('Jump_Apex', 1), **start})
+    m.starts, m.still, m.blend = ('Jump_Apex', 1), [False, True], .1
+    return m
+
+
+def land():
+    """The legs reach for the ground, the balls of the feet touch first, knees, hips and arms swallow the fall, then he rises."""
+    m = falling('Land_Soft', 30, 'Soft landing')
+    m.air(None, 6, speed=3.8).free('L', None, 6, m.home('L')).free('R', None, 6, m.home('R'))
+    m.k(5, legL=(.05, .14, -.84), legR=(.04, -.05, -.86), flexL=30, flexR=34, toeL=-8, toeR=-8, handL=(.55, .30, .10), handR=(-.60, .12, .22))
+    m.k(6, sink=.03, weight=.5, heelL=26, heelR=32, pelvis=(-10, 7, 0), chest=(-12, 14, 0), look=(0, 3.2, 1.0))
+    m.k(9, heelL=0, heelR=16)
+    m.k(12, sink=.44, lean=(0, .02), pelvis=(-13, 28, 0), chest=(-17, 46, 0), look=(0, 3.4, 1.25), handL=(.44, .10, -.47), handR=(-.40, .04, -.48), elbowL=62, elbowR=66,
+        **HANGING, gripL='balance', gripR='balance')
+    m.k(20, sink=.17, heelR=0, pelvis=(-18, 12, 0), chest=(-24, 20, 0), handL=(.42, .28, -.30), handR=(-.26, .22, -.36), elbowL=36, elbowR=44, look=(0, 4, 1.55))
+    m.event(6, 'land', foot='r').cancel(13, 30, 'any').cost(0, 0)
+    return m.guard(30)
+
+
+def roll():
+    """Lands with too much speed to stop: the feet touch, the hands reach ahead, and he rolls along the left arm and shoulder, across the back
+    to the right hip and onto his feet again."""
+    m = falling('Land_Roll', 46, 'Landing with a shoulder roll', tumble=(0, -360, 0))
+    go = 2.55
+    m.enter = (0, 1.7)
+    m.air(None, 6, speed=3.8).lie(15, 26, into=3, out=4, slip=False)
+    m.free('L', None, 6, (.13, .34, 0)).free('L', 14, 27, m.home('L', (0, go)), into=3)
+    m.free('R', None, 6, (-.14, .06, -14)).free('R', 13, 29, m.home('R', (0, go)), into=3)
+    m.k(4, legL=(.04, .22, -.80), legR=(.04, .02, -.84), flexL=20, flexR=30, tumble=(0, -355, 0))
+    m.k(6, sink=.06, heelL=18, heelR=30, tumble=(0, -350, 0), pelvis=(-8, 6, 0), chest=(-12, 16, 0), handL=(.42, .42, .06), handR=(-.36, .40, .04), look=(0, 3, .6))
+    m.k(9, sink=.26, heelL=8, heelR=40, tumble=(0, -334, 0), pelvis=(-14, -2, 0), chest=(-26, 24, 0), handL=(.24, .50, .14), handR=(-.32, .48, .10), elbowL=80, elbowR=60)
+    m.k(12, sink=.26, heelL=30, heelR=56, tumble=(0, -290, -10), pelvis=(-20, -8, 0), chest=(-40, 34, 0), handL=(.10, .46, .20), handR=(-.32, .44, .14), headown=0, elbowL=95)
+    m.k(15, sink=.22, tumble=(0, -240, -28), pelvis=(-22, -18, 0), chest=(-44, 32, 0), headown=1, head=(-30, 42, 0), handL=(-.02, .38, .02), handR=(-.32, .36, .06), elbowL=85,
+        legL=(.06, .14, -.80), legR=(.08, .10, -.72), kneeL=10, kneeR=10, flexL=45, flexR=40)
+    m.k(19, tumble=(0, -176, -38), pelvis=(-10, -26, 0), chest=(-22, 34, 0), handL=(.30, .37, .06), handR=(-.36, .34, -.08), elbowL=70,
+        legL=(.08, .44, -.50), legR=(.08, .32, -.36), flexL=25, flexR=25)
+    m.k(23, tumble=(0, -112, -26), pelvis=(2, -20, 0), chest=(-4, 40, 0), head=(-10, 24, 0), handL=(.43, .32, -.18), handR=(-.43, .32, -.20),
+        legL=(.08, .50, -.38), legR=(.08, .32, -.32), flexL=5, flexR=10)
+    m.k(27, sink=.84, tumble=(0, -46, -8), pelvis=(-8, -8, 0), chest=(-8, 48, 0), headown=0, look=(0, 6, 1.0), handL=(.44, .42, -.04), handR=(-.42, .36, -.12), heelL=0, heelR=40,
+        legL=(.10, .48, -.34), legR=(.10, .30, -.32))
+    m.k(31, sink=.60, tumble=(0, -8, 0), heelR=36, pelvis=(-14, 22, 0), chest=(-16, 58, 0), look=(0, 6, 1.2), handL=(.42, .42, -.14), handR=(-.34, .36, -.24))
+    m.k(36, sink=.36, tumble=(0, 0, 0), heelR=16, pelvis=(-19, 22, 0), chest=(-26, 42, 0), look=(0, 6, 1.5), handL=(.40, .36, -.28), handR=(-.27, .30, -.32))
+    m.event(6, 'land', foot='l').event(15, 'roll', bone='upperarm_l').event(27, 'step', foot='l').window('immune', 8, 26).cancel(30, 46, 'any').cost(0, 0)
+    return m.guard(46, travel=go)
+
+
+# ------------------------------------------------------------------------------------------------------------ into the run and out of it
+def leg(thigh, knee, flex, lean=0., out=.03):
+    """A free leg from the angles of its joints: thigh from the vertical (+ forward), bend of the knee, foot (+ pointed). lean: how far the
+    pelvis pitches on that frame. Returns the controls leg and flex."""
+    a, b = np.radians(thigh + lean), np.radians(thigh + lean - knee)
+    return dict(leg=(out, THIGH * np.sin(a) + CALF * np.sin(b), -THIGH * np.cos(a) - CALF * np.cos(b)), flex=flex)
+
+
+def sided(s, controls):
+    return {k + s: v for k, v in controls.items()}
+
+
+def swinging(name, frame, s):
+    """The free leg of another clip on one frame, as controls: `pose` only knows the feet that stand."""
+    o, sg, i = clips.get(name), {'L': 1, 'R': -1}[s], frame - 1
+    P, D = ({b: v[i] for b, v in d.items()} for d in (o.P, o.D))
+    hip, k = P[f'thigh_{s.lower()}'], s.lower()
+    way, side = D['pelvis'].T @ (P[f'foot_{k}'] - hip), D['pelvis'].T @ (P[f'calf_{k}'] - hip)
+    level = between(np.array([0, 0, -1.]), unit(way))
+    bow = level.T @ (side - unit(way) * (side @ unit(way)))
+    calf, foot = D[f'calf_{k}'], D[f'foot_{k}']
+    pitch = lambda M: float(np.degrees(np.arctan2(M[2, 1], M[1, 1])))
+    return sided(s, dict(leg=way * STAGE * (sg, 1, 1), knee=sg * float(np.degrees(np.arctan2(bow[0], -bow[1]))), flex=pitch(calf.T @ foot),
+                         toe=pitch(foot.T @ D[f'ball_{k}'])))
+
+
+def pace(m, start, *rows, pull=1500):
+    """The body runs through the clip with the given speed: rows of (frame, m/s forward), even changes between them. start: (lat, fwd) of its
+    middle on the first of these frames. Returns where it is on the last one, as a distance forward."""
+    f, v = np.array(rows, float).T
+    t = np.arange(f[0], f[-1] + 1)
+    speeds = np.interp(t, f, v)
+    way = start[1] + np.r_[0, np.cumsum((speeds[1:] + speeds[:-1]) / 60)]
+    for i, at in zip(t, way):
+        m.k(i, aim=(start[0] * float(1 - ease((i - f[0]) / 8)), at, pull))
+    return way[-1]
+
+
+def arm(s, at, elbow, palm=8., bend=6.):
+    """An arm that swings by itself: place of the hand (lat counted outward), elbow, and the hand goes on from the forearm."""
+    return {'hand' + s: np.array(at) * ({'L': 1, 'R': -1}[s], 1, 1), 'elbow' + s: elbow, 'pose' + s: loose(at, elbow, palm, bend)}
+
+
+FORWARD, BACK = ((.15, .40, .02), 24), ((.32, -.23, -.31), 62)                         # the ends of a hard arm swing
+
+
+def sprint_start():
+    """Drops into the direction of the run, the back foot shoves, a short step catches the fall, then the strides open up to full length."""
+    m = Clip('Sprint_Start', 28, 'From the guard into the sprint')
+    end = pace(m, (.02, -.055), (3, 0), (11, 2.9), (16, 4.9), (19, 4.9), (23, 6.6), (28, 6.6))
+    to = arrive(m, 28, 'Sprint_Loop', 1, at=(0, end - .134))
+    m.k(28, **swinging('Sprint_Loop', 1, 'L'), **swinging('Sprint_Loop', 1, 'R')).k(1, aim=(.02, -.057, 0))
+    m.grounded = False
+    m.step('L', 4, 11, (.10, .44, 2), lift=.07, heel=20)
+    m.free('R', 12, 19, (-.07, 1.70, -6), into=2.5).free('R', 23, None).free('L', 16, 28, to['L'], into=2).air(16, 19).air(23, 28)
+    m.k(4, sink=.12, heelR=18, pelvis=(-18, 16, 0), chest=(-18, 26, 0), look=(0, 5, 1.35))
+    m.k(8, sink=.20, heelR=50, pelvis=(-12, 27, 0), chest=(6, 46, 0), **arm('L', *BACK), **arm('R', *FORWARD), gripL=HALF_OPEN, gripR=HALF_OPEN)
+    m.k(12, sink=.10, heelR=58, heelL=2).k(13, heelL=8)
+    m.k(15, pelvis=(10, 26, 0), chest=(-20, 45, 0), **arm('L', *FORWARD), **arm('R', *BACK))
+    m.k(16, sink=.09, heelL=58).k(19, sink=.12, heelR=0).k(21, sink=.14, heelR=12)
+    m.k(23, sink=.09, heelR=58, pelvis=(-10, 19, 0), chest=(18, 38, 0), **arm('L', *BACK), **arm('R', *FORWARD))
+    for f, thigh, knee, flex in ((13.4, -14, 60, 34), (14.8, 30, 106, 14), (16.4, 72, 92, 6), (18.2, 48, 40, 6)):
+        m.k(f, **sided('R', leg(thigh, knee, flex, 26)))
+    for f, thigh, knee, flex in ((17.6, -26, 56, 32), (20, 14, 110, 14), (23.4, 73, 88, 4), (26, 53, 46, 6), (27.2, 38, 31, 11)):
+        m.k(f, **sided('L', leg(thigh, knee, flex, 20)))
+    m.event(4, 'push', foot='r').event(11, 'step', foot='l').event(19, 'step', foot='r').event(28, 'step', foot='l').cancel(8, None, 'any').cost(5, 0)
+    return m
+
+
+def sprint_stop():
+    """Throws the hips back and the heels in: right, left, right, each step shorter and lower, the arms out for balance, then he settles."""
+    m = Clip('Sprint_Stop', 40, 'Hard stop from the sprint', start=pose('Sprint_Loop', 1))
+    m.starts, m.still, m.grounded = ('Sprint_Loop', 1), [False, True], False
+    end = pace(m, (0, .134), (1, 6.65), (5, 6.5), (8, 6.1), (14, 3.5), (21, .9), (27, 0))
+    go = end + .057
+    m.k(33, aim=(.02, end, 0)).k(1, **swinging('Sprint_Loop', 1, 'L'), **swinging('Sprint_Loop', 1, 'R'))
+    m.free('R', None, 8, (-.11, 2.32, -12), into=2).free('L', 5, 14, (.13, 3.27, -8), into=2).air(5, 8)
+    m.step('R', 15, 22, m.home('R', (0, go)), lift=.07, heel=20).step('L', 23, 31, m.home('L', (0, go)), lift=.05, heel=14)
+    for f, thigh, knee, flex in ((3, 38, 104, 10), (5, 66, 80, -4), (7, 46, 22, -14)):
+        m.k(f, **sided('R', leg(thigh, knee, flex, 4)))
+    for f, thigh, knee, flex in ((6.5, -20, 52, 24), (9, 16, 92, 8), (11.5, 56, 66, -10), (13.2, 48, 22, -16)):
+        m.k(f, **sided('L', leg(thigh, knee, flex, -8)))
+    m.k(4, heelL=20).k(5, sink=.08, heelL=52, pelvis=(8, 6, 0), chest=(-8, 14, 0), look=(0, 9, 1.35))
+    m.k(8, sink=.17, heelR=-20, pelvis=(12, -10, 0), chest=(4, -6, 0), handL=(.46, .30, -.22), handR=(-.50, .16, -.24), elbowL=46, elbowR=52,
+        poseL='balance', poseR='balance', gripL='balance', gripR='balance')
+    m.k(10, heelR=0).k(14, sink=.27, heelR=26, heelL=-20, pelvis=(-24, -12, 0), chest=(-14, -8, 0), handL=(.55, .40, .02), handR=(-.58, .08, -.13), elbowL=58, elbowR=62)
+    m.k(16, heelL=0).k(19, sink=.36, pelvis=(-30, 6, 0), chest=(-30, 20, 0), look=(0, 9, 1.3), handL=(.50, .40, -.14), handR=(-.52, .22, -.20))
+    m.k(27, sink=.20, heelR=6, pelvis=(-24, 8, 0), chest=(-32, 18, 0), look=(0, go + 4, 1.55), handL=(.42, .34, -.24), handR=(-.28, .28, -.28), elbowL=36, elbowR=44)
+    m.event(1, 'step', foot='l').event(8, 'skid', foot='r').event(14, 'skid', foot='l').event(22, 'step', foot='r').event(31, 'step', foot='l')
+    return m.cancel(16, 40, 'any').cost(0, 0).guard(40, travel=go)
+
+
+# ------------------------------------------------------------------------------------------------------------ turning on the spot
+def turn_round(name, frames, title, steps, angles):
+    """Turns to the left with small steps. steps: rows (foot, lifts, lands, how far round it then stands). angles: rows (frame, eyes, chest,
+    hips), all in degrees from where they were: the eyes find the new direction first, the hips come last."""
+    m = Clip(name, frames, title)
+    for s, f0, f1, at in steps:
+        m.step(s, f0, f1, m.home(s, turn=at), lift=.05, heel=16).event(f1, 'step', foot=s.lower())
+    for f, eyes, chest, hips in angles:
+        a = np.radians(eyes)
+        m.k(f, look=(4 * np.sin(a), 4 * np.cos(a), 1.6), chest=(chest - 27, 10, 2.5), pelvis=(hips - 20, 5, 1.5), sink=.07)
+    middle = angles[len(angles) // 2][0]
+    m.k(middle, handL=(.34, .33, -.15), handR=(-.20, .30, -.20), elbowL=34, elbowR=40)       # the arms come in, so he turns faster
+    return m.cancel(steps[-1][1], frames, 'any').cost(0, 0).guard(frames, turn=angles[-1][1])
+
+
+def pivot_90():
+    return turn_round('Pivot_90', 26, 'Quarter turn to the left', (('L', 3, 9, 66), ('R', 9, 15, 90), ('L', 16, 21, 90)),
+                      ((4, 50, 6, 1), (8, 92, 42, 22), (13, 92, 82, 64), (18, 90, 93, 90)))
+
+
+def pivot_180():
+    return turn_round('Pivot_180', 34, 'Half turn to the left', (('L', 3, 9, 78), ('R', 9, 15, 128), ('L', 15, 21, 180), ('R', 21, 27, 180)),
+                      ((4, 62, 8, 2), (8, 118, 48, 26), (13, 168, 104, 78), (18, 184, 152, 132), (24, 180, 184, 180)))
+
+
+CLIPS = dict(Walk_Forward=walk, Walk_Back=walk_back, Walk_Left=walk_left, Walk_Right=walk_right, Jog_Forward=jog, Jog_Back=jog_back, Jog_Left=jog_left, Jog_Right=jog_right,
+             Sprint_Loop=sprint, Jump_Apex=apex, Jump_Start=jump, Land_Soft=land, Land_Roll=roll, Sprint_Start=sprint_start, Sprint_Stop=sprint_stop,
+             Pivot_90=pivot_90, Pivot_180=pivot_180)

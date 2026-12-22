@@ -1,0 +1,106 @@
+{
+  "stone": {
+    "element": "stone",
+    "scale": 1.0909,
+    "macro": {"gender": 1.0, "age": 0.62, "muscle": 0.95, "weight": 0.7, "height": 0.6, "proportions": 1.0, "race": {"african": 1.0}},
+    "detail": {"torso/torso-vshape": 0.35, "torso/measure-waist-circ": 0.3, "torso/measure-bust-circ": 0.3},
+    "girth": {"head": 1.05, "neck": 0.95, "upperarm": 1.03, "forearm": 1.08, "thigh": 1.05},
+    "neck_length": 0.95,
+    "face": {
+      "race": {"african": 0.75, "caucasian": 0.25},
+      "detail": {
+        "head/head-age": 0.35, "eyebrows/eyebrows-trans-down": 0.25, "eyebrows/eyebrows-trans-forward": 0.05,
+        "expression/units/african/eyebrows-*-down": 0.25, "eyes/eye-scale": -0.08, "eyes/eye-eyefold-down": 0.35,
+        "eyes/eye-bag": 0.3, "nose/nose-scale-horiz": 0.1, "nose/nose-hump": 0.2, "nose/nose-width2": 0.15,
+        "nose/nose-point-width": 0.1, "cheek/cheek-bones": 0.45, "cheek/cheek-volume": -0.25, "mouth/mouth-laugh-lines-in": 0.35,
+        "mouth/mouth-scale-horiz": 0.08, "mouth/mouth-lowerlip-volume": -0.25, "mouth/mouth-upperlip-volume": -0.2,
+        "mouth/mouth-angles-down": 0.08, "chin/chin-width": 0.3, "chin/chin-prominent": 0.25, "chin/chin-bones": 0.3,
+        "chin/chin-height": 0.1, "asym/asym-nose-1-l": 0.25, "asym/asym-eye-1-r": 0.2, "asym/asym-jaw-1-l": 0.25,
+        "asym/asym-brown-1-r": 0.3, "asym/asym-mouth-1-l": 0.2, "eyes/eye-height1": 0.5, "eyes/eye-height2": 0.7,
+        "eyes/eye-height3": 0.3}},
+    "outfit": {
+      "wear": {
+        "boots": {}, "trousers": {}, "tunic": {}, "wraps": {}, "coat": {}, "skirt": {}, "sash": {}, "belt": {},
+        "hood": {"reach": [0.165, 0.3, 0.245], "full": 1.2}, "strap": {}},
+      "look": {
+        "coat": ["wool", "#3d352e"], "under": ["linen", "#232224"], "wrap": ["gauze", "#574c3e"], "leather": "#34221a",
+        "metal": "iron", "trim": {"motif": "stone", "cloth": "#2e2722", "thread": "#7f7058", "stitch": "#b09c78"},
+        "dust": "#8a7a62", "dusty": 0.45}}},
+  "earth": {
+    "element": "earth",
+    "scale": 1.06,
+    "macro": {"gender": 1.0, "age": 0.56, "muscle": 0.88, "weight": 0.86, "height": 0.55, "proportions": 0.8, "race": {"asian": 1.0}},
+    "detail": {"torso/measure-waist-circ": 0.5, "torso/measure-bust-circ": 0.4},
+    "girth": {"neck": 0.96, "upperarm": 0.95, "thigh": 1.05},
+    "neck_length": 0.92,
+    "face": {
+      "race": {"asian": 0.85, "caucasian": 0.15},
+      "detail": {
+        "head/head-fat": 0.2, "head/head-age": 0.2, "eyebrows/eyebrows-trans-down": 0.25,
+        "expression/units/asian/eyebrows-*-down": 0.25, "eyes/eye-eyefold-down": 0.3, "eyes/eye-bag": 0.2,
+        "eyes/eye-epicanthus-in": 0.25, "nose/nose-scale-horiz": 0.15, "nose/nose-hump": 0.15, "nose/nose-scale-depth": 0.2,
+        "nose/nose-point-width": 0.2, "cheek/cheek-bones": 0.4, "cheek/cheek-volume": 0.05, "mouth/mouth-laugh-lines-in": 0.2,
+        "mouth/mouth-scale-horiz": 0.12, "mouth/mouth-lowerlip-volume": -0.1, "chin/chin-width": 0.35, "chin/chin-prominent": 0.2,
+        "chin/chin-bones": 0.35, "chin/chin-height": 0.1, "asym/asym-nose-2-r": 0.3, "asym/asym-eye-2-l": 0.2,
+        "asym/asym-jaw-2-r": 0.25, "asym/asym-brown-2-l": 0.25, "asym/asym-mouth-2-r": 0.2}}},
+  "water": {
+    "element": "water",
+    "scale": 0.955,
+    "macro": {
+      "gender": 0.0, "age": 0.52, "muscle": 0.8, "weight": 0.55, "height": 0.6, "proportions": 1.0, "cupsize": 0.4,
+      "firmness": 0.7, "race": {"caucasian": 0.5, "asian": 0.5}},
+    "detail": {"torso/measure-waist-circ": 0.7, "hip/hip-scale-horiz": -0.15},
+    "girth": {"head": 1.04, "neck": 1.1, "upperarm": 1.05, "forearm": 1.06, "thigh": 1.06, "shin": 1.1},
+    "neck_length": 1.0,
+    "face": {
+      "race": {"caucasian": 0.45, "asian": 0.55},
+      "detail": {
+        "head/head-oval": 0.4, "head/head-fat": -0.1, "eyebrows/eyebrows-trans-down": 0.2,
+        "expression/units/caucasian/eyebrows-*-down": 0.12, "eyes/eye-corner2-up": 0.25, "eyes/eye-eyefold-down": 0.25,
+        "expression/units/caucasian/eye-*-slit": 0.15, "nose/nose-scale-horiz": -0.05, "nose/nose-scale-depth": 0.15,
+        "nose/nose-point-up": 0.1, "nose/nose-hump": 0.1, "cheek/cheek-bones": 0.35, "cheek/cheek-volume": -0.1,
+        "mouth/mouth-lowerlip-volume": 0.05, "mouth/mouth-cupidsbow": 0.25, "mouth/mouth-scale-horiz": 0.05,
+        "chin/chin-width": -0.1, "chin/chin-prominent": 0.2, "chin/chin-bones": 0.15, "chin/chin-height": 0.1,
+        "asym/asym-nose-1-r": 0.2, "asym/asym-eye-4-l": 0.2, "asym/asym-jaw-1-r": 0.15, "asym/asym-brown-2-r": 0.25,
+        "asym/asym-mouth-1-l": 0.15}}},
+  "fire": {
+    "element": "fire",
+    "scale": 1.01,
+    "macro": {
+      "gender": 1.0, "age": 0.5, "muscle": 0.82, "weight": 0.46, "height": 0.6, "proportions": 1.0, "race": {"caucasian": 1.0}},
+    "detail": {"torso/measure-bust-circ": 0.2},
+    "girth": {"head": 1.04, "neck": 0.96, "forearm": 1.1, "upperarm": 1.03, "thigh": 1.03, "shin": 1.03},
+    "neck_length": 1.0,
+    "face": {
+      "race": {"caucasian": 1.0},
+      "detail": {
+        "head/head-invertedtriangular": 0.25, "head/head-fat": -0.35, "eyebrows/eyebrows-trans-down": 0.25,
+        "eyebrows/eyebrows-angle-up": 0.2, "expression/units/caucasian/eyebrows-*-down": 0.25, "eyes/eye-eyefold-down": 0.3,
+        "eyes/eye-corner2-up": 0.15, "nose/nose-scale-horiz": -0.15, "nose/nose-hump": 0.25, "nose/nose-width1": -0.1,
+        "nose/nose-nostrils-width": -0.15, "cheek/cheek-bones": 0.45, "cheek/cheek-volume": -0.35,
+        "mouth/mouth-upperlip-volume": -0.15, "mouth/mouth-scale-horiz": 0.05, "chin/chin-prominent": 0.25,
+        "chin/chin-bones": 0.35, "chin/chin-cleft": 0.2, "chin/chin-height": 0.1, "ears/ear-wing": 0.15, "asym/asym-nose-3-l": 0.3,
+        "asym/asym-eye-3-r": 0.2, "asym/asym-jaw-3-l": 0.2, "asym/asym-brown-1-l": 0.35, "asym/asym-mouth-1-r": 0.25,
+        "eyes/eye-height1": 0.5, "eyes/eye-height2": 0.55, "eyes/eye-height3": 0.2}}},
+  "air": {
+    "element": "air",
+    "scale": 0.97,
+    "macro": {
+      "gender": 0.0, "age": 0.54, "muscle": 0.75, "weight": 0.47, "height": 0.65, "proportions": 1.0, "cupsize": 0.35,
+      "firmness": 0.7, "race": {"asian": 0.3, "caucasian": 0.35, "african": 0.35}},
+    "detail": {"torso/measure-waist-circ": 0.7, "hip/hip-scale-horiz": -0.5},
+    "girth": {"head": 1.05, "neck": 1.08, "upperarm": 1.05, "forearm": 1.06, "thigh": 1.05, "shin": 1.1},
+    "neck_length": 1.0,
+    "face": {
+      "race": {"caucasian": 0.6, "asian": 0.2, "african": 0.2},
+      "detail": {
+        "head/head-diamond": 0.1, "head/head-oval": 0.2, "head/head-fat": -0.25, "head/head-age": 0.1,
+        "eyebrows/eyebrows-trans-down": 0.25, "eyebrows/eyebrows-angle-up": 0.2,
+        "expression/units/caucasian/eyebrows-*-down": 0.15, "eyes/eye-scale": 0.12, "eyes/eye-eyefold-down": 0.3,
+        "eyes/eye-corner2-up": 0.1, "eyes/eye-bag": 0.15, "nose/nose-scale-vert": 0.15, "nose/nose-hump": 0.35,
+        "nose/nose-scale-depth": 0.2, "nose/nose-scale-horiz": -0.05, "nose/nose-point-down": 0.1, "cheek/cheek-bones": 0.45,
+        "cheek/cheek-volume": -0.25, "mouth/mouth-lowerlip-volume": 0.1, "mouth/mouth-scale-horiz": 0.1,
+        "mouth/mouth-cupidsbow": 0.15, "chin/chin-width": -0.1, "chin/chin-prominent": 0.25, "chin/chin-bones": 0.25,
+        "chin/chin-height": 0.05, "asym/asym-nose-4-l": 0.25, "asym/asym-eye-1-l": 0.2, "asym/asym-jaw-2-l": 0.2,
+        "asym/asym-brown-1-l": 0.25, "asym/asym-mouth-2-l": 0.2, "eyes/eye-height2": 0.25}}}
+}

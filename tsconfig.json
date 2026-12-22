@@ -14,5 +14,5 @@
     "noUnusedParameters": true,
     "types": []
   },
-  "include": ["runtime/src", "demo", "editor/*.ts"]
+  "include": ["runtime/src", "demo", "editor/*.ts", "bending/game", "bending/viewer"]
 }
