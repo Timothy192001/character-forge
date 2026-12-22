@@ -10,9 +10,10 @@ import numpy as np
 
 import garments_cut as cut
 import garments_gear as gear
-from garments_cloth import Fabric, border, rays, thin_out
+from garments_cloth import Fabric, border, nearest, rays, thin_out
 from garments_cut import N, mix, smooth01, unit
 from garments_tailor import AXIS, WAIST, beneath, tagged, tailor
+from garments_weights import soften
 from parts import vertex_normals
 
 WOOL = Fabric(limp=5e-5, thick=.004, apart=.007)
@@ -83,9 +84,12 @@ def trousers(w, spec):
 
 def upper(w, layer, spec, **finish):
     """A tunic or the upper half of a coat. Sleeves that reach under a bracer or a wrap disappear in it (loose: they hang over
-    it)."""
+    it). fitted: no loose folds between the belt and the chest."""
+    fitted = spec.pop('fitted', False)
+    w.fitted |= fitted
     fabric, loose, finish['goal'] = FABRICS[spec.pop('fabric')], spec.pop('loose', False), spec.pop('triangles')
     c, e = cut.top(w.form, **spec)
+    e['reach'] = spec['reach']
     hold = [np.where(c.points[:, 1] < WAIST[1])[0]]
     hold += [e['back_' + s][-1, 23:] for s in 'lr'] + [e['band_' + s][-9:] for s in 'lr']
     start = w.space.push(c.points, fabric.thick, 20)
@@ -101,6 +105,14 @@ def upper(w, layer, spec, **finish):
 
     x = w.hang(layer, c, e, fabric, 1.4, hold, start, sewn=[cut.ties(c, e, start, slice(2, 26, 2))], layer=False, finish=finish,
                calm=calm)
+    if fitted:
+        trunk = np.ones(len(x))
+        trunk[np.unique([e['sleeve_' + s][1:] for s in 'lr'])] = 0
+        trunk[np.concatenate(hold[:1])] = 0
+        k = .85 * (1 - smooth01((x[:, 1] - 1.27) / .08)) * trunk
+        for many in (40, 25, 15, 10):                             # what lies below must not show through as dents
+            x[:] = w.space.push(x + (soften(c, x, many) - x) * k[:, None], fabric.thick)
+        x += (soften(c, x, 6) - x) * k[:, None]
     t, tag = tagged(c)                                            # the right front lies under the left one
     order = list(c.panels)
     over = np.isin(tag // 8, [order.index('front_l'), order.index('band_l')])
@@ -125,8 +137,9 @@ def coat(w, spec):
 
 def skirt(w, spec):
     spec = {'fabric': 'wool', 'triangles': 5200, **spec}
-    fabric, goal = FABRICS[spec.pop('fabric')], spec.pop('triangles')
+    fabric, goal, swing = FABRICS[spec.pop('fabric')], spec.pop('triangles'), spec.pop('swing', 0.)
     c, e = cut.skirt(w.form, w.space, **spec)
+    e['swing'] = swing
     calm = lambda p: (1 - smooth01((np.abs(p[:, 0]) - .035) / .05)) * (p[:, 2] < -.04)      # no folds where the legs part
     w.hang('skirt', c, e, fabric, 1.8, [e['skirt_l'][-2:], e['skirt_r'][-2:]],
            finish=dict(name='Coat', goal=goal, material='coat', trims=(2, 3)), calm=calm, rounds=60)
@@ -134,7 +147,7 @@ def skirt(w, spec):
 
 def hood(w, spec):
     spec = {'fabric': 'wool', 'triangles': 5000, **spec}
-    fabric, goal = FABRICS[spec.pop('fabric')], spec.pop('triangles')
+    fabric, goal, w.lining = FABRICS[spec.pop('fabric')], spec.pop('triangles'), spec.pop('lining', None)
     c, e = cut.hood(w.form, *w.worn(), **spec)
     finish = dict(name='Hood', goal=goal, material='coat', trims=(2, 3), tuck=.012)
     if e['down']:                                                 # a thick double cloth: few, round folds
@@ -153,28 +166,49 @@ def hood(w, spec):
 
 # ------------------------------------------------------------------------------------------------ belts, sashes, straps
 
-def plumb(w, turn, top, bottom, count, gap):
+def plumb(w, turn, top, bottom, count, gap, wide=0.):
     """A line hanging down just outside of everything worn, `turn` degrees from the front to the left. Returns it and the way
-    out."""
+    out. wide: outside of everything that lies this far across, too."""
     a = np.radians(turn)
     out = np.array([np.sin(a), 0, np.cos(a)])
     y = np.linspace(top, bottom, count)
     c = AXIS * [1, 0, 1] + np.c_[0 * y, y, 0 * y]
-    r = np.nan_to_num(rays(*w.worn(), c, out, .4, last=True)[0])
+    aside = np.cross([0, 1, 0], out)
+    r = np.max([np.nan_to_num(rays(*w.worn(), c + aside * q, out, .4, last=True)[0])
+                for q in (np.linspace(-.5, .5, 9) * wide if wide else (0.,))], 0)
     r = np.maximum.accumulate(r)
     for _ in range(5):
         r[1:-1] = np.maximum((r[:-2] + r[2:]) / 2, r[1:-1])
     return c + out * (r + gap)[:, None], out
 
 
+def beside_skirt(w, turn, strip=None):
+    """What hangs on one half of the skirt (turn: on which side of the front) moves as the cloth just below it does. strip: rows
+    of points down a band of cloth, which then stays a flat band: each row moves as one, and nearly as the next."""
+    def band(p):                                                  # (asked once the skirt has its own weights)
+        rows = rule(strip.reshape(-1, 3)).reshape(*strip.shape[:2], -1).mean(1)
+        for _ in range(12):
+            rows[1:-1] = (rows[:-2] + 2 * rows[1:-1] + rows[2:]) / 4
+        down = strip.mean(1)[:, 1]                                # from the hem up
+        return np.stack([np.interp(p[:, 1], down, q) for q in rows.T], 1)
+
+    def rule(p):
+        x, t = w.layers['skirt']
+        t = t[np.isin(t, w.cloth['skirt'][2]['skirt_l' if turn > 0 else 'skirt_r']).all(1)]
+        k, share, _ = nearest(x, t, p, 1.)
+        return (w.weights['skirt'][t[k]] * share[..., None]).sum(1)
+    return rule if strip is None else band
+
+
 def sash(w, spec):
     """A cloth wound around the waist. ends: hanging ends as [angle from the front to the left in degrees, length]; with a knot
     above them."""
+    clear = spec.pop('clear', False)                              # the ends hang in front of the folds, not in them
     ends, material, width = spec.pop('ends', ()), spec.pop('material', 'under'), spec.pop('end_width', .062)
     m = gear.sash(*w.worn(), AXIS, *WAIST, **spec)
     w.piece('Sash', m, material, lambda p: w.field.belted(p, w.field.near(p, 'trunk')), layer='sash')
     for k, (turn, long) in enumerate(ends):                       # a strip of cloth, gathered in the knot, that really falls
-        line, out = plumb(w, turn, WAIST[0] + .012, WAIST[0] - long, 40, .012)
+        line, out = plumb(w, turn, WAIST[0] + .012, WAIST[0] - long, 40, .012 + .006 * k, width if clear else 0.)
         side, across_ = np.cross([0, 1, 0], out), np.linspace(-.5, .5, 9)
         wide = width * mix(.42, 1, cut.smooth01(np.linspace(0, 6, 40)))
         fold = .007 * np.cos(across_ * 2 * np.pi * (2 + k))[None] * mix(1, .45, np.linspace(0, 1, 40))[:, None]
@@ -182,12 +216,13 @@ def sash(w, spec):
         c = cut.Cut()
         ids = c.panel('end', g[::-1], across=(width / 8 / np.linalg.norm(np.diff(g[::-1], axis=1), axis=2)))
         c.line('hem', ids[0])
-        x = w.hang(f'end_{k}', c, {'end': ids}, COTTON, 1.3, [ids[-3:]], w.space.push(c.points, .004, 10), layer=False)
-        w.cloth.pop(f'end_{k}'), w.goals.pop(f'end_{k}')
+        x = c.points if clear else w.hang(f'end_{k}', c, {'end': ids}, COTTON, 1.3, [ids[-3:]], w.space.push(c.points, .004, 10),
+                                          layer=False)
+        w.cloth.pop(f'end_{k}', 0), w.goals.pop(f'end_{k}', 0)
         for m in tailor(c, x, 190, thick=.0016).values():
             middle = np.repeat(x[ids[:, 4]], 9, 0)[np.argsort(ids.ravel())][m.pop('id')]
-            half = np.full(len(middle), np.sign(turn))
-            w.piece('SashEnds', m, material, lambda p, at=middle, half=half: w.field.belted(at, w.field.hanging(at, half), .02))
+            w.piece('SashEnds', m, material, beside_skirt(w, turn, x[ids]) if 'skirt' in w.cloth else lambda p, at=middle: w.field.belted(
+                at, w.field.hanging(at, np.full(len(at), np.sign(turn))), .02))
         w.space.add(x, c.tris()[0])
     if ends:
         a = np.radians(np.mean([e[0] for e in ends]))

@@ -230,6 +230,8 @@ class Wardrobe:
         self.layers, self.cloth, self.goals, self.weights, self.rules, self.pieces = {}, {}, {}, {}, {}, []
         # sleeves end under something that starts at this share of the forearm
         self.snug = None
+        self.fitted = False                                       # without loose folds: the layers below lie a little deeper
+        self.lining = None                                        # the material inside of a raised hood, if it is another one
         self.shins = None                                         # trousers end under something that starts at this height
         self.within = {}                                          # the points of each layer that are stuck into something else
 
@@ -388,10 +390,16 @@ class Wardrobe:
         n, out, order = vertex_normals(x, t), self.outward(name), list(self.layers)
         covered = ~np.isnan(rays(*self.worn(*order[order.index(name) + 1:], skin=False), x - out * .004, out, .10)[0])
         covered[self.within.get(name, [])] = True
-        seen = peep(*self.worn(skin=False), x, n) & ~self.in_hood(x, n, .080 if name == 'tunic' else 0.)
+        seen = peep(*self.worn(skin=False), x, n) & ~self.in_hood(x, n, (.062 if self.fitted else .080) if name == 'tunic' else 0.)
         seen[self.within.get(name, [])] = False
         neck = self.form.j['neck_01']
         aside, high = np.hypot(x[:, 0], x[:, 2] - neck[2]), x[:, 1] - neck[1]
+        if name == 'tunic' and self.fitted:                       # below the collar and well inside of the coat's sleeves: never seen
+            e, inside = self.cloth[name][2], high < -.12
+            for s in 'lr':
+                arm = e['sleeve_' + s]
+                inside[arm] = (np.linspace(0, e['reach'], len(arm)) < self.cloth['coat'][2]['reach'] - .30)[:, None]
+            covered, seen = covered | inside, seen & ~inside
         far, eye = spread_from(~covered, t, x, .14), spread_from(seen, t, x, .08)
         if name == 'trousers':
             return np.minimum(far, eye) < .07
@@ -402,6 +410,17 @@ class Wardrobe:
             stays &= (aside > .13) | (high < -.10)                # inside would only show in scraps between its folds
         return stays
 
+    def line_hood(self, m, deep=.0024):
+        """The inside of a raised hood (m: its finished cloth) in a cloth of its own: the same mesh with the same bones, turned over and
+        a little further in, so that neither ever comes out through the other."""
+        e = self.cloth['hood'][2]
+        inner = np.zeros(self.cloth['hood'][0].count, bool)
+        inner[e['grid'][e['level'] < e['head_rows'] + e['neck_rows'] // 2]] = True
+        t = m['t'][inner[m['id'][m['t']]].all(1)]
+        ids, t = np.unique(t, return_inverse=True)
+        self.pieces.append(dict(p=m['p'][ids] - m['n'][ids] * deep, t=t.reshape(-1, 3)[:, ::-1], n=-m['n'][ids], uv=m['uv'][ids],
+                                w65=m['w65'][ids], name='Hood', material=self.lining))
+
     def finish(self):
         """Put the layers in order, give them their bones, cut away what nobody ever sees, finish the edges."""
         guards = [k for k in self.layers if k.startswith('guard')]
@@ -409,7 +428,7 @@ class Wardrobe:
             for above in ['strap', 'belt', 'sash'] + guards:
                 self.tuck(name, above, .0062, soft=.004)
         for name, above, gap, high in (('coat', 'hood', .008, .07), ('tunic', 'coat', .008, .03), ('tunic', 'hood', .014, .07)):
-            self.tuck(name, above, gap, high)
+            self.tuck(name, above, gap + .004 * self.fitted, high)
         self.tuck('trousers', 'skirt', .016, .04, soft=.006)
         # much room where strides and squats
         seat = np.flatnonzero(self.cloth['trousers'][1][:, 2] < -.03)
@@ -444,6 +463,8 @@ class Wardrobe:
             for k, m in tailor(c, x, goal, keep=keep, pose=poses.get(name), **spec).items():
                 m['w65'] = self.weights[name][m['id']]
                 self.pieces.append(dict(m, name=part, material='trim' if k else material, **({'strip': STRIPS[k]} if k else {})))
+                if name == 'hood' and not k and self.lining and not e['down']:
+                    self.line_hood(m)
         for m in self.pieces:
             if 'rule' in m:
                 m['w65'] = m.pop('rule')(m['p'])
@@ -451,8 +472,8 @@ class Wardrobe:
 
 def hidden_skin(body, pieces, raised, margin=.045, tight=.012):
     """Skin that stays covered in every pose: no way out from there, and not close to a place that has one. tight: how close,
-    under what never moves against the skin (wraps, bracers, boots), and beside the neck in a hood (raised: also behind it), where
-    moving shoulders would push it up through the folds."""
+    under what never moves against the skin (wraps, bracers, boots). Beside the neck in a hood (raised: also behind it), where moving
+    shoulders would push it up through the folds, still closer."""
     def worn(*names):
         some = [(m['p'], m['t']) for m in pieces if not names or m['name'] in names]
         first = np.cumsum([0] + [len(p) for p, _ in some])
@@ -466,8 +487,8 @@ def hidden_skin(body, pieces, raised, margin=.045, tight=.012):
     under = lambda ways, reach, *names: np.any([~np.isnan(rays(*worn(*names), x - n * .004, way, reach)[0]) for way in ways], 0)
     ring = own.ravel()[(np.abs(x[own.ravel(), 1] - neck[1] - .03) < .01) & (np.abs(beside[own.ravel(), 2]) < .02)]
     inside = under((n, beside + 1e-6, unit(beside) + [0, .7, 0]), .16, 'Hood')
-    inside &= ((aside > np.median(aside[ring]) + .014) | raised & (beside[:, 2] < 0)) & (aside < .20) & (x[:, 1] > neck[1] - .15)
+    inside &= ((aside > np.median(aside[ring]) + .006) | raised & (beside[:, 2] < 0)) & (aside < .20) & (x[:, 1] > neck[1] - .15)
     p, t = worn()
     free = head | peep(np.r_[p, x], np.r_[t, own[~head[own].any(1)] + len(p)], x, n) & ~inside
     firm = under((n,), .03, *{m['name'] for m in pieces} & {'HandWraps', 'Wraps', 'Bracers', 'Boots', 'ShinWraps'})
-    return spread_from(free, own, x, margin) >= np.where(firm | inside, tight, margin)
+    return spread_from(free, own, x, margin) >= np.where(inside, .005, np.where(firm, tight, margin))
