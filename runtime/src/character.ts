@@ -10,6 +10,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { CharacterAnimator, attachKatana } from './animator.ts'
+import { realisticMaterial } from './realism.ts'
 import type { CharacterMeta } from './types.ts'
 
 /** Height every Forge model is built at (metres); meta.height scales from this. */
@@ -100,9 +101,10 @@ function loadMeta(url: string): Promise<CharacterMeta> {
 
 /**
  * Load a character from its JSON file (written by Character Forge next to the .glb).
+ * plain: the materials exactly as in the file, without the realistic look (see realism.ts).
  * reload: fetch the files again even if loaded before (after rebuilding the character).
  */
-export async function loadCharacter(metaUrl: string, opts: { reload?: boolean; lod?: boolean } = {}): Promise<Character> {
+export async function loadCharacter(metaUrl: string, opts: { reload?: boolean; lod?: boolean; plain?: boolean } = {}): Promise<Character> {
   if (opts.reload) metaCache.delete(metaUrl)
   const meta = await loadMeta(metaUrl)
   const base = new URL(metaUrl, document.baseURI)
@@ -112,6 +114,7 @@ export async function loadCharacter(metaUrl: string, opts: { reload?: boolean; l
     loadGltf(modelUrl),
     loadGltf(new URL(meta.animations, base).href),
   ])
+  const dress = (m: THREE.Material) => ((!opts.plain && realisticMaterial(m)) || m.clone()) as THREE.MeshStandardMaterial
   const inner = cloneSkinned(model.scene) as THREE.Group
   inner.scale.setScalar((meta.height || BUILT_HEIGHT) / (meta.builtHeight || BUILT_HEIGHT))
   let material: THREE.MeshStandardMaterial | null = null
@@ -124,7 +127,7 @@ export async function loadCharacter(metaUrl: string, opts: { reload?: boolean; l
     // Skinned bounds don't follow the animation; keep the character from popping out at screen edges.
     m.frustumCulled = false
     // Own material per copy, so a hit flash only touches this one.
-    const own = ((Array.isArray(m.material) ? m.material[0] : m.material) as THREE.MeshStandardMaterial).clone()
+    const own = dress(Array.isArray(m.material) ? m.material[0] : m.material)
     m.material = own
     const verts = m.geometry.getAttribute('position').count
     if (verts > biggest && !own.name.includes('hair')) {
@@ -144,7 +147,7 @@ export async function loadCharacter(metaUrl: string, opts: { reload?: boolean; l
     lg?.scene.traverse((o) => {
       const s = o as THREE.SkinnedMesh
       if (!s.isSkinnedMesh) return
-      const m = new THREE.SkinnedMesh(s.geometry, (s.material as THREE.Material).clone())
+      const m = new THREE.SkinnedMesh(s.geometry, dress(s.material as THREE.Material))
       m.name = s.name + '_lod'
       m.castShadow = true
       m.frustumCulled = false

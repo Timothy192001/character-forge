@@ -1,7 +1,6 @@
 // Character Forge playground: run around with any built character, fight the others.
 import * as THREE from 'three'
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import { CharacterController, PlayerInput, ThirdPersonCamera, emptyInput, loadCharacter, updateDetail, FLIGHT, type CharacterMeta } from '../runtime/src/index.ts'
+import { CharacterController, CharacterLights, PlayerInput, ThirdPersonCamera, emptyInput, loadCharacter, updateDetail, FLIGHT, type CharacterMeta } from '../runtime/src/index.ts'
 
 // ---- gentle hills, flat around the middle ----
 function heightAt(x: number, z: number): number {
@@ -29,16 +28,8 @@ addEventListener('resize', () => {
   camera.updateProjectionMatrix()
 })
 
-// outdoor-ish reflections so lacquer, metal and skin don't look flat
-scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture
-scene.environmentIntensity = 0.45
-scene.add(new THREE.HemisphereLight(0xdfeeff, 0x4a4030, 0.7))
-const sun = new THREE.DirectionalLight(0xfff1dc, 2.6)
-sun.castShadow = true
-sun.shadow.mapSize.set(2048, 2048)
-Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 80 })
-sun.shadow.bias = -0.0004
-scene.add(sun, sun.target)
+// sun and sky, and a rim light that goes around with the camera so that fighters stand out from the grass
+const lights = new CharacterLights(renderer, scene, { place: 'outdoor', reach: 14 })
 
 // ground
 {
@@ -133,6 +124,7 @@ fetch('../index.json')
 // ---- loop ----
 const idle = emptyInput()
 const clock = new THREE.Clock()
+const centre = new THREE.Vector3()
 function frame() {
   const dt = Math.min(0.05, clock.getDelta())
   if (hero) {
@@ -165,8 +157,8 @@ function frame() {
       if (mat) mat.emissive.setRGB(p.flash * 4, p.flash * 1.2, p.flash)
     }
     cam.follow(dt, hero.x, hero.y, hero.z, hero.move.y)
-    sun.position.set(hero.x + 12, hero.y + 20, hero.z + 8)
-    sun.target.position.set(hero.x, hero.y, hero.z)
+    camera.updateMatrixWorld()
+    lights.follow(centre.set(hero.x, hero.y + 1, hero.z), camera)
     const fl = FLIGHT[hero.style]
     hud.textContent = `Flight ${Math.round(hero.move.flightMeter * fl.duration * 10) / 10}s   ${hero.guard.holding ? 'BLOCKING' : ''}${hero.staggerT > 0 ? ' PARRIED!' : ''}`
   }

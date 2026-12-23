@@ -8,5 +8,7 @@ export { MOVE, FLIGHT, type FlightKind, type FlightProfile, type MoveState } fro
 export { GUARD, type GuardResult, type GuardState } from './guard.ts'
 export { COMBOS, COMBO_TUNING, type ComboHit, type ComboState } from './combo.ts'
 export type { FightingStyle, StrikeKind, CharacterMeta } from './types.ts'
+export { RealisticLook, realisticMaterial, surfaceOf, type Surface } from './realism.ts'
+export { CharacterLights, type LightOptions } from './studio.ts'
 export { Customizer, randomVariant, type Look } from './customize.ts'
 export type { Build } from './shape.ts'

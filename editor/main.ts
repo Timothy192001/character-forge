@@ -7,8 +7,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import { loadCharacter, type Character } from '../runtime/src/index.ts'
+import { CharacterLights, loadCharacter, type Character } from '../runtime/src/index.ts'
 import { Customizer } from '../runtime/src/customize.ts'
 
 type Recipe = Record<string, any>
@@ -62,20 +61,8 @@ orbit.minDistance = 0.6
 orbit.maxDistance = 9
 orbit.autoRotateSpeed = 1.6
 orbit.update()
-// soft studio reflections: armour lacquer, metal, skin sheen and eyes pick up a real environment
-scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture
-scene.environmentIntensity = 0.55
-scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x3a3328, 0.55))
-const key = new THREE.DirectionalLight(0xfff0dc, 2.4)
-key.position.set(2.5, 4.5, 3)
-key.castShadow = true
-key.shadow.mapSize.set(2048, 2048)
-Object.assign(key.shadow.camera, { left: -2, right: 2, top: 2.6, bottom: -0.5, near: 0.5, far: 12 })
-key.shadow.bias = -0.0005
-scene.add(key)
-const rim = new THREE.DirectionalLight(0xa8c4ff, 1.4)
-rim.position.set(-3, 2.5, -3)
-scene.add(rim)
+// key, fill and two rim lights with soft boxes: faces read clearly and the outline stands out from every side
+const lights = new CharacterLights(renderer, scene)
 const floor = new THREE.Mesh(new THREE.CircleGeometry(2.2, 64), new THREE.MeshStandardMaterial({ color: 0x3a3c42, roughness: 0.9 }))
 floor.rotation.x = -Math.PI / 2
 floor.receiveShadow = true
@@ -527,5 +514,7 @@ renderer.setAnimationLoop(() => {
   const dt = Math.min(0.05, clock.getDelta())
   mixer?.update(dt)
   orbit.update()
+  camera.updateMatrixWorld()
+  lights.follow(orbit.target, camera)
   renderer.render(scene, camera)
 })
