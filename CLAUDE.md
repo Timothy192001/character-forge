@@ -152,6 +152,8 @@ design choices. Read `README.md` for the user-facing picture.
   `python3 bending/source/clips.py show|check|build`. `source/catalog.py` has names, packs, the game's roles and effect words.
 - **More moves than the game's 100 roles:** `catalog.MORE` puts them in the pack of their element; the manifest lists them under `extra_clips` without a
   role (Fire and Air have 12 each, 2026-12-23). `moves/fire.py`: `fire()` = clip with leans and `life` .9, `leg()` aims a free leg in the world from turned, leaned hips.
+- **Blows (2026-12-23):** Fire, Air and the flips are `Striker` clips (`source/motion/strike.py`): legs straight at the blow but never locked, shoulder over the chin.
+  `source/qa/strikes.py --old <folder>` measures form (knee, hip lead, speed, landing) against an older build.
 - **Life and cloth:** `source/motion/alive.py` adds wind-up, overshoot, breath and sway to every clip (`m.life`, `m.quiet`);
   `source/motion/drape.py` works out the swing of the cloth bones from the finished motion; `source/fighters/drape.py` hangs the garments
   on them when a fighter is built. The game's folder reader ignores unknown bones, so cloth only swings where the file's tracks are played.
@@ -162,7 +164,7 @@ design choices. Read `README.md` for the user-facing picture.
   Air alone has `collar_turns` (recipe: the undershirt's collar turns with the raised hood) and an entry in `settle.MORE` (room at thighs and armholes).
 - **Double jump (2026-12-23):** `source/moves/acrobatics.py` -> `packs/acrobatics.glb` (`catalog.ACROBATICS`; packs beside the 100 are in `catalog.BESIDE`). Flips start from
   `Jump_Apex@1`; `whirling()` solves a flip several times and spreads the turn so that angular momentum stays the same (key only the body's shape and
-  the first and last `tumble`). `GroundPound_Drop` starts at `DoubleJump_FrontFlip@14`, `GroundPound_Impact` at the end of the drop (`LOW` = its root height there).
+  the first `tumble` and the one 5 frames after `land`; Tim wants the flips wide and fluid, no tight ball: `test_motion.py` checks both). `GroundPound_Drop` starts at `DoubleJump_FrontFlip@14`, `GroundPound_Impact` at the end of the drop (`LOW` = its root height there).
 - **After changing bodies or clothes, in this order:** `source/envelope.py bending/fighters/*.glb` (outer shape the arms keep clear of),
   `source/clips.py build`, `source/fighters/settle.py` (gives covered trousers a `...Lining` of the
   coat's cloth, plays all clips, sets inner cloth back where it comes out; start it from freshly built fighters), `source/game_file.py`,

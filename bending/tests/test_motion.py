@@ -161,17 +161,21 @@ class Solver(unittest.TestCase):
         self.assertLess(checks.check(s)['slide'], 5)
 
     def test_flips_turn_the_way_bodies_in_the_air_do(self):
-        """The middle of the body flies on a parabola, and the spin goes up and down only as the body closes and opens: its momentum stays the same."""
+        """The middle of the body flies on a parabola, its momentum stays the same, and the turn swells and fades without a jerk around a wide open body."""
         from moves.acrobatics import AXIS, turning
         for name, axis, sign in (('DoubleJump_FrontFlip', 1, 1), ('DoubleJump_BackFlip', 1, -1), ('DoubleJump_SideFlip_Left', 2, 1), ('DoubleJump_SideFlip_Right', 2, -1)):
             with self.subTest(clip=name):
                 s = clips.get(name)
                 rate, inertia = turning(s, AXIS[axis])
-                tuck = slice(10, 21)                              # small, and still well away from the floor
-                momentum = (rate * inertia * sign)[tuck]
+                aloft = slice(10, 21)                             # wound up, and still well away from the floor
+                momentum = (rate * inertia * sign)[aloft]
                 self.assertGreater(momentum.min(), 0)
                 self.assertLess(np.ptp(momentum) / momentum.mean(), .20)
-                self.assertGreater(np.ptp(rate[tuck]) / np.abs(rate[tuck]).max(), .3, 'it turns like a wheel')
+                spin = np.diff(s.clip.sheet()['tumble'][:, axis]) * rig.FPS * sign
+                self.assertLess(np.abs(np.diff(spin)[:36]).max(), 110, 'the turn starts or stops with a jerk')      # degrees a second, from one frame to the next
+                self.assertLess(spin[:36].max(), 620, 'a cramped ball')
+                reach = np.mean([np.linalg.norm(s.P[b] - s.com, axis=1) for b in ('hand_l', 'hand_r', 'foot_l', 'foot_r')], 0)
+                self.assertGreater(reach[aloft].min(), .70, 'a cramped ball')                                       # hands and feet, metres from the middle
                 fall = np.diff(s.com[3:27, 2], 2) * rig.FPS ** 2
                 self.assertLess(np.abs(fall + 9.81).max(), 2.5)                # m/s2 between single frames: 3 mm
 
