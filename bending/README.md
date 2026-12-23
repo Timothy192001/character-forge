@@ -187,6 +187,11 @@ The six moves of the double jump below are in `extra_clips` too, in a pack of th
 
 ## Double jump and ground pound
 
+![The four flips without robes, moment by moment](pictures/flips.jpg)
+
+The hips lead, the back bends into the turn and out of it again, the knees stay soft (never locked, one leg ahead of the other), and the eyes find the
+floor before the feet do.
+
 ![Front flip, back flip, side flips to the left and right, and the ground pound](pictures/acrobatics.jpg)
 
 `packs/acrobatics.glb`, for every fighter. What the game does with them:

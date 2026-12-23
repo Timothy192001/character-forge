@@ -129,6 +129,13 @@ class Body:
             lead = np.hstack([k ** 1.7, k ** 1.7, k])             # straight up off the floor, and down on it from above: no skimming
             ankle = ankle * (1 - lead) + (goal + self.raise_foot[s][:, None] * Z) * lead
             pole = unit(pole * (1 - k) + knee * k)
+        if self.clip.soft_knees and w.any():                      # from the swing to the floor the leg opens steadily, and never all the way
+            d, most = ankle - hip, reach(self.clip.soft_knees)
+            size = lambda v: np.linalg.norm(v, axis=1)
+            far = size(ankle_goal(foot, s)[0] - hip)
+            far = np.where(far > .93 * most, most * (.93 + .07 * np.tanh((far / most - .93) / .07)), far)
+            far = far * (1 - w) + size(goal - hip) * w
+            ankle = np.where(self.planted[s][:, None], ankle, hip + d * (far / np.maximum(size(d), 1e-9))[:, None] + self.raise_foot[s][:, None] * Z)
         knee_at, end = two_bone(hip, ankle, THIGH, CALF, pole, 3., 150.)
         u, v = unit(knee_at - hip), unit(end - knee_at)
         h = np.cross(u, v)                                        # the knee's hinge, kept on the character's left

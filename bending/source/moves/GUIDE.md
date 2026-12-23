@@ -81,6 +81,9 @@ retime and add keys. Platform clips (a slab, a column): set `m.platform = True` 
 to the platform and `root` = (lat, fwd, up, yaw, pitch, roll) moves the platform.
 
 Flips with a natural spin: key only the shape of the body, and let `whirling` in `moves/acrobatics.py` work out how fast it turns.
+`aloft` begins such a clip. In it a leg off the ground never locks (`m.soft_knees`, degrees that stay in the knee) and the skirt swings free of the legs
+also upside down (`m.billows`). Write the legs with `bent(knee, out, fwd, up)`: 40-50 degrees in the leading leg, 55-70 in the trailing one. Key the
+hips first and the chest and arms about a frame later, and let the back bend both ways: into the turn, and out of it before the landing.
 The flips are meant to be wide: long legs, open arms. The turn is wound up over the first frames and runs out through the landing.
 Kicks, punches and jumps in numbers (knee at the blow, hip lead, speed, landing), against an older build: `python3 bending/source/qa/strikes.py --old <folder>`.
 
