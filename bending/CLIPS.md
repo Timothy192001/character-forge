@@ -113,7 +113,7 @@ A minus before the stamina means the move gives some back.
 | `Ice_Prison` | Ice prison | 1.77 |  | ring 5, ring_closed 18, prison 28, off 39 | 28–32 | 42–54 |  | 24 | 7 |
 | `Water_Tsunami_Finisher` | Tsunami | 3.43 | 0.22 m forward | gather 6, draw 27, rise 44, hold 51, surge 72, off 84 | 72–80 | 90–104 |  | 40 | 12 |
 
-## Fire bending (9)
+## Fire bending (21)
 
 `packs/fire_bending.glb`
 
@@ -128,6 +128,18 @@ A minus before the stamina means the move gives some back.
 | `Fire_Fireball` | Fireball | 1.63 | 0.60 m forward | gather 11, fireball 26 | 26–28 | 37–50 |  | 20 | 2 |
 | `Fire_Lightning_Draw` | Lightning | 2.30 | 0.10 m forward | charge 8, charge 8, lightning 51 | 51–53 | 60–70 |  | 34 | 6 |
 | `Fire_Finisher` | Dragon breath | 3.30 | 1.62 m forward | fire_jab 9, fire_jab 15, takeoff 27, fire_kick 34, land 43, gather 52, dragon_breath 70, off 82 | 9–80 | 88–100 |  | 40 | 12 |
+| `Fire_Roundhouse_Kick` | Roundhouse kick | 1.50 | 0.26 m forward | pivot 11, fire_kick 17 | 15–19 | 33–46 | 20–36 → `Fire_Spinning_Heel_Kick` | 14 | 1.2 |
+| `Fire_Spinning_Heel_Kick` | Spinning heel kick | 1.77 | 0.34 m forward | pivot 11, fire_kick 20, land 33 | 18–23 | 41–54 |  | 18 | 2 |
+| `Fire_Axe_Kick` | Axe kick | 1.70 | 0.80 m forward | raise 18, fire_kick 23, fire_slam 26 | 21–26 | 37–52 |  | 18 | 2.2 |
+| `Fire_Tornado_Kick` | Tornado kick | 2.10 | 1.05 m forward | takeoff 19, fire_kick 29, land 37 | 26–32 | 47–64 |  | 24 | 2.8 |
+| `Fire_Low_Sweep_Kick` | Dragon sweep | 1.63 |  | fire_arc 11, fire_kick 19, fire_arc_end 28 | 13–24 | 36–50 |  | 16 | 1.8 |
+| `Fire_Wall` | Wall of fire | 2.03 |  | stomp 20, fire_wall 23, push 38, off 48 | 23–44 | 47–62 |  | 24 | 4 |
+| `Fire_Whip_Lash` | Fire whip | 1.90 | 0.52 m forward | whip 7, fire_whip 19, fire_whip 33 | 18–36 | 42–58 |  | 18 | 2 |
+| `Fire_Shield_Disperse` | Shield and disperse | 1.97 | 0.28 m back | fire_shield 7, disperse 35 | 35–38 | 44–60 |  | 18 | 3 |
+| `Fire_Combustion_Blast` | Combustion blast | 2.17 |  | charge 10, combustion 29 | 29–31 | 48–66 |  | 30 | 5 |
+| `Fire_Lightning_Charged` | Charged lightning | 3.43 | 0.30 m forward | charge 10, charge 10, gather 46, charged 53, lightning 70, off 80 | 70–80 | 88–104 |  | 48 | 10 |
+| `Fire_Jet_Hover` | Jet hover | 3.17 |  | jet 13, jet 13, jet 40, jet 40, off 68, land 77 | 13–18 | 83–96 |  | 28 | 5 |
+| `Fire_Combo_Barrage` | Fire barrage | 3.03 | 1.30 m forward | fire_jab 9, fire_jab 15, fire_jab 22, fire_kick 34, fire_jab 50, fire_blast 63 | 9–66 | 74–92 |  | 36 | 7 |
 
 ## Air bending (9)
 

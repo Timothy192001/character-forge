@@ -8,7 +8,7 @@ Five realistic fighters and 100 moves for them, ready for a three.js game.
   eyes that catch the light.
 - **One skeleton:** all five have the same 65 bones, and 13 more that only carry cloth (skirt, hem, sleeves, hood), so every fighter can play every move. A new fighter gets all the moves
   for free, a new move works on all fighters.
-- **100 moves** in six files, 30 frames a second, plus thirteen extras. The full list with lengths and frames: [CLIPS.md](CLIPS.md).
+- **100 moves** in six files, 30 frames a second, twelve more for Fire (21 fire moves in all) and thirteen extras. The full list with lengths and frames: [CLIPS.md](CLIPS.md).
 - **One list for the game:** `animation-manifest.json` says for each move how long it is, on which frame the rock or the
   water starts, when it hits, when the next move may cut in, what it costs.
 
@@ -18,6 +18,10 @@ Double-click **Open Bending Library.command** in the main folder. Your browser o
 moves on the left and a timeline below. Drag to turn, scroll to zoom, use the arrow keys to go frame by frame.
 
 ![Some of the moves](pictures/moves.jpg)
+
+The twelve newer fire moves, five of them kicks:
+
+![Twelve fire moves, six moments of each](pictures/fire_moves.jpg)
 
 ## Put it into Elemental Bastions
 
@@ -93,7 +97,9 @@ forward]` in metres, seen from the fighter.
 | `rides` | the fighter stands on something that moves along (a slab, a wave) |
 | `aliases` | names the older version of the game uses |
 
-`extra_clips` holds the thirteen moves beside the 100: four parries, a rising water column, both halves of Tidal Rush in one, the
+`extra_clips` holds the moves beside the 100. Twelve of them are Fire's and lie in Fire's own file: `Fire_Roundhouse_Kick`, `Fire_Spinning_Heel_Kick`,
+`Fire_Axe_Kick`, `Fire_Tornado_Kick`, `Fire_Low_Sweep_Kick`, `Fire_Wall`, `Fire_Whip_Lash`, `Fire_Shield_Disperse`, `Fire_Combustion_Blast`,
+`Fire_Lightning_Charged`, `Fire_Jet_Hover` and `Fire_Combo_Barrage`. The other thirteen are in `extras.glb`: four parries, a rising water column, both halves of Tidal Rush in one, the
 pose before a match (`Match_Intro`), the way out of the ice straight into a dash (`Break_Free_Dash`), a flying kick
 (`Stone_Aerial_Kick`), a water spout (`Water_Spout`), and the first versions of three moves that the older game asks for.
 They have no `role`: the game plays them only when its code asks for them by name.
@@ -109,7 +115,7 @@ every move on every fighter, on the finished files:
 | A foot goes under the floor | at most 5 mm |
 | The hem of a robe in the deepest stances | at most 60 mm into the floor (a cloth would lie on the ground there) |
 | An arm goes into the body | not at all (3 mm of measuring blur) |
-| Inner clothes or skin showing through the robe | goal 10 mm, never more than 25 mm (545 of 565 keep the goal, worst 16.7 mm; the others, on Air and Fire, miss it for a few frames). Cloth of nearly the same colour is not counted: Earth's, Stone's and Water's trousers can still cross their coats in wide steps and kicks |
+| Inner clothes or skin showing through the robe | goal 10 mm, never more than 25 mm (603 of 625 keep the goal, worst 16.7 mm; the others, on Air and Fire, miss it for a few frames). Cloth of nearly the same colour is not counted: Earth's, Stone's and Water's trousers can still cross their coats in wide steps and kicks |
 | The face | never covered by hood, collar or hair |
 | Loops | end where they begin, no snap |
 | Files | no error in the official glTF check, open in three.js and in Blender |
