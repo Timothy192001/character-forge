@@ -710,7 +710,7 @@ def cape(f):
     c = np.array([0, neck[1] - .13, -.02])
     tops = 9
     behind = -40 if f.hooded else -14                             # below a hood it begins where the hood lies on the shoulders
-    lead = mix(behind, 26, smooth01((np.abs(x0) - (.095 if f.hooded else .06)) / .05))       # over the shoulder first: degrees before the ridge where it begins
+    lead = mix(behind, 4 if f.hooded else 26, smooth01((np.abs(x0) - (.095 if f.hooded else .06)) / .05))       # over the shoulder first: degrees before the ridge where it begins
     turn = np.radians(np.linspace(lead, np.full(columns, -72.), tops))
     d = np.stack([0 * turn, np.cos(turn), np.sin(turn)], -1)
     at = c + np.stack([x0, 0 * x0, 0 * x0], -1)
