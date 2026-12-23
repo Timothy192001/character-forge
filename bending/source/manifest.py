@@ -134,7 +134,7 @@ def build(folder):
         version=1, fps=FPS, frame_base=1,
         about='Frames count from 1: time in seconds = (frame - 1) / 30. Windows are [first frame, last frame]. Places are [left, up, forward] in '
               'metres from where the fighter stood on frame 1, for a fighter of scale 1.0909; multiply by scale / 1.0909 for the others.',
-        rig=dict(bones=65, scale=rig.SCALE, up='+Y', front='+Z', root_motion='on the bone root; loops stay in place and give their speed in m/s'),
+        rig=dict(bones=65, cloth_bones=list(rig.DRAPE), scale=rig.SCALE, up='+Y', front='+Z', root_motion='on the bone root; loops stay in place and give their speed in m/s'),
         characters=fighters(folder), packs=table,
         clips={n: done[n][1] for n in catalog.PACK_OF if n in done},
         extra_clips={n: {**done[n][1], 'needed_by_game': False} for n in catalog.EXTRAS if n in done})

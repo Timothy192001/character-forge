@@ -1,4 +1,4 @@
-"""Whole-body solver: from the controls of a clip to 65 bone rotations on every frame (numpy only, all frames at once).
+"""Whole-body solver: from the controls of a clip to the rotations of all bones on every frame (numpy only, all frames at once).
 
 It grew out of the Water & Stone solver (animations/water_stone/ws_solver.py) and keeps its rules:
   * the centre of mass follows the path that physics allows for the pressure under the soles, and the pelvis is placed so that the
@@ -275,6 +275,8 @@ class Body:
         self.short = np.maximum(*(self.leg(D, P, s, sg, turned) for s, sg in SIDES))
         for s, sg in SIDES:
             self.arm(D, P, s, sg)
+        for b in rig.DRAPE:                                       # the cloth keeps still here; drape.py moves it when the clip is finished
+            D[b] = D[rig.PARENT[b]]
         for b in rig.ORDER:
             if b not in P:
                 p = rig.PARENT[b]

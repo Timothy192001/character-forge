@@ -1,4 +1,7 @@
-"""The one 65-bone skeleton that every fighter and every clip shares (numpy only).
+"""The one skeleton that every fighter and every clip shares (numpy only): 65 bones of the body, and 13 more that only carry cloth.
+
+The cloth bones (DRAPE) hang on a thigh, a calf, an arm or the head and stand still against it until motion/drape.py lets them swing. A game
+that knows only the 65 leaves them at rest, and the clothes then simply follow the body.
 
 Two sets of axes are used, never mixed up:
   * files (glTF):  x = the character's left, y = up, z = forward
@@ -28,11 +31,16 @@ AXES = np.array([[1., 0, 0], [0, 0, 1], [0, -1, 0]])              # motion axes 
 
 with open(os.path.join(HERE, 'skeleton65.json')) as _f:
     _S = json.load(_f)
-BONES = [b['name'] for b in _S['bones']]                          # in the order of the skin's joints
-PARENT = {b['name']: b['parent'] for b in _S['bones']}
+BODY = [b['name'] for b in _S['bones']]                           # the 65 of the body, in the order of the skin's joints
+DRAPE = {f'{k}_{s}': (f'{on}_{s}', f'{at}_{s}') for k, on, at in (
+    ('skirt_front', 'thigh', 'thigh'), ('skirt_back', 'thigh', 'thigh'), ('hem_front', 'calf', 'thigh'), ('hem_back', 'calf', 'thigh'),
+    ('sleeve', 'upperarm', 'upperarm'), ('cuff', 'lowerarm', 'upperarm')) for s in 'lr'}
+DRAPE['hood'] = 'Head', 'Head'                                    # cloth bone: (the bone it hangs on, the joint it swings about)
+BONES = BODY + list(DRAPE)
+PARENT = {b['name']: b['parent'] for b in _S['bones']} | {b: on for b, (on, _) in DRAPE.items()}
 INDEX = {b: i for i, b in enumerate(BONES)}
-REST_T = np.array([b['translation'] for b in _S['bones']])        # against the parent, file axes, size 1
-REST_Q = np.array([b['rotation'] for b in _S['bones']])           # x y z w
+REST_T = np.array([b['translation'] for b in _S['bones']] + [[0, 0, 0]] * len(DRAPE), float)        # against the parent, file axes, size 1
+REST_Q = np.array([b['rotation'] for b in _S['bones']] + [[0, 0, 0, 1]] * len(DRAPE), float)        # x y z w
 ORDER = []                                                        # parents before children
 while len(ORDER) < len(BONES):
     ORDER += [b for b in BONES if b not in ORDER and (PARENT[b] is None or PARENT[b] in ORDER)]
@@ -74,7 +82,7 @@ def matrix_quat(m):
 
 
 def world_rest():
-    """Rest matrices of all bones against the armature, file axes, size 1: (65, 4, 4) in BONES order."""
+    """Rest matrices of all bones against the armature, file axes, size 1: (78, 4, 4) in BONES order."""
     out = np.zeros((len(BONES), 4, 4))
     for b in ORDER:
         i, p = INDEX[b], PARENT[b]
@@ -84,8 +92,18 @@ def world_rest():
     return out
 
 
+def _hang():
+    """The cloth bones rest with the axes of the file (x left, y up, z forward) at the joint they swing about."""
+    W = world_rest()
+    for b, (on, at) in DRAPE.items():
+        R, i = W[INDEX[on]], INDEX[b]
+        REST_Q[i] = matrix_quat(R[:3, :3].T)
+        REST_T[i] = R[:3, :3].T @ (W[INDEX[at], :3, 3] - R[:3, 3])
+
+
+_hang()
 REST = world_rest()
-IBM = np.linalg.inv(REST)                                         # inverse bind matrices, (65, 4, 4)
+IBM = np.linalg.inv(REST)                                         # inverse bind matrices, (78, 4, 4)
 JOINT = {b: REST[INDEX[b], :3, 3] for b in BONES}                 # joint places, file axes, size 1
 
 
@@ -95,8 +113,8 @@ def motion_joints():
 
 
 def pose_world(rot, loc=None):
-    """Local rotations (frames, 65, 4; x y z w) and, for some bones, local places {bone: (frames, 3)} ->
-    bone matrices against the armature, (frames, 65, 4, 4), file axes, size 1."""
+    """Local rotations (frames, 78, 4; x y z w) and, for some bones, local places {bone: (frames, 3)} ->
+    bone matrices against the armature, (frames, 78, 4, 4), file axes, size 1."""
     n = len(rot)
     R = quat_matrix(rot)
     out = np.zeros((n, len(BONES), 4, 4))
@@ -119,7 +137,7 @@ def to_floor(p, scale=SCALE):
 
 
 def skin(points, joints, weights, world):
-    """Linear blend skinning. points (v, 3) in the rest pose, joints / weights (v, 4), world (65, 4, 4) or (f, 65, 4, 4)."""
+    """Linear blend skinning. points (v, 3) in the rest pose, joints / weights (v, 4), world (78, 4, 4) or (f, 78, 4, 4)."""
     m = np.asarray(world) @ IBM
     h = np.c_[points, np.ones(len(points))]
     if m.ndim == 3:
@@ -132,7 +150,7 @@ def skin(points, joints, weights, world):
 
 def solver_to_tracks(D, P):
     """Solver output {bone: (f, 3, 3) turn away from rest} and {bone: (f, 3) place} (motion axes, V68 size) ->
-    (rot (f, 65, 4), loc {'root': (f, 3), 'pelvis': (f, 3)}) as the files store them."""
+    (rot (f, 78, 4), loc {'root': (f, 3), 'pelvis': (f, 3)}) as the files store them."""
     n = len(P['pelvis'])
     W = np.zeros((n, len(BONES), 3, 3))
     for i, b in enumerate(BONES):

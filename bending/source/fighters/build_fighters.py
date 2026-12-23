@@ -16,6 +16,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import body as human                                              # noqa: E402
+import drape                                                      # noqa: E402
 import garments                                                   # noqa: E402
 import hair                                                       # noqa: E402
 import head                                                       # noqa: E402
@@ -94,7 +95,7 @@ def make(name, recipe):
     if recipe.get('hooded'):
         shadowed(person, [p for some, _ in pieces for p in some if p.name in ('Skin', 'Eyes', 'Hair', 'Brows', 'Lashes', 'Tunic', 'TunicTrim',
                                                                        'Coat', 'CoatTrim')], recipe['hooded'])
-    parts = [p for some, _ in pieces for p in some]
+    parts = [drape.loosen(p) for some, _ in pieces for p in some]
     table = {k: m for _, some in pieces for k, m in some.items()}
     up = lambda p: round(float(p[1] + rig.SOLE) * person.scale, 4)
     entry = dict(title=recipe['title'], element=recipe['element'], file=f'fighters/{name}.glb', scale=person.scale,

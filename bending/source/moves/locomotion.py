@@ -151,7 +151,8 @@ def walk():
     m.k(1, sink=.030, lean=(0, .055), pelvis=(0, 3, 0), chest=(0, 6, 0), look=(0, 9, 1.62), gripL=HALF_OPEN, gripR=HALF_OPEN)
     swing_arms(m, (.232, .30, -.44), (.285, .11, -.515), (.295, -.11, -.525), (.285, .07, -.535), elbow=(24, 26, 28, 26), phase=.52, palm=20)
     roll_on(m).wave('sink', .015, 2, .15).wave('pelvis', (5, 0, 0), 1, .75).wave('pelvis', (0, 0, -4.5), 1, .10).wave('pelvis', (0, 1.2, 0), 2, .1)
-    m.wave('chest', (6, 0, 0), 1, .23).wave('chest', (0, 0, 1.5), 1, .08).wave('chest', (0, 1.4, 0), 2, .07)
+    m.wave('chest', (7.5, 0, 0), 1, .23).wave('chest', (0, 0, 2.2), 1, .08).wave('chest', (0, 1.4, 0), 2, .07)
+    m.wave('shrugL', 1.6, 1, .30).wave('shrugR', 1.6, 1, .80).wave('nod', .9, 2, .22)
     return m
 
 
@@ -164,7 +165,8 @@ def jog():
     m.k(1, sink=.042, lean=(0, .14), pelvis=(0, 11, 0), chest=(0, 20, 0), look=(0, 9, 1.5), gripL=HALF_OPEN, gripR=HALF_OPEN)
     swing_arms(m, (.20, .345, -.17), (.285, .155, -.35), (.335, -.11, -.335), (.295, .115, -.36), elbow=(30, 36, 46, 36), phase=.31, palm=12)
     m.wave('pelvis', (7, 0, 0), 1, .95).wave('pelvis', (0, 0, -3.5), 1, .10).wave('chest', (-12, 0, 0), 1, .93).wave('chest', (0, 0, 2), 1, .08)
-    m.wave('pelvis', (0, 2, 0), 2, .3).wave('chest', (0, 1.8, 0), 2, .2)
+    m.wave('pelvis', (0, 2, 0), 2, .3).wave('chest', (0, 2.2, 0), 2, .2)
+    m.wave('shrugL', 2.2, 2, .12).wave('shrugR', 2.2, 2, .16).wave('nod', 1.2, 2, .30)      # shoulders and head give at every footfall
     return m
 
 
@@ -176,7 +178,8 @@ def sprint():
     m.grounded = False                                            # he falls into the run: the push comes from far behind the toes
     m.k(1, sink=.075, lean=(0, .17), pelvis=(0, 21, 0), chest=(0, 39, 0), look=(0, 9, 1.2), gripL=HALF_OPEN, gripR=HALF_OPEN)
     swing_arms(m, (.19, .385, .0), (.325, .11, -.33), (.345, -.235, -.32), (.335, .07, -.35), elbow=(28, 38, 54, 38), palm=8)
-    m.wave('pelvis', (11, 2, 3), 1, 0.).wave('chest', (-19, 0, -4), 1, -.02).wave('chest', (0, 1.5, 0), 2, .3)
+    m.wave('pelvis', (11, 2, 3), 1, 0.).wave('chest', (-19, 0, -4), 1, -.02).wave('chest', (0, 1.8, 0), 2, .3)
+    m.wave('shrugL', 2.4, 2, .12).wave('shrugR', 2.4, 2, .16).wave('nod', 1., 2, .34)
     return m
 
 
@@ -185,6 +188,7 @@ def ready(m, bounce=.014, late=.12, **keys):
     """The upper body of a fighter who moves with his hands up: a loose guard that gives a little with every step, the hands last."""
     m.k(1, **{**dict(pelvis=(-11, 4, 0), chest=(-19, 9, 0), look=(0, 6, 1.6), handL=(.36, .36, -.10), handR=(-.19, .31, -.16), elbowL=26, elbowR=32), **keys})
     m.wave('handL', (.010, .012, bounce), 2, late).wave('handR', (-.008, .010, bounce * .85), 2, late + .07)
+    m.wave('shrugL', 1.8, 2, late).wave('shrugR', 1.8, 2, late + .05).wave('nod', .8, 2, late + .1).wave('chest', (0, 1., 0), 2, late - .05)
     return m.wave('handL', (.012, -.022, 0), 1, .30).wave('handR', (.010, .024, 0), 1, .34)
 
 
@@ -338,7 +342,8 @@ def match_intro():
     m.starts, m.blend = None, .2
     m.flow(drag=16, alive=.6)
     m.hold('R', -9, 44, (-.30, .40, .138), point=(0, .10, -1), palm=(0, -1, -.10), into=1, out=7)
-    m.k(14, chest=(6, 94.5, -20), shrugL=5, shrugR=4).k(27, chest=(6, 97, -20), shrugL=0, shrugR=0, look=(-.1, 1.2, .1), nod=10)
+    m.life, m.quiet = .9, ((-9, 36),)
+    m.k(13, chest=(6, 92, -19), shrugL=9, shrugR=6, sink=.545).k(27, chest=(6, 98, -20), shrugL=0, shrugR=0, sink=.553, look=(-.1, 1.2, .1), nod=10)
     m.k(38, look=(0, 5, 1.5), nod=0, chest=(5, 95, -20), pelvis=(-4, 54, -8), sink=.55, weight=.60, heelR=60, handL=(.33, .32, -.34), poseL='down')       # the eyes first, nothing else moves yet
     m.k(44, sink=.54, weight=.68, lean=(0, .06), chest=(3, 84, -16), pelvis=(-6, 46, -5), gripL='fist')
     m.step('R', 47, 56, (-.36, -.22, -46), lift=.05, heel=20).step('L', 57, 63, (.33, .20, 12), lift=.05, heel=6, stamp=True)
@@ -347,6 +352,7 @@ def match_intro():
     m.k(65, sink=.31, weight=.5, chest=(-20, 7, 0), pelvis=(-17, 4, 0), look=(0, 5, 1.5), handL=(.42, .34, .06), handR=(-.36, .28, -.02), elbowL=52, elbowR=54, gripL='claw', gripR='fist',
         poseL='push', poseR='fist')
     m.k(74, sink=.29, chest=(-24, 9, 0), pelvis=(-19, 4, 0), handL=(.38, .38, -.04), handR=(-.21, .29, -.14), elbowL=34, elbowR=38)
+    m.k(79, chest=(-26, 3, 0), shrugL=5, shrugR=5).k(89, chest=(-26, 9, 0), shrugL=0, shrugR=0)      # one long breath before it starts
     m.k(82, sink=.22, weight=.5, handL=(.39, .36, -.08), handR=(-.19, .32, -.16), gripL='soft', gripR='soft', poseL='guard', poseR='guard_rear')
     m.step('L', 80, 87, HOME['L'], lift=.03, heel=8).step('R', 86, 94, HOME['R'], lift=.03, heel=10)
     m.jolt(63, .9).event(30, 'look').event(47, 'rise', hand='r').event(63, 'stamp', foot='l').cancel(66, 100).cost(0, 0)

@@ -35,7 +35,7 @@ GAME = {
 
 
 def play(g, name, frames):
-    """Bone matrices of a clip as the file has them: (frames, 65, 4, 4), file axes, size 1."""
+    """Bone matrices of a clip as the file has them: (frames, 78, 4, 4), file axes, size 1."""
     an = next(a for a in g.j['animations'] if a['name'] == name)
     rot, loc = np.tile(rig.REST_Q, (frames, 1, 1)), {b: np.tile(rig.REST_T[rig.INDEX[b]], (frames, 1)) for b in ('root', 'pelvis')}
     for c in an['channels']:
@@ -237,6 +237,11 @@ class Library(unittest.TestCase):
                     node = g.j['nodes'][skin['joints'][i]]
                     self.assertLess(np.abs(np.array(node['translation']) - rig.REST_T[i]).max(), 1e-5)
                     self.assertGreater(abs(np.dot(node['rotation'], rig.REST_Q[i])), 1 - 1e-6)
+                worn = {m['name']: np.unique(g.array(p['attributes']['JOINTS_0'])[g.array(p['attributes']['WEIGHTS_0']) > .01]) for m in g.j['meshes']
+                        for p in m['primitives']}
+                cloth = {n for n, used in worn.items() if used.max() >= len(rig.BODY)}
+                self.assertTrue({'Coat', 'SashEnds'} <= cloth, 'the robe has lost its cloth bones')
+                self.assertTrue(all(n.startswith(('Coat', 'Sash', 'Hood', 'Pendant')) for n in cloth), 'only loose cloth hangs on cloth bones')
                 low, high = np.inf, -np.inf
                 for m in g.j['meshes']:
                     for p in m['primitives']:
@@ -244,7 +249,7 @@ class Library(unittest.TestCase):
                         self.assertNotIn('JOINTS_1', a)
                         w, j = g.array(a['WEIGHTS_0']), g.array(a['JOINTS_0'])
                         self.assertLess(np.abs(w.sum(1) - 1).max(), 1e-4)
-                        self.assertLess(j.max(), 65)
+                        self.assertLess(j.max(), len(rig.BONES))
                         n = g.array(a['NORMAL'])
                         self.assertLess(np.abs(np.linalg.norm(n, axis=1) - 1).max(), 1e-3)
                         y = g.array(a['POSITION'])[:, 1]

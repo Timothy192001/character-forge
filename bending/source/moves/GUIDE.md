@@ -1,7 +1,7 @@
 # How to write a clip
 
 A clip is a small Python function in `moves/<pack>.py`. You say where the hands, hips, chest and feet should be on a few key frames;
-the solver (`motion/`) turns that into 65 bones on every frame: it keeps the body in balance, lets jumps fly on a real parabola, nails
+the solver (`motion/`) turns that into the 65 bones of the body on every frame: it keeps the body in balance, lets jumps fly on a real parabola, nails
 standing feet to the ground, keeps knees and elbows human and pushes arms out of the robe. Read `moves/_examples.py` (a jab) and
 `moves/_tests.py` (turn, kip-up, scooter, jump, hand on the ground, run, run start, fall) first. Then:
 
@@ -40,6 +40,14 @@ A control only moves between its own keys, so key what matters and leave the res
 
 Controls run THROUGH their keys in round arcs. `m.stop(f, 'handL', 'chest')` brings them to a real stop on f (an impact, a held block).
 Wrists and fingers trail by themselves; `m.flow(drag=8)` makes them stiffer (Earth, Stone), 26 softer (Water, Air).
+
+## Life
+Every clip gets some of this by itself (`motion/alive.py`): a small wind-up before and an overshoot after each quick turn of hips and
+chest, breath tied to the hits, a little sway of the weight while standing. `m.life = .9` makes it stronger, 0 switches it off
+(default .6). `m.quiet = ((a, b), ...)` keeps it away from those frames (frozen in ice, dead still before a match). It never changes
+the first and last frame. The big wind-up is still yours to key: go the other way first, let the weight load the rear foot, then hips,
+chest and hand one after the other (2 frames apart).
+Robe, sleeves and hood follow on their own (`motion/drape.py`, 13 cloth bones, worked out from the finished motion): nothing to key.
 
 ## Feet
 - `m.step('L', f0, f1, (lat, fwd, yaw), lift=.07, heel=22)`: lifts after f0, stands on f1. Normal steps take 5-8 frames. heel < 0 lands heel

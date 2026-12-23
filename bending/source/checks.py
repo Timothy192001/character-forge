@@ -22,7 +22,7 @@ from ws_solver import SIDES
 FPS = rig.FPS
 LIMIT = dict(slide=20., under=5., arm=2., ends=10., twist=3.)
 HINT = dict(legs=15., body=9., limb=70., turn=62., skim=80.)
-BIG = [b for b in rig.BONES if not any(k in b for k in ('_01_', '_02_', '_03_', '_04_', 'leaf', 'thumb')) and b != 'root']
+BIG = [b for b in rig.BODY if not any(k in b for k in ('_01_', '_02_', '_03_', '_04_', 'leaf', 'thumb')) and b != 'root']
 
 
 def sole_points(D, P, s):

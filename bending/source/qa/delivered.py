@@ -27,6 +27,7 @@ import rig                                                        # noqa: E402
 from glb_pack import Glb                                          # noqa: E402
 
 HOME = os.environ.get('FORGE_BENDING', os.path.join(rig.ROOT, 'bending'))      # the folder with fighters/, packs/ and the manifest
+N4 = 4 * len(rig.BONES)
 LIMIT = dict(slide=20., under=5., arm=3., hem=60.)
 FIGHTERS = ('earth', 'stone', 'water', 'fire', 'air')
 SOLID = ('skin', 'leather', 'metal', 'hair', 'eyes')
@@ -42,7 +43,7 @@ def read_skin(g):
     skin = g.j['skins'][0]
     names = [g.j['nodes'][n]['name'] for n in skin['joints']]
     if sorted(names) != sorted(rig.BONES):
-        raise ValueError('these are not the 65 bones')
+        raise ValueError('these are not the bones of the rig')
     order = np.array([rig.INDEX[n] for n in names])
     ibm = np.swapaxes(g.array(skin['inverseBindMatrices']).reshape(-1, 4, 4), 1, 2)
     if np.abs(ibm - rig.IBM[order]).max() > 2e-4:
@@ -55,7 +56,7 @@ def read_skin(g):
 
 
 class Fighter:
-    """The points of a fighter as one matrix per part: points x (65 bones * 4), so that posing is a single product."""
+    """The points of a fighter as one matrix per part: points x (bones * 4), so that posing is a single product."""
 
     def __init__(self, name):
         self.name, path = name, os.path.join(HOME, 'fighters', f'{name}.glb')
@@ -95,7 +96,7 @@ class Fighter:
                     mine = LEFT[part['j'][:, 0]] == (s == 'l')
                     self.arms.setdefault(s, []).append(self.matrix(part, (share > .95) & mine))
         self.arms = {s: np.vstack(v)[::4] for s, v in self.arms.items()}
-        self.solid, self.cloth = np.vstack(solid), np.vstack(cloth) if cloth else np.zeros((0, 260), np.float32)
+        self.solid, self.cloth = np.vstack(solid), np.vstack(cloth) if cloth else np.zeros((0, N4), np.float32)
         self.table = envelope.measure([path], save=False)
         points, self.torso_tri, n = [], [], 0
         for part in self.parts:                                   # the surface of the dressed torso, for the exact test
@@ -123,14 +124,14 @@ class Fighter:
     @staticmethod
     def matrix(part, keep):
         i = np.flatnonzero(keep)
-        out = np.zeros((len(i), 65, 4), np.float32)
+        out = np.zeros((len(i), len(rig.BONES), 4), np.float32)
         h = np.c_[part['p'][i], np.ones(len(i))]
         for k in range(4):
             np.add.at(out, (np.arange(len(i)), part['j'][i, k]), h * part['w'][i, k:k+1])
-        return out.reshape(len(i), 260)
+        return out.reshape(len(i), N4)
 
     def buried(self, M, p):
-        """How deep points p (k, 3) are under the outermost surface of the torso in one frame (M: (65, 4, 4)), metres; 0: outside.
+        """How deep points p (k, 3) are under the outermost surface of the torso in one frame (M: (bones, 4, 4)), metres; 0: outside.
         Rays leave each point away from the spine; it is inside if most of them have to go out through a piece of clothing."""
         V = self.pose(self.torso, M[None])[0].astype(float)
         a, b, c = (V[self.torso_tri[:, i]] for i in range(3))
@@ -164,14 +165,14 @@ class Fighter:
         return out
 
     def pose(self, A, M):
-        """Points of a part in every frame, metres, floor at y = 0: (frames, points, 3). M: (frames, 65, 4, 4) skin matrices."""
-        B = np.swapaxes(M[:, :, :3, :], 2, 3).reshape(len(M), 260, 3).astype(np.float32)
+        """Points of a part in every frame, metres, floor at y = 0: (frames, points, 3). M: (frames, bones, 4, 4) skin matrices."""
+        B = np.swapaxes(M[:, :, :3, :], 2, 3).reshape(len(M), N4, 3).astype(np.float32)
         out = np.einsum('vk,fkc->fvc', A, B, optimize=True)
         return out * self.scale + np.array([0, self.lift, 0], np.float32)
 
 
 def read_clip(g, name, frames):
-    """Rotations and places of the 65 bones as the file has them."""
+    """Rotations and places of the bones as the file has them."""
     an = next(a for a in g.j['animations'] if a['name'] == name)
     rot, loc = np.tile(rig.REST_Q, (frames, 1, 1)), {b: np.tile(rig.REST_T[rig.INDEX[b]], (frames, 1)) for b in ('root', 'pelvis')}
     for c in an['channels']:
@@ -209,7 +210,7 @@ def measure(job):
         manifest = json.load(f)
     f, g, out = Fighter(name), Glb(os.path.join(HOME, manifest['packs'][pack]['file'])), []
     order = read_skin(g)
-    assert (order == np.arange(65)).all()
+    assert (order == np.arange(len(rig.BONES))).all()
     env = envelope.Envelope(table=f.table)
     names = [a['name'] for a in g.j['animations']]
     if len(set(names)) != len(names) or names != manifest['packs'][pack]['clips']:

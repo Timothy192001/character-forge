@@ -27,7 +27,7 @@ from PIL import Image                                             # noqa: E402
 
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
 import rig                                                        # noqa: E402
-from delivered import HOME, FIGHTERS, Fighter, read_clip, read_skin              # noqa: E402
+from delivered import HOME, FIGHTERS, N4, Fighter, read_clip, read_skin              # noqa: E402
 from glb_pack import Glb                                          # noqa: E402
 
 LIMIT = dict(through=25., face=0)
@@ -55,7 +55,7 @@ def garment(name):
 
 def standing():
     """Skin matrices of the pose in which the clothes were made: arms hanging down a little away from the body."""
-    M = np.tile(np.eye(4), (65, 1, 1))
+    M = np.tile(np.eye(4), (len(rig.BONES), 1, 1))
     for s, sg in (('l', 1), ('r', -1)):
         a, at = -sg * np.radians(46), rig.REST[rig.INDEX['upperarm_' + s], :3, 3]
         R = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
@@ -106,9 +106,9 @@ def on_bones(p, joints):
 
 
 def moved(A, M):
-    """Points (n, 260) in the poses M (frames, 65, 4, 4): (frames, n, 3), in the space of the armature."""
-    B = np.swapaxes(M[:, :, :3, :], 2, 3).reshape(len(M), 260, 3).astype(np.float32)
-    return np.moveaxis((A @ np.moveaxis(B, 0, 1).reshape(260, -1)).reshape(len(A), len(M), 3), 1, 0)
+    """Points (n, N4) in the poses M (frames, bones, 4, 4): (frames, n, 3), in the space of the armature."""
+    B = np.swapaxes(M[:, :, :3, :], 2, 3).reshape(len(M), N4, 3).astype(np.float32)
+    return np.moveaxis((A @ np.moveaxis(B, 0, 1).reshape(N4, -1)).reshape(len(A), len(M), 3), 1, 0)
 
 
 def on_triangles(p, tri):
@@ -289,7 +289,7 @@ class Dressed:
 
     def through(self, P, M):
         """How far every point comes out of what should cover it, in metres (-1: it does not), through which garment, and how far
-        that place is from the garment's open edges. P: all points in one pose, M: its skin matrices (65, 4, 4)."""
+        that place is from the garment's open edges. P: all points in one pose, M: its skin matrices (bones, 4, 4)."""
         out, by, inward = np.full(len(P), np.inf), np.full(len(P), '', dtype='U16'), np.zeros(len(P))
         poses = {k: P[c.ids] for k, c in self.covers.items()}
         normals = {k: c.normals(poses[k]) for k, c in self.covers.items()}
@@ -408,12 +408,12 @@ class Face:
         near = (np.linalg.norm(who.p[t] - eye * [0, 1, 1], axis=2) < .34).any(1)
         self.head = rig.INDEX['Head']
         arm = [k for k, b in enumerate(rig.BONES) if b.startswith(('upperarm', 'lowerarm', 'hand'))]
-        share = who.A.reshape(-1, 65, 4)[..., 3]                  # an arm in front of the face is no fault of the clothes
+        share = who.A.reshape(-1, len(rig.BONES), 4)[..., 3]                  # an arm in front of the face is no fault of the clothes
         self.t = t[near & (share[t][:, :, arm].sum(2) < .5).all(1)]
         self.of = who.of[self.t[:, 0]]
 
     def hidden(self, P, M):
-        """What is covered in one pose: a text, or None. P: the fighter's points, M: (65, 4, 4)."""
+        """What is covered in one pose: a text, or None. P: the fighter's points, M: (bones, 4, 4)."""
         back = np.linalg.inv(M[self.head])
         a, b, c = np.moveaxis((P[self.t] @ back[:3, :3].T + back[:3, 3]), 1, 0)
         ab, ac = b - a, c - a
