@@ -11,6 +11,7 @@ Pictures: colour (occlusion tinted red, as light bleeds through skin), normal ma
 import hashlib
 import json
 import os
+import subprocess
 import tempfile
 from functools import lru_cache
 from pathlib import Path
@@ -303,6 +304,12 @@ def hidden_from_sky(points, normals, occluders, reach=.3):
 
     def seen(at, up, own):
         out = np.zeros(len(at))
+        try:                                                      # the same sum in C, which takes a moment; without a compiler as below
+            from garments_cloth import f64, machine
+            machine().sky(len(at), f64(at), f64(up), len(c), f64(c), f64(n), f64(area), f64(np.broadcast_to(own, len(c))), reach, out)
+            return out
+        except (OSError, subprocess.CalledProcessError):
+            pass
         for a in range(0, len(at), 512):
             o, u = at[a:a + 512], up[a:a + 512]
             r2 = np.maximum(c2 + (o ** 2).sum(1)[:, None] - 2 * o @ c.T, 1e-12)

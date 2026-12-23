@@ -450,7 +450,7 @@ class Wardrobe:
                 self.weights[name] = self.field.hood(c, x, e, *self.layers[below], self.weights[below])
             else:
                 self.weights[name] = getattr(self.field, {'tunic': 'upper', 'coat': 'upper'}.get(name, name))(c, x, e)
-        for name in [k for k in self.layers if k.startswith(('boot', 'shin', 'wrap', 'guard'))]:
+        for name in [k for k in self.layers if k.startswith(('boot', 'shin', 'wrap', 'guard', 'cuirass'))]:
             self.weights[name] = self.rules[name](self.layers[name][0])
         for above in guards:
             self.follow('hood', above, .012, .035)
@@ -462,6 +462,8 @@ class Wardrobe:
             for name, above in (('tunic', 'bracer_'), ('tunic', 'wrap_'), ('coat', 'bracer_'), ('coat', 'wrap_'),
                                 ('trousers', 'boot_'), ('trousers', 'shin_')):
                 self.follow(name, above + s, .012, .035)
+        for above in [k for k in self.layers if k.startswith('cuirass') and 'strap' not in k]:
+            self.follow('tunic', above, .016, .045)
         poses = {name: self.arms_down(name) for name in ('tunic', 'coat') if name in self.cloth}
         for name, (c, x, e) in self.cloth.items():
             spec = dict(self.goals[name])

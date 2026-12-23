@@ -296,7 +296,7 @@ def girdle(points, tris, centre, axis, ref, height, gap, n=64, taut=1., soft=2):
 
 def shell(points, tris, frames, angles, lift, thick=.003, tuck=.007, reach=.2, closed=False, dip=None):
     """A stiff sheet bent around a limb, over whatever is worn. frames: (centre, axis, way out) of every row; angles: its columns,
-    turning around the axis from the way out; lift (rows,): how far it stands off; dip (columns,): moves the columns along the
+    turning around the axis from the way out; lift (rows,) or (rows, columns): how far it stands off; dip (columns,): moves the columns along the
     axis. Returns the mesh and the grid of its outside."""
     way = np.array([np.cos(angles)[:, None] * o + np.sin(angles)[:, None] * np.cross(a, o) for _, a, o in frames])
     centre, axis = np.array([f[0] for f in frames]), np.array([f[1] for f in frames])
@@ -311,7 +311,7 @@ def shell(points, tris, frames, angles, lift, thick=.003, tuck=.007, reach=.2, c
         r[:, 1:-1] = (r[:, :-2] + 6 * r[:, 1:-1] + r[:, 2:]) / 8
         if closed:
             r[:, [0, -1]] = (r[:, [0, -1]] * 6 + r[:, [-1, -2]] + r[:, [1, 0]]) / 8
-    g = centre[:, None] + way * (r + thick + np.asarray(lift, float)[:, None])[..., None]
+    g = centre[:, None] + way * (r + thick + np.reshape(lift, (len(frames), -1)))[..., None]
     if dip is not None:
         g = g + axis[:, None] * dip[None, :, None]
     if closed:
@@ -366,12 +366,14 @@ def plate(points, tris, frames, spread, lift=.002, thick=.0028, columns=9, taper
 
 
 def lames(form, points, tris, side, count=3, start=-.052, long=.064, lap=.016, spread=76, gap=.004, thick=.0036, columns=13,
-          rows=5, dip=.016, flare=.004):
-    """A shoulder guard: curved plates over the shoulder and down the arm, each lying over the next one. Top plate first: [(mesh,
-    grid)]."""
+          rows=5, dip=.016, flare=.004, back=None, step=.0016, room=0.):
+    """A shoulder guard: curved plates over the shoulder and down the arm, each lying over the next one. back: how far they reach
+    behind, if not as far as in front (a roll goes over that spot);
+    step: air between two plates; room: more air in front. Top plate first: [(mesh, grid)]."""
     a, sg = form.j['upperarm_' + side], 1. if side == 'l' else -1.
     down, level = unit(form.j['lowerarm_' + side] - a), unit(np.array([sg, -.12, 0]))
-    turn, out = np.radians(np.linspace(-spread, spread, columns)), []
+    behind, out = spread if back is None else back, []
+    turn = np.radians(np.linspace(-behind, spread, columns) if side == 'l' else np.linspace(-spread, behind, columns))
     for i in range(count):
         s = start + i * (long - lap) + np.linspace(0, long, rows)
         frames = []
@@ -379,8 +381,10 @@ def lames(form, points, tris, side, count=3, start=-.052, long=.064, lap=.016, s
             axis = unit(mix(level, down, smooth01((x + .05) / .13)))
             frames.append((a + (level if x < 0 else down) * x, axis, unit(np.array([0, 1., 0]) - axis * axis[1])))
         t = np.linspace(0, 1, rows)
-        lift = gap + (count - 1 - i) * (thick + .0016) + flare * t ** 2
-        out.append(shell(points, tris, frames, turn, lift, thick, reach=.24, dip=-dip * np.abs(turn / turn[-1]) ** 2.2))
+        lift = gap + (count - 1 - i) * (thick + step) + flare * t ** 2
+        if room:
+            lift = lift[:, None] + room * smooth01(np.degrees(turn if side == 'l' else -turn) / 40)
+        out.append(shell(points, tris, frames, turn, lift, thick, reach=.24, dip=-dip * np.abs(np.linspace(-1, 1, columns)) ** 2.2))
     return out
 
 

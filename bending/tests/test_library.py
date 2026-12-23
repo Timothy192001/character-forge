@@ -19,7 +19,8 @@ from glb_pack import Glb                                          # noqa: E402
 
 HOME = os.environ.get('FORGE_BENDING', os.path.join(rig.ROOT, 'bending'))
 FIGHTERS = ('earth', 'stone', 'water', 'fire', 'air')
-OUTFITS = tuple(f + '_battlegear' for f in FIGHTERS)                 # the same people without robes
+OUTFITS = tuple(f'{f}_{o}' for o in ('battlegear', 'samurai') for f in FIGHTERS)               # the same people without robes
+GEAR = dict(forged='arms', kote='arms', wraps='arms', menpo='face', headband='head', pauldrons='shoulders', cape='back')      # what goes over any outfit
 # The counts that were asked for, with the moves an element has beyond the 100, and the clips in packs of their own: thirteen extras, six of the double jump.
 COUNT = dict(locomotion=22, defence=20, earth_stone=22, water_ice=18, fire=21, air=21, extras=13, acrobatics=6)
 # What the game that is there today plays: old name -> frames, {frame: event}, stamina, cooldown (elemental-bastions, v68-moves.ts).
@@ -88,6 +89,7 @@ class Library(unittest.TestCase):
     def test_no_two_files_have_the_same_name(self):
         """The game takes files of the same name in different folders for one file."""
         names = [os.path.basename(p['file']) for p in self.m['packs'].values()] + [os.path.basename(c['file']) for c in self.m['characters'] + self.m['outfits']]
+        names += [os.path.basename(f) for f in self.m['gear']['files'].values()]
         self.assertEqual(len(set(names)), len(names))
 
     def test_the_five_characters_are_listed(self):
@@ -96,8 +98,8 @@ class Library(unittest.TestCase):
             self.assertTrue(os.path.exists(os.path.join(HOME, c['file'])))
             self.assertTrue(c['name'] and c['bends'] and 1.5 < c['height'] < 2.1 and .8 < c['scale'] < 1.2)
 
-    def test_every_fighter_has_battlegear(self):
-        self.assertEqual({c['id']: c['of'] for c in self.m['outfits']}, dict(zip(OUTFITS, FIGHTERS)))
+    def test_every_fighter_has_battlegear_and_armour(self):
+        self.assertEqual({c['id']: c['of'] for c in self.m['outfits']}, {n: n.split('_')[0] for n in OUTFITS})
         person = {c['id']: c for c in self.m['characters']}
         for c in self.m['outfits']:
             self.assertTrue(os.path.exists(os.path.join(HOME, c['file'])))
@@ -257,6 +259,47 @@ class Library(unittest.TestCase):
         self.assertLess(fist[blow:blow + 18].max(), .18, 'the fist comes off the ground again')
         self.assertGreater(fist[blow - 3], fist[blow - 1] + .3, 'the fist is not on its way down')
 
+    def test_the_gear_fits_every_outfit(self):
+        """Every item is there for every outfit, on the same bones, and what it takes the place of can be found by its name."""
+        gear = self.m['gear']
+        self.assertEqual({k: v['slot'] for k, v in gear['items'].items()}, GEAR)
+        self.assertEqual(set(gear['files']), set(FIGHTERS))
+        with open(os.path.join(HOME, 'gear', 'gear.json')) as f:
+            table = json.load(f)
+        size = {c['id']: c['scale'] for c in self.m['characters']}
+        for who, file in gear['files'].items():
+            path = os.path.join(HOME, file)
+            g = Glb(path)
+            skin = g.j['skins'][0]
+            self.assertEqual([g.j['nodes'][n]['name'] for n in skin['joints']], rig.BONES)
+            ibm = np.swapaxes(g.array(skin['inverseBindMatrices']).reshape(-1, 4, 4), 1, 2)
+            self.assertLess(np.abs(ibm - rig.IBM).max(), 2e-4)
+            self.assertEqual(g.j['nodes'][0]['scale'], [size[who]] * 3)
+            self.assertLess(os.path.getsize(path), 5e6)
+            self.assertLessEqual(len(g.j['materials']), 6)
+            count = {}
+            for m in g.j['meshes']:
+                x = m['extras']
+                for p in m['primitives']:
+                    a = p['attributes']
+                    key = x['item'], x['outfit']
+                    count[key] = count.get(key, 0) + g.j['accessors'][p['indices']]['count'] // 3
+                    self.assertLess(np.abs(g.array(a['WEIGHTS_0']).sum(1) - 1).max(), 1e-4)
+                    self.assertTrue(np.isfinite(g.array(a['POSITION'])).all())
+                    self.assertLess(np.abs(np.linalg.norm(g.array(a['NORMAL']), axis=1) - 1).max(), 1e-3)
+                    if x['item'] != 'cape':
+                        used = g.array(a['JOINTS_0'])[g.array(a['WEIGHTS_0']) > .01]
+                        self.assertLess(used.max(), len(rig.BODY), f"{m['name']} hangs on the bones of the robe")
+            self.assertEqual(set(count), {(i, o) for i in GEAR for o in ('robe', 'battlegear', 'samurai')})
+            self.assertEqual(count, {(i, o): n for i, v in table[who]['items'].items() for o, n in v['triangles'].items()})
+            self.assertLessEqual(max(count.values()), 9000)
+        for name in FIGHTERS + OUTFITS:                           # nothing is left on the arms below other gauntlets
+            g = Glb(os.path.join(HOME, 'fighters', f'{name}.glb'))
+            names = {m['name'] for m in g.j['meshes']}
+            self.assertTrue([n for n in names if n.startswith(tuple(gear['items']['forged']['hides']))], name)
+            if 'ShoulderGuard' in names:
+                self.assertIn('ShoulderGuard', gear['items']['pauldrons']['hides'])
+
     def test_fighters_share_the_skeleton(self):
         with open(os.path.join(HOME, 'fighters', 'fighters.json')) as f:
             table = json.load(f)
@@ -282,6 +325,8 @@ class Library(unittest.TestCase):
                     self.assertIn('SashEnds', cloth, 'the sash has lost its cloth bones')
                     self.assertFalse({'Coat', 'Hood', 'Pendant'} & set(worn), 'part of a robe')
                     self.assertTrue({'Tunic', 'Trousers', 'Boots', 'Bracers', 'ShoulderGuard', 'Sash', 'Belt'} <= set(worn))
+                if name.endswith('_samurai'):
+                    self.assertTrue({'Cuirass', 'Tassets', 'Greaves', 'Plates'} <= set(worn), 'part of the armour is missing')
                 self.assertLessEqual(len(g.j['materials']), 10)
                 self.assertLessEqual(sum(g.j['accessors'][p['indices']]['count'] // 3 for m in g.j['meshes'] for p in m['primitives']), 45000)
                 self.assertLess(os.path.getsize(os.path.join(HOME, 'fighters', f'{name}.glb')), 8e6)

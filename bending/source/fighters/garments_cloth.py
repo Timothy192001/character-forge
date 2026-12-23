@@ -45,6 +45,7 @@ def machine(_seen={}):
         c.near_mesh.argtypes = [D, n, I, n, D, r, I, D, D]
         c.rays.argtypes = [D, n, I, n, D, D, r, n, D, I]
         c.daylight.argtypes = [D, n, I, n, D, D, n, r, D]
+        c.sky.argtypes = [n, D, D, n, D, D, D, D, r, D]
         c.field.argtypes = [D, D, ctypes.c_void_p, n, I, D, r, I, r, n, F32]
         c.probe_all.argtypes = [F32, D, r, I, n, D, D, D]
         c.drape.argtypes = [ctypes.POINTER(Setup), D, D, I, D, D, D, I, D, F32, D, I, D, ctypes.c_void_p]

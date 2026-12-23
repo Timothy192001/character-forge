@@ -267,9 +267,9 @@ def stitches(x, y, at, count=50, thick=.0011, length=.62):
 
 
 @lru_cache(None)
-def layout(n=1024):
-    """{strip: (first row, last row)} of the sheet, in pixels."""
-    wide = {k: int(round(w / LENGTH * n)) for k, w in STRIPS.items()}
+def layout(n=1024, sheet='trim'):
+    """{strip: (first row, last row)} of the trim sheet or the armour sheet, in pixels."""
+    wide = {k: int(round(w / LENGTH * n)) for k, w in (ARMOUR if sheet == 'armour' else STRIPS).items()}
     gap, y, out = (n - sum(wide.values())) / len(wide), 0., {}
     for k, h in wide.items():
         a = int(round(y + gap / 2))
@@ -330,11 +330,125 @@ def trims(look, n=1024):
                     normal=relief_picture(height, .55, slopes), orm=image(orm), metallic=1., double=True, extensions=SOFT)
 
 
+# ------------------------------------------------------------------------------------------------ armour
+
+# strips of the armour sheet, widths in metres: a row of laced scales (the plates below, the cords they hang on above), solid plate, a band
+# with the sign of the element, chain mail, a rolled metal edge, a braided cord
+ARMOUR = {'scales': .052, 'plate': .085, 'crest': .036, 'mail': .024, 'rim': .010, 'cord': .012}
+SCALE_WIDTH = LENGTH / 12                                         # one scale; bands are stretched a little so that whole ones fit
+
+
+def braid(x, y, wide, height, slant=1.):
+    """A flat silk braid that runs along y, `wide` across around x = 0: (inside 0 .. 1, height 0 .. 1, tone)."""
+    off = np.abs(x) / (wide / 2)
+    inside = np.clip((1 - off) * 6, 0, 1)
+    dome = np.sqrt(np.clip(1 - off ** 2, 0, 1))
+    ply = np.sin(2 * np.pi * (y + slant * np.abs(x) * .9) / height)
+    return inside, dome * (.80 + .20 * ply), .84 + .16 * ply * dome
+
+
+def armour(look, n=1024):
+    """The armour sheet of an element. look['armour']: plate (colour), metallic, rough, worn (the bare metal at the edges), rim (one of
+    METALS), lace and lace2 (the cords), lacquer (0 .. 1: a clear coat over the plates), hammer (how uneven they are)."""
+    q = {'metallic': .9, 'rough': .4, 'worn': '#8d8c88', 'rim': 'steel', 'lacquer': 0., 'hammer': 1., **look['armour']}
+    skin, bare, lace = linear(q['plate']), linear(q['worn']), linear(q['lace'])
+    lace2, rim = linear(q.get('lace2', q['lace'])), np.array(METALS[q['rim']][0])
+    dark = linear(look['leather']) * .35
+    big, mid, fine = noise(n, 6, 51), noise(n, 30, 52), noise(n, 180, 53)
+    colour, height = np.zeros((n, n, 3)), np.zeros((n, n))
+    rough, metallic = np.full((n, n), .6), np.zeros((n, n))
+    px, rows = n / LENGTH, layout(n, 'armour')
+
+    def lay(s, mask, c, r, m):
+        k = np.clip(mask, 0, 1)
+        colour[s] = colour[s] * (1 - k[..., None]) + c * k[..., None]
+        rough[s], metallic[s] = rough[s] * (1 - k) + r * k, metallic[s] * (1 - k) + m * k
+
+    for name, (a, b) in rows.items():
+        lo, hi = max(a - 7, 0), min(b + 7, n)
+        s, w = slice(lo, hi), ARMOUR[name]
+        x, y = np.meshgrid((np.arange(n) + .5) / px, (np.arange(lo, hi) - a + .5) / px)
+        y = np.clip(y, 0, w)
+        one = np.ones_like(x)
+        surface = skin * (1 + .10 * big[s] + .10 * mid[s] + .05 * fine[s])[..., None]
+        dull = np.clip(q['rough'] + .10 * mid[s] + .05 * fine[s] + .08 * np.clip(big[s], 0, 1), .16, .95)
+        if name == 'scales':
+            lay(s, one, dark, .85, 0)
+            u = x % SCALE_WIDTH - SCALE_WIDTH / 2
+            number = np.floor(x / SCALE_WIDTH)
+            tint = 1 + .10 * np.sin(number * 2.4) + .05 * np.sin(number * 5.1)
+            # the cords: two to a scale, up to the row above
+            for side in (-1, 1):
+                for at, c in ((.0050, lace if side < 0 else lace2),):
+                    inside, up, tone = braid(u - side * at, y, .0074, .0030)
+                    k = inside * np.clip((y - .0225) / .0008, 0, 1)
+                    lay(s, k, c * tone[..., None] * (.72 + .28 * up)[..., None], .78, 0)
+                    height[s] += k * (4.5 * up + 2.)
+            # the scales: a rounded foot, a ridge down the middle, each one over its neighbour
+            foot = .0042 * (np.abs(u) / (SCALE_WIDTH / 2)) ** 4
+            inner = np.minimum(np.minimum(y - foot, .0290 - y), (SCALE_WIDTH / 2 - np.abs(u)) * 1.0)
+            k = np.clip((inner - .0002) * px, 0, 1)
+            bevel = np.clip(inner / .0016, 0, 1)
+            wear = np.clip(1 - inner / .0011, 0, 1) * np.clip(.75 + .5 * mid[s], 0, 1)
+            c = surface * tint[..., None] * (1 - wear[..., None]) + bare * wear[..., None]
+            lay(s, k, c, np.clip(dull - .10 * wear, .15, 1), q['metallic'] * (1 - wear) + wear)
+            height[s] = height[s] * (1 - k) + k * (7 * bevel + 5 * (1 - (np.abs(u) / (SCALE_WIDTH / 2)) ** 1.6) + 2.2 * u / SCALE_WIDTH
+                                                   + q['hammer'] * .5 * mid[s] + 3)
+            # where the cords go through the scales: holes, and a cross knot below them
+            for hx, hy in ((-.0050, .0252), (.0050, .0252)):
+                d = np.hypot(u - hx, (y - hy) * 1.0)
+                k = np.clip((.0021 - d) * px, 0, 1)
+                lay(s, k, (lace if hx < 0 else lace2) * .8, .8, 0)
+                height[s] += k * 3
+            for t in (-1, 1):
+                along, off = (u + t * (y - .0125)) / np.sqrt(2), (u - t * (y - .0125)) / np.sqrt(2)
+                k = np.clip((.0008 - np.abs(off)) * px, 0, 1) * (np.abs(along) < .0036)
+                lay(s, k, lace2 * .9, .8, 0)
+                height[s] += k * 4
+        elif name in ('plate', 'crest'):
+            edge = np.minimum(y, w - y)
+            groove = np.exp(-((edge - .0052) / .0006) ** 2) if name == 'plate' else np.exp(-((edge - .0030) / .0005) ** 2)
+            wear = np.clip(np.clip(1 - edge / .0016, 0, 1) + .9 * np.clip(mid[s] + .4 * fine[s] - 1.15, 0, 1), 0, 1)
+            c = surface * (1 - .45 * groove[..., None]) * (1 - wear[..., None]) + bare * wear[..., None]
+            lay(s, one, c, np.clip(dull - .08 * wear + .2 * groove, .15, 1), q['metallic'] * (1 - wear) + wear)
+            height[s] = q['hammer'] * (.9 * mid[s] + .10 * fine[s]) + 3 * np.clip(edge / .002, 0, 1) - 3.2 * groove
+            if name == 'crest':
+                d, _ = distance_to([(l, t * 1.25) for l, t in motif(look['trim']['motif'], w)], x, y)
+                k = np.clip(.5 - d * px, 0, 1)
+                lay(s, np.exp(-(np.maximum(d, 0) / .0006) ** 2) * (1 - k) * .6, dark, .8, 0)
+                lay(s, k, rim * (1 + .1 * mid[s])[..., None], .34, 1)
+                height[s] += k * (2.5 + 4 * np.sqrt(np.clip(-d / .0012, 0, 1)))
+        elif name == 'mail':                                      # rings, each through its neighbours in the rows above and below
+            lay(s, one, dark, .9, 0)
+            step, up = LENGTH / 40, w / 4
+            for r in range(-1, 5):
+                for odd in (0, 1):
+                    cx = ((x + (r % 2) * step / 2 + odd * step / 2) % step) - step / 2
+                    cy = y - (r + .5) * up - (odd - .5) * up * .5
+                    d = np.abs(np.hypot(cx, cy * 1.05) - .0024)
+                    k = np.clip((.0008 - d) * px, 0, 1)
+                    lay(s, k, bare * (.55 + .12 * mid[s])[..., None], .42, 1)
+                    height[s] = np.maximum(height[s], k * (3 + 2.4 * np.sqrt(np.clip(1 - (d / .0008) ** 2, 0, 1)) + odd * np.sign(cx)))
+        elif name == 'rim':
+            t = np.clip(1.2 * mid[s] + .5 * fine[s] - .7, 0, 1)
+            lay(s, one, rim * (1 + .08 * mid[s] - .35 * t)[..., None], np.clip(METALS[q['rim']][1] + .25 * t, 0, 1), 1)
+            height[s] = .8 * mid[s] + .1 * fine[s]
+        else:
+            ply = np.sin(2 * np.pi * (x / .0060 + np.abs(y / w - .5) * 1.6))
+            lay(s, one, np.where((x % .0120 < .0060)[..., None], lace, lace2) * (.80 + .20 * ply)[..., None], .8, 0)
+            height[s] = 3 * ply
+    orm = np.stack([np.ones((n, n)), np.clip(rough, .12, 1), metallic], -1)
+    top = max(float(np.percentile(colour, 99.7)) / .92, .02)
+    more = ({'KHR_materials_clearcoat': {'clearcoatFactor': q['lacquer'], 'clearcoatRoughnessFactor': .2}} if q['lacquer'] else SOFT)
+    return Material(base=(*[min(top / SHADE, 1.)] * 3, 1.), color=image(srgb(colour / max(top, SHADE))), normal=relief_picture(height, .42),
+                    orm=image(orm), metallic=1., double=True, extensions=more, quality=86)
+
+
 def place(piece, tile_of):
-    """Where a piece lies on its picture: uv from metres, or from (metres, 0..1 across) on the trim sheet."""
+    """Where a piece lies on its picture: uv from metres, or from (metres, 0..1 across) on the trim sheet and the armour sheet."""
     uv = piece['uv']
-    if piece['material'] == 'trim':
-        a, b = layout()[piece['strip']]
+    if piece['material'] in ('trim', 'armour'):
+        a, b = layout(sheet=piece['material'])[piece['strip']]
         return np.stack([uv[:, 0] / LENGTH, (a + 1 + np.clip(uv[:, 1], 0, 1) * (b - a - 2)) / 1024], -1)
     return uv * [1, -1] / SIZE.get(tile_of.get(piece['material']), .12)
 
@@ -353,6 +467,9 @@ def table(look):
     m = {'coat': fabric(coat, coat_colour, look.get('sheen', .35)), 'under': fabric(under, under_colour, .22),
          'leather': leather(look['leather']), 'trim': trims(look), 'wrap': fabric(wrap, wrap_colour, .2),
          'metal': metal(look['metal'])}
+    if 'armour' in look:
+        m['armour'] = armour(look)
+        m['armour'].relief = m['trim'].relief = 84                 # these outfits have many pictures
     if 'guard' in look:
         g = look['guard']
         m['guard'] = lacquer(g) if isinstance(g, str) else plate(*g)

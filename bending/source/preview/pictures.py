@@ -1,7 +1,9 @@
-"""The pictures in the guide, taken from the finished files.   python3 bending/source/preview/pictures.py [fighters|battlegear|moves|fire|air|acrobatics]
+"""The pictures in the guide, taken from the finished files.   python3 bending/source/preview/pictures.py [fighters|battlegear|samurai|gear|moves|fire|air|acrobatics]
 
   bending/pictures/fighters.jpg   the five fighters side by side
   bending/pictures/battlegear.jpg the four outfits without robes side by side; battlegear_moves.jpg a move in each
+  bending/pictures/samurai.jpg    the armour of the four elements, samurai_moves.jpg a move in each
+  bending/pictures/gear.jpg       gauntlets and accessories over the three outfits
   bending/pictures/moves.jpg      a few moments out of the moves
   bending/pictures/fire_moves.jpg the twelve newer fire moves, six moments of each
   bending/pictures/air_moves.jpg  the twelve moves that Air has beside the 100, four moments of each
@@ -26,6 +28,11 @@ BAR = 18                                                            # the line o
 # outfit, whose it is, where he stands, a move in it with its frame
 GEAR = (('stone', 'Earth and Stone', 'Idle_Stone', 'Earth_Splitstone', None), ('water', 'Water', 'Idle_Water', 'Ice_Spikes_Thrust', None),
         ('fire', 'Fire', 'Idle_Fire', 'Fire_Roundhouse_Kick', 17), ('air', 'Air', 'Idle_Air', 'Air_Flying_Double_Kick', 21))
+# picture of the gear: whose, outfit, what is on, view, title
+WORN = (('stone', '_samurai', 'forged,menpo,pauldrons', 'bust', 'Forged gauntlets, menpo, pauldrons'), ('water', '_battlegear', 'kote,headband', 'bust', 'Samurai kote, headband'),
+        ('fire', '_battlegear', 'wraps,menpo,headband', 'bust', 'Martial wraps, menpo, headband'), ('air', '_samurai', 'forged,headband,pauldrons', 'bust', 'Forged gauntlets, headband, pauldrons'),
+        ('stone', '', 'forged,pauldrons', 'quarter', 'Over the robe'), ('water', '_samurai', 'kote,menpo,cape', 'back34', 'Shoulder cape on armour'),
+        ('fire', '', 'kote,menpo,cape', 'back34', 'Shoulder cape on a robe'), ('air', '_battlegear', 'wraps,headband,cape', 'quarter', 'Over battlegear'))
 # fighter, move, frame, view, turn, how much closer
 MOVES = (('stone', 'Earth_Splitstone', None, 'quarter', 0, 1.), ('earth', 'Earth_Boulder_Hurl', None, 'quarter', 0, 1.), ('stone', 'Stone_Mountain_Spikes_Twin_Fist', 30, 'quarter', 0, 1.),
          ('earth', 'Earth_Ground_Fissure', None, 'quarter', 0, 1.), ('stone', 'Dodge_Torso_Spin', 9, 'quarter', 0, 1.),
@@ -125,19 +132,22 @@ def row(fighter, view, title, moves, cell=(190, 230), quality=2, zoom=.8):
 
 
 def main():
-    only = sys.argv[1:] or ['fighters', 'battlegear', 'moves', 'fire', 'air', 'acrobatics']
+    only = sys.argv[1:] or ['fighters', 'battlegear', 'samurai', 'gear', 'moves', 'fire', 'air', 'acrobatics']
     with ThreadPoolExecutor(2) as pool:
         if 'fighters' in only:
             idle = {'stone': 'Idle_Stone', 'earth': 'Idle_Earth', 'water': 'Idle_Water', 'fire': 'Idle_Fire', 'air': 'Idle_Air'}
             got = list(pool.map(lambda f: shoot(f, idle[f], 1, 'quarter', (300, 520), -14, 1.02), FIGHTERS))
             sheet('fighters.jpg', [g[0] for g in got], 5, [f.capitalize() for f in FIGHTERS], 88)
-        if 'battlegear' in only:
-            jobs = [(f'{f}_battlegear', clip, frame, view, cell, turn, zoom) for clips, view, cell, turn, zoom in (('idle', 'quarter', (400, 640), -14, .97), ('move', 'quarter', (400, 400), 0, 1.))
+        for outfit in [o for o in ('battlegear', 'samurai') if o in only]:
+            jobs = [(f'{f}_{outfit}', clip, frame, view, cell, turn, zoom) for clips, view, cell, turn, zoom in (('idle', 'quarter', (400, 640), -14, .97), ('move', 'quarter', (400, 400), 0, 1.))
                     for f, _, idle, move, at in GEAR for clip, frame in [(idle, 1) if clips == 'idle' else (move, at)]]
             got = list(pool.map(lambda j: shoot(*j, fit=('--fit',) if j[4][0] == j[4][1] else ()), jobs))
             rows = [got[i:i + 4] for i in (0, 4)]
-            sheet('battlegear.jpg', [g[0] for g in rows[0]], 4, [who for _, who, *_ in GEAR], 88)
-            sheet('battlegear_moves.jpg', [g[0] for g in rows[1]], 4, [g[1] for g in rows[1]], 86)
+            sheet(f'{outfit}.jpg', [g[0] for g in rows[0]], 4, [who for _, who, *_ in GEAR], 88)
+            sheet(f'{outfit}_moves.jpg', [g[0] for g in rows[1]], 4, [g[1] for g in rows[1]], 86)
+        if 'gear' in only:
+            got = list(pool.map(lambda w: shoot(w[0] + w[1], f'Idle_{w[0].capitalize()}', 1, w[3], (400, 460), 0, 1., fit=('--gear', w[2])), WORN))
+            sheet('gear.jpg', [g[0] for g in got], 4, [w[4] for w in WORN], 88)
         if 'moves' in only:
             got = list(pool.map(lambda m: shoot(*m[:4], (300, 300), *m[4:], fit=('--fit',)), MOVES))
             sheet('moves.jpg', [g[0] for g in got], 5, [g[1] for g in got])

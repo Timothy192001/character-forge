@@ -139,7 +139,7 @@ Bots use the same controller: build a `ControlInput` from your AI instead of `Pl
 `bending/` holds five realistic fighters (Stone in the hooded robe, Earth, Water, Fire, Air) that share one skeleton, 100 moves
 and 43 more beside them that work on all of them, and the list a game needs to use them (`animation-manifest.json`).
 
-- **Two outfits each:** the robe, and battlegear without a robe (`bending/fighters/*_battlegear.glb`).
+- **Three outfits each:** the robe, battlegear without a robe, and samurai armour; plus gauntlets, mask, headband, pauldrons and cape to put on over any of them.
 - **Look at it:** double-click **Open Bending Library.command**.
 - **Put it into Elemental Bastions:** double-click **Copy Bending Library to the Game.command**.
 - **Read more:** [bending/README.md](bending/README.md), and the list of all moves in [bending/CLIPS.md](bending/CLIPS.md).

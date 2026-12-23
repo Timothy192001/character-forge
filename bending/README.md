@@ -6,7 +6,8 @@ Five realistic fighters and more than a hundred moves for them, ready for a thre
 
 - **Five fighters:** Stone and Earth (hooded, beige), Water (a hooded dark-blue robe), Fire and Air. Real cloth and leather surfaces, painted skin,
   eyes that catch the light.
-- **Two outfits each:** the robe, and [battlegear](#battlegear-the-outfits-without-robes) without any robe. Every move plays on both.
+- **Three outfits each:** the robe, [battlegear](#battlegear-the-outfits-without-robes) without any robe, and [samurai armour](#samurai-armour). Every move plays on all three.
+- **Gear to swap:** three kinds of gauntlets and four [accessories](#gauntlets-and-accessories), over any outfit.
 - **One skeleton:** all of them have the same 65 bones, and 13 more that only carry cloth (skirt, hem, sleeves, hood), so every fighter can play every move. A new fighter gets all the moves
   for free, a new move works on all fighters.
 - **100 moves** in six files, 30 frames a second, twelve more each for Fire and Air (21 moves each in all), six for the double jump and thirteen extras. The full list with lengths and frames: [CLIPS.md](CLIPS.md).
@@ -44,8 +45,56 @@ mid-calf boots, a wound sash with a belt.
 
 ![A move in each](pictures/battlegear_moves.jpg)
 
-The files are `fighters/stone_battlegear.glb`, `earth_battlegear.glb` and so on, beside the robed ones. In the viewer, the buttons **Robe** and
-**Battlegear** switch. In your own game: `library.spawn('water', 'battlegear')`.
+The files are `fighters/stone_battlegear.glb`, `earth_battlegear.glb` and so on, beside the robed ones. In the viewer, the buttons **Robe**,
+**Battlegear** and **Samurai** switch. In your own game: `library.spawn('water', 'battlegear')`.
+
+## Samurai armour
+
+![Samurai armour for Earth and Stone, Water, Fire and Air](pictures/samurai.jpg)
+
+A chest armour of laced plates with a solid upper breast plate, layered guards on the shoulders, plated forearms, plates hanging over the hips and
+thighs, shin greaves over the boots, and a wound sash with a belt.
+
+| | Colours |
+| --- | --- |
+| Earth and Stone (one design, fitted to both) | dark forged iron and earth-brown lacing |
+| Water | blue steel and sea-blue lacing |
+| Fire | black lacquer, crimson lacing, gold edges |
+| Air | pale steel and ivory, golden cloth |
+
+![A move in each](pictures/samurai_moves.jpg)
+
+The files are `fighters/stone_samurai.glb` and so on. In your own game: `library.spawn('fire', 'samurai')`.
+
+## Gauntlets and accessories
+
+![Gauntlets, masks, headbands, pauldrons and capes over the three outfits](pictures/gear.jpg)
+
+| | Place | |
+| --- | --- | --- |
+| `forged` | arms | heavy forged gauntlets with plates on the hands and fingers |
+| `kote` | arms | samurai kote: mail and splints, a plate on the back of the hand |
+| `wraps` | arms | cloth wound around forearm and hand |
+| `menpo` | face | war mask over the lower half of the face |
+| `headband` | head | battle headband with a small plate, tied behind |
+| `pauldrons` | shoulders | heavy shoulder plates |
+| `cape` | back | shoulder cape; it swings with the bones of the robe |
+
+One item for each place, in any mix, over any outfit, in the colours of the element. In the viewer they are the small buttons under the outfits; the address of
+the page remembers the choice.
+
+![The buttons for outfits, gauntlets and accessories in the viewer](pictures/viewer_gear.jpg)
+
+In your own game:
+
+```ts
+await fighter.wear('forged', 'menpo', 'cape')     // exactly these; what was on before comes off
+await fighter.wear()                              // nothing
+```
+
+It works at any time, in the middle of a move too. Gauntlets take the place of the outfit's own bracers, pauldrons of its shoulder guards; both come back when the gear
+comes off. Each fighter has one file with everything, `gear/fire_gear.glb` and so on. It is loaded once, when it is first needed. Gear costs triangles on
+top of the outfit: up to 6,500 an item, so a fighter in full gear can come to about 60,000.
 
 ## Put it into Elemental Bastions
 
@@ -53,8 +102,8 @@ Double-click **Copy Bending Library to the Game.command** in the main folder. It
 in Downloads (or asks you to drag it in), copies the files to `public/models/forge/` and lets the game check them. What lay
 there before is kept in `_to_delete/`.
 
-**The battlegear is not copied.** The game takes every fighter file in that folder for one more fighter of its element, and cannot choose
-clothes yet; it could show battlegear in place of a robe by chance. First the game needs a way to choose.
+**Battlegear, samurai armour and gear are not copied.** The game takes every fighter file in that folder for one more fighter of its element, and cannot choose
+clothes yet; it could show armour in place of a robe by chance. First the game needs a way to choose.
 
 **The game has to be able to read that folder.** Its `main` can since December 2026. Nothing else has to be changed: each of the 100 moves carries the name of the
 job it does in the game (`role`), and all 100 jobs are filled.
@@ -65,7 +114,7 @@ folder as well, or the game would load every move twice.
 
 ## Use it in another three.js game
 
-Copy `fighters/`, `packs/`, `animation-manifest.json` and `game/bending-library.ts`:
+Copy `fighters/`, `gear/`, `packs/`, `animation-manifest.json` and `game/bending-library.ts`:
 
 ```ts
 import { BendingLibrary } from './bending-library.ts'
@@ -88,7 +137,8 @@ in use.
 
 | | |
 | --- | --- |
-| `fighters/` | `stone.glb`, `earth.glb`, `water.glb`, `fire.glb`, `air.glb`, the same names with `_battlegear`, and `fighters.json` with their sizes and parts |
+| `fighters/` | `stone.glb`, `earth.glb`, `water.glb`, `fire.glb`, `air.glb`, the same names with `_battlegear` and `_samurai`, and `fighters.json` with their sizes and parts |
+| `gear/` | gauntlets and accessories, one file for each fighter, and `gear.json` with their sizes |
 | `packs/` | the moves without a body: `locomotion`, `defence`, `earth_stone`, `water_ice`, `fire_bending`, `air_bending`, `extras`, `acrobatics` |
 | `animation-manifest.json` | the list for the game |
 | `CLIPS.md` | the same list, to read |
@@ -154,8 +204,8 @@ that out, or the height counts twice.
 
 ## What is checked
 
-`python3 bending/tests/run_all.py` runs everything (a few minutes; `--quick` leaves out the slow part). It measures every frame of
-every move on every fighter, on the finished files:
+`python3 bending/tests/run_all.py` runs everything (about 35 minutes on four cores; `--quick` leaves out the slow part). It measures every frame of
+every move on every fighter in every outfit, and every piece of gear over every outfit, on the finished files (for cloth, every 3rd frame, with gear every 6th):
 
 | | Limit |
 | --- | --- |
@@ -163,8 +213,8 @@ every move on every fighter, on the finished files:
 | A foot goes under the floor | at most 5 mm |
 | The hem of a robe in the deepest stances | at most 60 mm into the floor (a cloth would lie on the ground there) |
 | An arm goes into the body | not at all (3 mm of measuring blur) |
-| Inner clothes or skin showing through the robe | goal 10 mm, never more than 25 mm (all 715 runs in battlegear keep the goal, and 713 of 715 in robes; the other two are Air's moves on Fire, worst 16.7 mm, for a few frames). Cloth of nearly the same colour is not counted: Earth's, Stone's and Water's trousers can still cross their coats in wide steps and kicks (up to 70 mm). With every colour counted, battlegear stays under 10 mm, but for Earth's: 14 mm |
-| The face | never covered by hood, collar or hair |
+| Inner clothes or skin showing through the robe | goal 10 mm, never more than 25 mm (battlegear keeps the goal in all 715 runs, robes in 714, worst 10.7 mm; samurai armour in 685 of 715, worst 14.7 mm, where trousers show between the thigh plates in deep kicks; gauntlets and accessories: worst 17.8 mm). Cloth of nearly the same colour is not counted: Earth's, Stone's and Water's trousers can still cross their coats in wide steps and kicks (up to 73 mm). With every colour counted, battlegear stays under 14 mm and the armour under 42 mm |
+| The face | never covered by hood, collar, hair, headband or cape; shoulder guards count from the front only |
 | Loops | end where they begin, no snap |
 | Files | no error in the official glTF check, open in three.js and in Blender |
 
@@ -180,6 +230,9 @@ Ask Claude; these are the ways in:
   `python3 bending/source/fighters/build_fighters.py water` and `python3 bending/source/fighters/settle.py water`. The second one plays
   every move and sets trousers and sleeves back where they would come out through the coat; what lies deep under it gets the coat's cloth.
 - **Battlegear:** `source/fighters/battlegear.json`, then `python3 bending/source/fighters/build_fighters.py battlegear`. It needs no `settle.py`.
+- **Samurai armour:** `source/fighters/samurai.json`, then the same with `samurai`.
+- **Gauntlets and accessories:** `source/fighters/garments_armour.py`, then `python3 bending/source/fighters/build_gear.py fire`. It fits them over the
+  outfits that were built last, so run it after changing an outfit.
 - **The all-in-one file:** `python3 bending/source/game_file.py`, after either of them.
 
 Needs Python 3 with numpy and Pillow, a C compiler for the cloth, and Node (`npm install` once) for the page and the checks.

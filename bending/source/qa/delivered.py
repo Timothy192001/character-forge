@@ -1,6 +1,6 @@
 """Measure the finished files, exactly as a game would play them: every clip of every pack on every fighter, with its real mesh.
 
-  python3 bending/source/qa/delivered.py [--fighters earth,fire] [--packs fire,air] [--clips Fire_Jab_Left] [--jobs 4]
+  python3 bending/source/qa/delivered.py [--fighters earth,fire_samurai+forged+cape] [--packs fire,air] [--clips Fire_Jab_Left] [--jobs 4]
 
 Nothing here looks at the solver: bones, clips and meshes come out of the .glb files. All lengths are at the fighter's own size.
   slide  how far the touching part of a standing boot creeps over the ground, longest way in one stance, mm            limit 20
@@ -30,7 +30,12 @@ HOME = os.environ.get('FORGE_BENDING', os.path.join(rig.ROOT, 'bending'))      #
 N4 = 4 * len(rig.BONES)
 LIMIT = dict(slide=20., under=5., arm=3., hem=60.)
 ROBED = ('earth', 'stone', 'water', 'fire', 'air')
-FIGHTERS = (*ROBED, *(f'{n}_battlegear' for n in ROBED))           # the same five without their robes
+OUTFITS = 'battlegear', 'samurai'                                 # what the same five can wear instead of their robes
+# gear over the outfits: every item is in one of these sets, and the sets go over every outfit
+SETS = 'forged+menpo+pauldrons+cape', 'kote+headband+cape', 'wraps+menpo+headband+pauldrons'
+DRESSED = (*ROBED, *(f'{n}_{o}' for o in OUTFITS for n in ROBED))
+FIGHTERS = (*DRESSED, *(f'{n}+{k}' for n in DRESSED for k in SETS))
+HANDS = 'Bracers', 'Plates', 'HandWraps', 'Wraps'                  # what is worn on the forearms and hands
 SOLID = ('skin', 'leather', 'metal', 'hair', 'eyes')
 ARM = [b for b in rig.BONES if b.startswith(('lowerarm', 'hand', 'thumb', 'index', 'middle', 'ring', 'pinky'))]
 LEFT = np.array([b.endswith('_l') for b in rig.BONES])
@@ -56,33 +61,56 @@ def read_skin(g):
     return order
 
 
+class Dress:
+    """What a fighter has on: `meshes` are (file, its joints, name, kind, primitive, whether it is gear). name: 'fire_samurai', or with gear on top of it
+    'fire_samurai+forged+cape'; then the parts that the gear takes the place of are gone, as in the game (Bender.wear)."""
+
+    def __init__(self, name):
+        name, *gear = name.split('+')
+        self.path = os.path.join(HOME, 'fighters', f'{name}.glb')
+        self.glb = g = Glb(self.path)
+        who, outfit = (name.split('_') + ['robe'])[:2]
+        self.gear = os.path.join(HOME, 'gear', f'{who}_gear.glb') if gear else None
+        hides, files = (), [(g, None)]
+        if gear:
+            with open(os.path.join(HOME, 'gear', 'gear.json')) as f:
+                items = json.load(f)[who]['items']
+            hides = tuple(h for i in gear for h in items[i]['hides'])
+            files.append((Glb(self.gear), {(i, outfit) for i in gear}))
+        self.meshes = []
+        for g, wanted in files:
+            order = read_skin(g)
+            for m in g.j['meshes']:
+                x = m.get('extras', {})
+                if (x['item'], x['outfit']) in wanted if wanted else not (hides and m['name'].startswith(hides)):
+                    self.meshes += [(g, order, m['name'].split('_')[-1], x.get('kind', 'cloth'), p, bool(wanted)) for p in m['primitives']]
+
+
 class Fighter:
     """The points of a fighter as one matrix per part: points x (bones * 4), so that posing is a single product."""
 
     def __init__(self, name):
-        self.name, path = name, os.path.join(HOME, 'fighters', f'{name}.glb')
-        g = Glb(path)
-        order = read_skin(g)
-        arm = g.j['nodes'][0]
+        self.name, dress = name, Dress(name)
+        arm = dress.glb.j['nodes'][0]
         self.scale, self.lift = float(arm['scale'][0]), float(arm['translation'][1])
         self.parts = []
-        for m in g.j['meshes']:
-            for p in m['primitives']:
-                a = p['attributes']
-                pts = g.array(a['POSITION']).astype(float)
-                j, w = order[g.array(a['JOINTS_0']).astype(int)], g.array(a['WEIGHTS_0']).astype(float)
-                if np.abs(w.sum(1) - 1).max() > .01:
-                    raise ValueError(f"weights of {m['name']} do not add up to 1")
-                self.parts.append(dict(name=m['name'], kind=m.get('extras', {}).get('kind', 'cloth'), p=pts, j=j, w=w,
-                                       tri=g.array(p['indices']).astype(int).reshape(-1, 3)))
+        for g, order, part, kind, p, new in dress.meshes:
+            a = p['attributes']
+            pts = g.array(a['POSITION']).astype(float)
+            j, w = order[g.array(a['JOINTS_0']).astype(int)], g.array(a['WEIGHTS_0']).astype(float)
+            if np.abs(w.sum(1) - 1).max() > .01:
+                raise ValueError(f'weights of {part} do not add up to 1')
+            self.parts.append(dict(name=part, kind=kind, new=new, p=pts, j=j, w=w, tri=g.array(p['indices']).astype(int).reshape(-1, 3)))
         self.soles, self.arms, solid, cloth = {}, {}, [], []
-        for part in self.parts:
+        # with gear on, only the gear is measured: the outfit below it has its own runs
+        measured = [p for p in self.parts if p['new'] or not dress.gear]
+        for part in measured:
             strongest = part['j'][np.arange(len(part['j'])), part['w'].argmax(1)]
             if part['kind'] in SOLID:
                 solid.append(self.matrix(part, self.outer(part, strongest)))
             elif part['p'][:, 1].min() < .75:
                 cloth.append(self.matrix(part, part['p'][:, 1] < .75))
-        if not solid:
+        if not solid and not dress.gear:
             raise ValueError(f'{name}: no part is marked as skin or leather')
         self.sole = min(part['p'][:, 1].min() for part in self.parts if part['kind'] in SOLID)      # should be -rig.SOLE: the floor
         floor = [(part, part['p'][:, 1] < self.sole + .012) for part in self.parts if part['kind'] in SOLID]
@@ -90,17 +118,17 @@ class Fighter:
             foot = [rig.INDEX[f'{b}_{s}'] for b in ('foot', 'ball', 'ball_leaf')]
             self.soles[s] = np.vstack([self.matrix(part, on & (np.where(np.isin(part['j'], foot), part['w'], 0).sum(1) > .9)) for part, on in floor])
         reach = [rig.INDEX[b] for b in ARM]
-        for part in self.parts:
-            if part['kind'] in ('skin', 'leather') and not part['name'].startswith(envelope.NOT_TORSO):
+        for part in measured:
+            if part['kind'] in ('skin', 'leather', 'metal', *(['cloth'] if part['name'] in HANDS else [])) and not part['name'].startswith(envelope.NOT_TORSO):
                 share = np.where(np.isin(part['j'], reach), part['w'], 0).sum(1)
                 for s in 'lr':
                     mine = LEFT[part['j'][:, 0]] == (s == 'l')
                     self.arms.setdefault(s, []).append(self.matrix(part, (share > .95) & mine))
-        self.arms = {s: np.vstack(v)[::4] for s, v in self.arms.items()}
-        self.solid, self.cloth = np.vstack(solid), np.vstack(cloth) if cloth else np.zeros((0, N4), np.float32)
-        self.table = envelope.measure([path], save=False)
+        self.arms = {s: np.vstack(v)[::4] for s, v in self.arms.items() if sum(map(len, v))}
+        self.solid, self.cloth = np.vstack(solid) if solid else np.zeros((0, N4), np.float32), np.vstack(cloth) if cloth else np.zeros((0, N4), np.float32)
+        self.table = envelope.measure([dress.path], save=False)
         points, self.torso_tri, n = [], [], 0
-        for part in self.parts:                                   # the surface of the dressed torso, for the exact test
+        for part in [p for p in self.parts if p['name'] not in HANDS]:         # the surface of the dressed torso, for the exact test
             if not part['name'].startswith(envelope.NOT_TORSO):
                 on = np.where(np.isin(part['j'], TORSO), part['w'], 0).sum(1) > .8
                 tri = part['tri'][on[part['tri']].all(1)]
@@ -233,7 +261,7 @@ def measure(job):
         def note(key, value, frame):
             if value * 1000 > r[key]:
                 r[key], r['at'][key] = float(value * 1000), int(frame)
-        for s in 'lr':
+        for s in 'lr' if '+' not in name else '':
             on = np.any([(t >= a) & (t <= b) for a, b in info['contacts'][s]] or [np.zeros(n, bool)], 0) & ~riding
             note('slide', *creep(f.pose(f.soles[s], M), on, (belt['left'] * k, belt['forward'] * k)))
         for key, A in (('under', f.solid), ('hem', f.cloth)):
@@ -242,7 +270,7 @@ def measure(job):
                 note(key, -low.min(), low.argmin() + 1)
         P = {b: (W[:, i, :3, 3] @ rig.AXES + np.array([0, 0, rig.SOLE])) * rig.SCALE for i, b in enumerate(rig.BONES)}
         D = {b: rig.AXES.T @ (W[:, i, :3, :3] @ rig.REST[i, :3, :3].T) @ rig.AXES for i, b in enumerate(rig.BONES)}
-        for s in 'lr':
+        for s in f.arms:
             pts = ((f.pose(f.arms[s], M) - [0, f.lift, 0]) / f.scale) @ rig.AXES + np.array([0, 0, rig.SOLE])
             rough = env.depth(pts * rig.SCALE, D, P) * k
             for i in np.flatnonzero(rough.max(1) * 1000 > LIMIT['arm']):

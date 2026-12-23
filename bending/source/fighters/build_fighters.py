@@ -1,8 +1,9 @@
 """Put the fighters together, from the repository alone and with one command:
 
-python3 bending/source/fighters/build_fighters.py [stone earth water fire air ...]    (no names: all five; `battlegear`: their other outfit)
+python3 bending/source/fighters/build_fighters.py [stone earth water fire air ...]    (no names: all five; `battlegear` or `samurai`: all
+of them in that outfit)
 
-recipes.json says who they are, battlegear.json what they wear instead of the robe (stone_battlegear, water_battlegear ...). Body, skin, eyes and hair come from the modules in this folder, the clothes from garments.py. The
+recipes.json says who they are, battlegear.json and samurai.json what they wear instead of the robe (stone_battlegear, water_samurai ...). Body, skin, eyes and hair come from the modules in this folder, the clothes from garments.py. The
 result is bending/fighters/<name>.glb, ready for any glTF reader, and one line per fighter in bending/fighters/fighters.json.
 Needs numpy and Pillow; about a minute per fighter, a few seconds if only the clothes changed.
 """
@@ -119,7 +120,8 @@ def timed(name, recipe):
 
 def main(names):
     recipes, others = book.everyone(), book.outfits()
-    names = [n for name in names or [k for k in recipes if k not in others] for n in (others if name == 'battlegear' else [name])]
+    names = [n for name in names or [k for k in recipes if k not in others]
+             for n in ([k for k in others if k.endswith('_' + name)] if name in book.OUTFITS else [name])]
     os.makedirs(OUT, exist_ok=True)
     # each fighter for himself, side by side; the table is written here alone
     with ProcessPoolExecutor(min(len(names), os.cpu_count() or 1, 4)) as pool:

@@ -18,6 +18,13 @@ window.shoot = async (c) => {
   const gltf = await loader.loadAsync(c.fighter)
   const scene = new T.Scene(), model = gltf.scene
   scene.add(model)
+  if (c.gear) {
+    const mine = [], old = []
+    ;(await loader.loadAsync(c.gear.file)).scene.traverse((o) => o.isSkinnedMesh && c.gear.items.includes(o.userData.item) && o.userData.outfit === c.gear.outfit && mine.push(o))
+    model.traverse((o) => o.isSkinnedMesh && old.push(o))
+    for (const o of mine) o.bind(old[0].skeleton, o.bindMatrix), model.add(o)
+    for (const o of old) if (c.gear.hides.some((h) => o.name.startsWith(h))) o.removeFromParent()
+  }
   const [w, h] = c.cell, q = c.quality
   const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
   renderer.setPixelRatio(1)

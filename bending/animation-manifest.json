@@ -12,7 +12,25 @@
   "root_motion": "on the bone root; loops stay in place and give their speed in m/s"
  },
  "characters": [{"id": "stone", "name": "Stone", "file": "fighters/stone.glb", "bends": ["stone"], "scale": 1.0909, "height": 1.9267}, {"id": "earth", "name": "Earth", "file": "fighters/earth.glb", "bends": ["earth"], "scale": 1.06, "height": 1.8804}, {"id": "water", "name": "Water", "file": "fighters/water.glb", "bends": ["water", "ice"], "scale": 0.955, "height": 1.7168}, {"id": "fire", "name": "Fire", "file": "fighters/fire.glb", "bends": ["fire"], "scale": 1.01, "height": 1.7911}, {"id": "air", "name": "Air", "file": "fighters/air.glb", "bends": ["air"], "scale": 0.97, "height": 1.7431}],
- "outfits": [{"id": "stone_battlegear", "name": "Stone, battlegear", "of": "stone", "file": "fighters/stone_battlegear.glb", "scale": 1.0909, "height": 1.9267}, {"id": "earth_battlegear", "name": "Earth, battlegear", "of": "earth", "file": "fighters/earth_battlegear.glb", "scale": 1.06, "height": 1.8804}, {"id": "water_battlegear", "name": "Water, battlegear", "of": "water", "file": "fighters/water_battlegear.glb", "scale": 0.955, "height": 1.7168}, {"id": "fire_battlegear", "name": "Fire, battlegear", "of": "fire", "file": "fighters/fire_battlegear.glb", "scale": 1.01, "height": 1.7911}, {"id": "air_battlegear", "name": "Air, battlegear", "of": "air", "file": "fighters/air_battlegear.glb", "scale": 0.97, "height": 1.7431}],
+ "outfits": [{"id": "stone_battlegear", "name": "Stone, battlegear", "of": "stone", "file": "fighters/stone_battlegear.glb", "scale": 1.0909, "height": 1.9267}, {"id": "earth_battlegear", "name": "Earth, battlegear", "of": "earth", "file": "fighters/earth_battlegear.glb", "scale": 1.06, "height": 1.8804}, {"id": "water_battlegear", "name": "Water, battlegear", "of": "water", "file": "fighters/water_battlegear.glb", "scale": 0.955, "height": 1.7168}, {"id": "fire_battlegear", "name": "Fire, battlegear", "of": "fire", "file": "fighters/fire_battlegear.glb", "scale": 1.01, "height": 1.7911}, {"id": "air_battlegear", "name": "Air, battlegear", "of": "air", "file": "fighters/air_battlegear.glb", "scale": 0.97, "height": 1.7431}, {"id": "stone_samurai", "name": "Stone, samurai armour", "of": "stone", "file": "fighters/stone_samurai.glb", "scale": 1.0909, "height": 1.9267}, {"id": "earth_samurai", "name": "Earth, samurai armour", "of": "earth", "file": "fighters/earth_samurai.glb", "scale": 1.06, "height": 1.8804}, {"id": "water_samurai", "name": "Water, samurai armour", "of": "water", "file": "fighters/water_samurai.glb", "scale": 0.955, "height": 1.7168}, {"id": "fire_samurai", "name": "Fire, samurai armour", "of": "fire", "file": "fighters/fire_samurai.glb", "scale": 1.01, "height": 1.7911}, {"id": "air_samurai", "name": "Air, samurai armour", "of": "air", "file": "fighters/air_samurai.glb", "scale": 0.97, "height": 1.7431}],
+ "gear": {
+  "items": {
+   "forged": {"name": "Forged gauntlets", "slot": "arms", "hides": ["Bracers", "Plates", "HandWraps", "Wraps"]},
+   "kote": {"name": "Samurai kote", "slot": "arms", "hides": ["Bracers", "Plates", "HandWraps", "Wraps"]},
+   "wraps": {"name": "Martial wraps", "slot": "arms", "hides": ["Bracers", "Plates", "HandWraps", "Wraps"]},
+   "menpo": {"name": "Menpo war mask", "slot": "face", "hides": []},
+   "headband": {"name": "Battle headband", "slot": "head", "hides": []},
+   "pauldrons": {"name": "Heavy pauldrons", "slot": "shoulders", "hides": ["ShoulderGuard"]},
+   "cape": {"name": "Shoulder cape", "slot": "back", "hides": []}
+  },
+  "files": {
+   "stone": "gear/stone_gear.glb",
+   "earth": "gear/earth_gear.glb",
+   "water": "gear/water_gear.glb",
+   "fire": "gear/fire_gear.glb",
+   "air": "gear/air_gear.glb"
+  }
+ },
  "packs": {
   "locomotion": {
    "title": "Locomotion & footwork",

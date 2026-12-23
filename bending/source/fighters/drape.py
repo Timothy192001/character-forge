@@ -7,7 +7,7 @@ import numpy as np
 import rig
 
 N = rig.INDEX
-SKIRT = 'Coat', 'SashEnds', 'Pendant'                             # parts whose hanging end belongs to the skirt
+SKIRT = 'Coat', 'SashEnds', 'Pendant', 'Cape'                             # parts whose hanging end belongs to the skirt
 HIP, HEAD, SHOULDER = (rig.JOINT[b] for b in ('thigh_l', 'Head', 'upperarm_l'))
 
 

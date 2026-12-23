@@ -184,6 +184,13 @@ design choices. Read `README.md` for the user-facing picture.
   game takes every GLB in its folder for a fighter. `manifest.list_fighters('bending')` updates only these lists. No `settle.py`, no new envelope or clips.
   The cloth cache does not notice edited `garments*.py`: run `garments_sew.py stone_battlegear ...` first, or you measure the old clothes. No pouch on Water: running
   hands touch it, and at the back it is rolled over. Closed shirts hide the skin below them (`snug` in `garments_tailor.hidden_skin`).
+- **Samurai armour and gear (2026-12-23):** `samurai.json` -> `<name>_samurai.glb`, built like the battlegear (same `outfits` list, same rule about `garments_sew.py`).
+  `garments_armour.py` holds the armour and the gear (`GEAR`: item -> slot, title, what it hides, function); `build_gear.py [who]` fits every item over each outfit
+  from the sewn cache and writes `bending/gear/<who>_gear.glb` + `gear.json`: run it after changing an outfit, and `manifest.list_fighters('bending')` after new items.
+  Meshes are `<Outfit>_<Item>_<Part>` with `item` / `outfit` in their extras; `Bender.wear(...)` puts them on the fighter's own skeleton and hides parts by the start of their name.
+  Checks know geared fighters as `fire_samurai+forged+cape` (`delivered.SETS`: every item in at least one set; only the gear is measured there).
+  Tight spots: the elbow end of forged gauntlets presses on the ribs when arms cross (starts late, narrow above); pauldrons over robes stop behind the ridge of the shoulder
+  (`Land_Roll` rolls over it) and need four plates to follow a raised arm; the cape needs room over a robe's skirt. The game's folder reader gets none of this yet.
 - **Never commit** V68's own file (private, both repositories are public). Fighters here are made only from CC0 parts (`bending/CREDITS.md`).
 
 ## Roadmap

@@ -1,6 +1,6 @@
 """Do the files arrive in Blender as they should?
 
-  blender -b --factory-startup -P bending/source/qa/in_blender.py -- [FILE.glb ...]        (no files: fighters, packs and the one-file version)
+  blender -b --factory-startup -P bending/source/qa/in_blender.py -- [FILE.glb ...]        (no files: fighters, gear, packs and the one-file version)
 
 Checks what an animator relies on: 65 bones and the 13 that carry cloth, +Z up, the fighter looks along -Y with the left hand on +X, soles on the floor, 30 fps, every clip
 an action with its exact name (plus Blender's own ending "_Armature") and length, and every part of the fighter bound to the skeleton. Exit code 1 if anything is wrong.
@@ -82,7 +82,7 @@ def main():
     args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     with open(os.path.join(HOME, 'animation-manifest.json')) as f:
         manifest = json.load(f)
-    paths = args or [os.path.join(HOME, d, f) for d in ('fighters', 'packs', 'game') for f in sorted(os.listdir(os.path.join(HOME, d))) if f.endswith('.glb')]
+    paths = args or [os.path.join(HOME, d, f) for d in ('fighters', 'gear', 'packs', 'game') for f in sorted(os.listdir(os.path.join(HOME, d))) if f.endswith('.glb')]
     wrong = [] if paths else ['no files']
     for p in paths:
         bad, line = look(p, manifest)
