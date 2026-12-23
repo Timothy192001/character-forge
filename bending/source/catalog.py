@@ -44,14 +44,14 @@ LIBRARY = {
         'Air_Duel_Emote': 'air.emote'}),
 }
 # More moves in the same packs. The game has no role for them: it plays them when its code asks for them by name.
-BESIDE = {
+MORE = {
     'fire': ['Fire_Roundhouse_Kick', 'Fire_Spinning_Heel_Kick', 'Fire_Axe_Kick', 'Fire_Tornado_Kick', 'Fire_Low_Sweep_Kick', 'Fire_Wall', 'Fire_Whip_Lash',
              'Fire_Shield_Disperse', 'Fire_Combustion_Blast', 'Fire_Lightning_Charged', 'Fire_Jet_Hover', 'Fire_Combo_Barrage'],
 }
-PACKS = {p: (title, [*roles, *BESIDE.get(p, [])]) for p, (title, roles) in LIBRARY.items()}
+PACKS = {p: (title, [*roles, *MORE.get(p, [])]) for p, (title, roles) in LIBRARY.items()}
 PACK_OF = {n: p for p, (_, names) in PACKS.items() for n in names}
 # A pack must not have the file name of a fighter: the game would take the two for the same thing.
-FILE_OF = {p: f"packs/{p}{'_bending' if p in ('fire', 'air') else ''}.glb" for p in (*PACKS, 'extras')}
+FILE_OF = {p: f"packs/{p}{'_bending' if p in ('fire', 'air') else ''}.glb" for p in (*PACKS, 'extras', 'acrobatics')}
 ROLE_OF = {n: r for _, roles in LIBRARY.values() for n, r in roles.items()}
 assert len(ROLE_OF) == 100 == len(set(ROLE_OF.values())), 'the library has exactly 100 clips, each with a role of its own'
 
@@ -61,12 +61,18 @@ assert len(ROLE_OF) == 100 == len(set(ROLE_OF.values())), 'the library has exact
 EXTRAS = ['Parry_Earth', 'Parry_Water', 'Parry_Fire', 'Parry_Air', 'Water_Rising_Column', 'Water_Tidal_Rush',
           'Match_Intro', 'Break_Free_Dash', 'Stone_Aerial_Kick', 'Water_Spout',
           'Bend_E04_RockGauntlets_v01', 'Bend_S03_StoneRide_v01', 'Bend_S04_Dodge_v01']
-HOME_OF = {'Parry': 'defence', 'Break': 'defence', 'Match': 'locomotion', 'Stone': 'earth_stone', 'Water': 'water_ice', 'Bend': 'game'}   # moves/<this>.py makes an extra clip
+# The second jump (packs/acrobatics.glb): a flip for each direction that is held, and the dive that attack makes out of any of them.
+ACROBATICS = ['DoubleJump_FrontFlip', 'DoubleJump_BackFlip', 'DoubleJump_SideFlip_Left', 'DoubleJump_SideFlip_Right', 'GroundPound_Drop', 'GroundPound_Impact']
+BESIDE = {'extras': ('Extras beside the 100', EXTRAS), 'acrobatics': ('Double-jump flips & ground pound', ACROBATICS)}      # packs without a role in the game
+BESIDE_OF = {n: p for p, (_, names) in BESIDE.items() for n in names}
+EXTRA_CLIPS = [*(n for names in MORE.values() for n in names), *BESIDE_OF]    # every clip that is not one of the 100
+HOME_OF = {'Parry': 'defence', 'Break': 'defence', 'Match': 'locomotion', 'Stone': 'earth_stone', 'Water': 'water_ice', 'Bend': 'game',
+           'DoubleJump': 'acrobatics', 'GroundPound': 'acrobatics'}   # moves/<this>.py makes an extra clip
 
 
 def source_of(name):
     """The module in moves/ that makes a clip, or None."""
-    return PACK_OF.get(name) or (HOME_OF[name.split('_')[0]] if name in EXTRAS else None)
+    return PACK_OF.get(name) or (HOME_OF[name.split('_')[0]] if name in BESIDE_OF else None)
 
 
 # Dust, flames, spray, gusts: words that elemental-bastions knows on any clip (its docs/forge-drop-in.md), for the clips it has no effects
@@ -81,6 +87,10 @@ CUES = {
     'Match_Intro': [(47, 'small dust'), (63, 'dust'), (63, 'step')],
     'Break_Free_Dash': [(26, 'big frost hands'), (26, 'small shake'), (28, 'swish'), (35, 'small dust')],
     'Stone_Aerial_Kick': [(14, 'dust'), (26, 'swish'), (38, 'dust'), (38, 'small shake')],
+    'DoubleJump_FrontFlip': [(4, 'swish'), (4, 'small dust'), (29, 'dust'), (29, 'step')], 'DoubleJump_BackFlip': [(5, 'swish'), (5, 'small dust'), (29, 'dust'), (29, 'step')],
+    'DoubleJump_SideFlip_Left': [(5, 'swish'), (5, 'small dust'), (28, 'small dust'), (28, 'step'), (31, 'dust'), (31, 'step')],
+    'DoubleJump_SideFlip_Right': [(4, 'swish'), (4, 'small dust'), (29, 'dust'), (29, 'step')], 'GroundPound_Drop': [(13, 'swish')],
+    'GroundPound_Impact': [(4, 'dust'), (8, 'big dust'), (8, 'big crack ground'), (8, 'big shake'), (17, 'grit')],
     'Water_Spout': [(13, 'small splash hands'), (26, 'big splash hands')],
     'Earth_Slab_Shot_Charged': [(9, 'dust'), (17, 'grit'), (46, 'dust')],
     'Earth_Finisher': [(14, 'dust'), (14, 'crack ground'), (18, 'grit'), (78, 'big dust'), (78, 'big crack ground'), (78, 'big shake')],
@@ -119,7 +129,7 @@ CUES = {
     'Air_Wind_Blade': [(15, 'swish'), (16, 'gust left hand')], 'Air_Vacuum_Pull': [(20, 'gust hands'), (20, 'leaves')],
     'Air_Deflect_Vortex': [(8, 'gust hands'), (31, 'gust right hand')], 'Air_Duel_Emote': [(72, 'small gust hands'), (72, 'leaves')],
 }
-assert not set(CUES) - set(PACK_OF) - set(EXTRAS)
+assert not set(CUES) - set(PACK_OF) - set(BESIDE_OF)
 
 # Who the fighters are to the game: which bending each of them is shown for.
 BENDS = dict(earth=['earth'], stone=['stone'], water=['water', 'ice'], fire=['fire'], air=['air'])

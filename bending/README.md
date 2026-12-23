@@ -8,7 +8,7 @@ Five realistic fighters and 100 moves for them, ready for a three.js game.
   eyes that catch the light.
 - **One skeleton:** all five have the same 65 bones, and 13 more that only carry cloth (skirt, hem, sleeves, hood), so every fighter can play every move. A new fighter gets all the moves
   for free, a new move works on all fighters.
-- **100 moves** in six files, 30 frames a second, twelve more for Fire (21 fire moves in all) and thirteen extras. The full list with lengths and frames: [CLIPS.md](CLIPS.md).
+- **100 moves** in six files, 30 frames a second, twelve more for Fire (21 fire moves in all), six for the double jump and thirteen extras. The full list with lengths and frames: [CLIPS.md](CLIPS.md).
 - **One list for the game:** `animation-manifest.json` says for each move how long it is, on which frame the rock or the
   water starts, when it hits, when the next move may cut in, what it costs.
 
@@ -63,7 +63,7 @@ in use.
 | | |
 | --- | --- |
 | `fighters/` | `stone.glb`, `earth.glb`, `water.glb`, `fire.glb`, `air.glb`, and `fighters.json` with their sizes and parts |
-| `packs/` | the moves without a body: `locomotion`, `defence`, `earth_stone`, `water_ice`, `fire_bending`, `air_bending`, `extras` |
+| `packs/` | the moves without a body: `locomotion`, `defence`, `earth_stone`, `water_ice`, `fire_bending`, `air_bending`, `extras`, `acrobatics` |
 | `animation-manifest.json` | the list for the game |
 | `CLIPS.md` | the same list, to read |
 | `game/` | `bending-library.ts` (the loader above) and `V68.glb` (all in one file) |
@@ -103,6 +103,24 @@ forward]` in metres, seen from the fighter.
 pose before a match (`Match_Intro`), the way out of the ice straight into a dash (`Break_Free_Dash`), a flying kick
 (`Stone_Aerial_Kick`), a water spout (`Water_Spout`), and the first versions of three moves that the older game asks for.
 They have no `role`: the game plays them only when its code asks for them by name.
+The six moves of the double jump below are in `extra_clips` too, in a pack of their own.
+
+## Double jump and ground pound
+
+![Front flip, back flip, side flips to the left and right, and the ground pound](pictures/acrobatics.jpg)
+
+`packs/acrobatics.glb`, for every fighter. What the game does with them:
+
+1. **Jump pressed again in the air:** play `DoubleJump_FrontFlip` (no direction, or forward), `DoubleJump_BackFlip`,
+   `DoubleJump_SideFlip_Left` or `DoubleJump_SideFlip_Right`. They begin in the pose of `Jump_Apex`. The feet touch on the frame of `land`, and the move
+   ends in the guard. A flip is made for a fighter whose feet are 1.2 m up; from another height, stretch or shorten the time up to `land`.
+2. **Attack pressed during the flip** (inside `combo`): play `GroundPound_Drop`. He finishes the turn, hangs for a moment (`gather`, where the
+   element collects at the right fist) and dives (`plunge`). If the ground is further away, keep its last frame until it comes.
+3. **About 0.3 m before the ground:** play `GroundPound_Impact`. The feet touch on frame 4, the fist hits on **frame 8** (`impact`): that is the
+   moment for the shockwave, at the fist (`bone: hand_r`).
+
+The height is part of the files, on the bone `root` (`root_motion.up` says how much). A game that moves the fighter up and down by itself has to leave
+that out, or the height counts twice.
 
 ## What is checked
 
@@ -115,7 +133,7 @@ every move on every fighter, on the finished files:
 | A foot goes under the floor | at most 5 mm |
 | The hem of a robe in the deepest stances | at most 60 mm into the floor (a cloth would lie on the ground there) |
 | An arm goes into the body | not at all (3 mm of measuring blur) |
-| Inner clothes or skin showing through the robe | goal 10 mm, never more than 25 mm (603 of 625 keep the goal, worst 16.7 mm; the others, on Air and Fire, miss it for a few frames). Cloth of nearly the same colour is not counted: Earth's, Stone's and Water's trousers can still cross their coats in wide steps and kicks |
+| Inner clothes or skin showing through the robe | goal 10 mm, never more than 25 mm (633 of 655 keep the goal, worst 16.7 mm; the others, on Air and Fire, miss it for a few frames). Cloth of nearly the same colour is not counted: Earth's, Stone's and Water's trousers can still cross their coats in wide steps and kicks |
 | The face | never covered by hood, collar or hair |
 | Loops | end where they begin, no snap |
 | Files | no error in the official glTF check, open in three.js and in Blender |
