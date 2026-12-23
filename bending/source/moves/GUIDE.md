@@ -67,6 +67,8 @@ starts from a recorded CC0 clip (`python3 bending/source/motion/take.py` lists t
 retime and add keys. Platform clips (a slab, a column): set `m.platform = True` right after creating the clip; then everything is relative
 to the platform and `root` = (lat, fwd, up, yaw, pitch, roll) moves the platform.
 
+Flips with a natural spin: key only the shape of the body, and let `whirling` in `moves/acrobatics.py` work out how fast it turns.
+
 ## Start and end
 - `m.guard(last, travel=.3, side=0, turn=0)`: back in the shared guard. All one-shot clips start and end in it unless your list says
   otherwise. Leave 8-12 frames for the way back.

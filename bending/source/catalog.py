@@ -1,4 +1,4 @@
-"""The 100 clips and those beside them: which pack each one is in, which of the game's 100 roles it plays, and the effect words the game sets off by itself.
+"""The clips: which pack each one is in, which of the game's 100 roles it plays, and the effect words the game sets off by itself.
 
 What a clip does and what the game needs to know about it (effects, blows, windows, stamina) stands next to its motion in
 moves/<pack>.py. This list only says what has to exist, so that a missing or doubled clip is noticed.
@@ -43,15 +43,17 @@ LIBRARY = {
         'Air_Dive_Slam': 'air.slam', 'Air_Wind_Blade': 'air.blade', 'Air_Vacuum_Pull': 'air.vacuum', 'Air_Deflect_Vortex': 'air.deflect',
         'Air_Duel_Emote': 'air.emote'}),
 }
-# More moves in a pack of the 100. The game has no job for them (no role), so its count stays at 100: it plays them when its code asks for their name.
+# More moves in the same packs. The game has no role for them: it plays them when its code asks for them by name.
 MORE = {
+    'fire': ['Fire_Roundhouse_Kick', 'Fire_Spinning_Heel_Kick', 'Fire_Axe_Kick', 'Fire_Tornado_Kick', 'Fire_Low_Sweep_Kick', 'Fire_Wall', 'Fire_Whip_Lash',
+             'Fire_Shield_Disperse', 'Fire_Combustion_Blast', 'Fire_Lightning_Charged', 'Fire_Jet_Hover', 'Fire_Combo_Barrage'],
     'air': ['Air_Crescent_Kick', 'Air_Butterfly_Kick', 'Air_Tornado_Sweep_Kick', 'Air_Flying_Double_Kick', 'Air_Back_Snap_Kick',
             'Air_Blade_Volley', 'Air_Wind_Tunnel', 'Air_Cyclone_Shield', 'Air_Updraft_Launch', 'Air_Glider_Hover', 'Air_Spiral_Counter', 'Air_Hurricane_Finisher'],
 }
-PACKS = {p: (title, [*roles, *MORE.get(p, ())]) for p, (title, roles) in LIBRARY.items()}
+PACKS = {p: (title, [*roles, *MORE.get(p, [])]) for p, (title, roles) in LIBRARY.items()}
 PACK_OF = {n: p for p, (_, names) in PACKS.items() for n in names}
 # A pack must not have the file name of a fighter: the game would take the two for the same thing.
-FILE_OF = {p: f"packs/{p}{'_bending' if p in ('fire', 'air') else ''}.glb" for p in (*PACKS, 'extras')}
+FILE_OF = {p: f"packs/{p}{'_bending' if p in ('fire', 'air') else ''}.glb" for p in (*PACKS, 'extras', 'acrobatics')}
 ROLE_OF = {n: r for _, roles in LIBRARY.values() for n, r in roles.items()}
 assert len(ROLE_OF) == 100 == len(set(ROLE_OF.values())), 'the library has exactly 100 clips, each with a role of its own'
 assert len(PACK_OF) == 100 + sum(map(len, MORE.values())), 'a clip is listed twice'
@@ -62,13 +64,18 @@ assert len(PACK_OF) == 100 + sum(map(len, MORE.values())), 'a clip is listed twi
 EXTRAS = ['Parry_Earth', 'Parry_Water', 'Parry_Fire', 'Parry_Air', 'Water_Rising_Column', 'Water_Tidal_Rush',
           'Match_Intro', 'Break_Free_Dash', 'Stone_Aerial_Kick', 'Water_Spout',
           'Bend_E04_RockGauntlets_v01', 'Bend_S03_StoneRide_v01', 'Bend_S04_Dodge_v01']
-BESIDE = [*(n for names in MORE.values() for n in names), *EXTRAS]    # every clip that is not one of the 100
-HOME_OF = {'Parry': 'defence', 'Break': 'defence', 'Match': 'locomotion', 'Stone': 'earth_stone', 'Water': 'water_ice', 'Bend': 'game'}   # moves/<this>.py makes an extra clip
+# The second jump (packs/acrobatics.glb): a flip for each direction that is held, and the dive that attack makes out of any of them.
+ACROBATICS = ['DoubleJump_FrontFlip', 'DoubleJump_BackFlip', 'DoubleJump_SideFlip_Left', 'DoubleJump_SideFlip_Right', 'GroundPound_Drop', 'GroundPound_Impact']
+BESIDE = {'extras': ('Extras beside the 100', EXTRAS), 'acrobatics': ('Double-jump flips & ground pound', ACROBATICS)}      # packs without a role in the game
+BESIDE_OF = {n: p for p, (_, names) in BESIDE.items() for n in names}
+EXTRA_CLIPS = [*(n for names in MORE.values() for n in names), *BESIDE_OF]    # every clip that is not one of the 100
+HOME_OF = {'Parry': 'defence', 'Break': 'defence', 'Match': 'locomotion', 'Stone': 'earth_stone', 'Water': 'water_ice', 'Bend': 'game',
+           'DoubleJump': 'acrobatics', 'GroundPound': 'acrobatics'}   # moves/<this>.py makes an extra clip
 
 
 def source_of(name):
     """The module in moves/ that makes a clip, or None."""
-    return PACK_OF.get(name) or (HOME_OF[name.split('_')[0]] if name in EXTRAS else None)
+    return PACK_OF.get(name) or (HOME_OF[name.split('_')[0]] if name in BESIDE_OF else None)
 
 
 # Dust, flames, spray, gusts: words that elemental-bastions knows on any clip (its docs/forge-drop-in.md), for the clips it has no effects
@@ -83,6 +90,10 @@ CUES = {
     'Match_Intro': [(47, 'small dust'), (63, 'dust'), (63, 'step')],
     'Break_Free_Dash': [(26, 'big frost hands'), (26, 'small shake'), (28, 'swish'), (35, 'small dust')],
     'Stone_Aerial_Kick': [(14, 'dust'), (26, 'swish'), (38, 'dust'), (38, 'small shake')],
+    'DoubleJump_FrontFlip': [(4, 'swish'), (4, 'small dust'), (29, 'dust'), (29, 'step')], 'DoubleJump_BackFlip': [(5, 'swish'), (5, 'small dust'), (29, 'dust'), (29, 'step')],
+    'DoubleJump_SideFlip_Left': [(5, 'swish'), (5, 'small dust'), (28, 'small dust'), (28, 'step'), (31, 'dust'), (31, 'step')],
+    'DoubleJump_SideFlip_Right': [(4, 'swish'), (4, 'small dust'), (29, 'dust'), (29, 'step')], 'GroundPound_Drop': [(13, 'swish')],
+    'GroundPound_Impact': [(4, 'dust'), (8, 'big dust'), (8, 'big crack ground'), (8, 'big shake'), (17, 'grit')],
     'Water_Spout': [(13, 'small splash hands'), (26, 'big splash hands')],
     'Earth_Slab_Shot_Charged': [(9, 'dust'), (17, 'grit'), (46, 'dust')],
     'Earth_Finisher': [(14, 'dust'), (14, 'crack ground'), (18, 'grit'), (78, 'big dust'), (78, 'big crack ground'), (78, 'big shake')],
@@ -99,6 +110,21 @@ CUES = {
     'Fire_Lightning_Draw': [(8, 'small spark hands'), (24, 'spark hands'), (38, 'spark hands'), (51, 'big spark right hand')],
     'Fire_Finisher': [(9, 'flame left hand'), (15, 'flame right hand'), (34, 'big flame right foot'), (43, 'dust'), (52, 'flame left hand'),
                       (70, 'big flame hands'), (76, 'big flame hands'), (70, 'shake')],
+    'Fire_Roundhouse_Kick': [(12, 'small dust'), (15, 'swish'), (15, 'flame right foot'), (17, 'big flame right foot'), (20, 'small flame right foot')],
+    'Fire_Spinning_Heel_Kick': [(12, 'small dust'), (17, 'swish'), (18, 'flame right foot'), (20, 'big flame right foot'), (23, 'flame right foot'), (33, 'dust')],
+    'Fire_Axe_Kick': [(16, 'flame right foot'), (22, 'swish'), (23, 'big flame right foot'), (26, 'big dust'), (26, 'crack ground'), (26, 'small shake')],
+    'Fire_Tornado_Kick': [(19, 'dust'), (25, 'swish'), (26, 'flame right foot'), (29, 'big flame right foot'), (32, 'flame right foot'), (37, 'dust')],
+    'Fire_Low_Sweep_Kick': [(12, 'dust'), (14, 'flame right foot'), (18, 'big flame right foot'), (22, 'flame right foot'), (18, 'swish')],
+    'Fire_Wall': [(12, 'small flame hands'), (20, 'dust'), (23, 'big flame hands'), (23, 'small shake'), (38, 'big flame hands')],
+    'Fire_Whip_Lash': [(9, 'small flame right hand'), (17, 'swish'), (19, 'big flame right hand'), (32, 'swish'), (33, 'big flame right hand')],
+    'Fire_Shield_Disperse': [(7, 'flame hands'), (17, 'flame hands'), (26, 'flame hands'), (35, 'big flame hands'), (35, 'dust')],
+    'Fire_Combustion_Blast': [(14, 'small flame hands'), (29, 'shake'), (29, 'dust')],
+    'Fire_Lightning_Charged': [(10, 'small spark hands'), (24, 'spark hands'), (38, 'spark hands'), (46, 'big spark hands'), (53, 'spark hands'), (60, 'spark right hand'),
+                               (70, 'big spark right hand'), (70, 'dust'), (75, 'big spark right hand')],
+    'Fire_Jet_Hover': [(13, 'big flame hands'), (13, 'dust'), (24, 'flame hands'), (34, 'flame hands'), (44, 'flame hands'), (54, 'flame hands'), (64, 'small flame hands'),
+                       (77, 'small dust')],
+    'Fire_Combo_Barrage': [(9, 'flame left hand'), (15, 'flame right hand'), (22, 'flame left hand'), (34, 'big flame right foot'), (41, 'small dust'), (50, 'flame right hand'),
+                           (63, 'big flame hands'), (63, 'small shake')],
     'Air_Gale_Push': [(9, 'small gust hands'), (26, 'big gust hands'), (26, 'dust')],
     'Air_Cyclone_Spin': [(18, 'gust hands'), (34, 'big gust hands'), (34, 'leaves'), (34, 'dust')],
     'Air_Scooter': [(1, 'gust feet'), (25, 'gust feet')], 'Air_Wind_Leap': [(14, 'big gust feet'), (14, 'dust'), (40, 'small dust')],
@@ -119,7 +145,7 @@ CUES = {
     'Air_Hurricane_Finisher': [(12, 'gust hands'), (32, 'big gust hands'), (32, 'leaves'), (45, 'gust hands'), (60, 'big gust feet'), (60, 'dust'),
                                (87, 'big gust hands'), (87, 'big dust'), (87, 'big shake')],
 }
-assert not set(CUES) - set(PACK_OF) - set(EXTRAS)
+assert not set(CUES) - set(PACK_OF) - set(BESIDE_OF)
 
 # Who the fighters are to the game: which bending each of them is shown for.
 BENDS = dict(earth=['earth'], stone=['stone'], water=['water', 'ice'], fire=['fire'], air=['air'])

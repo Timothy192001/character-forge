@@ -19,8 +19,8 @@ from glb_pack import Glb                                          # noqa: E402
 
 HOME = os.environ.get('FORGE_BENDING', os.path.join(rig.ROOT, 'bending'))
 FIGHTERS = ('earth', 'stone', 'water', 'fire', 'air')
-# The clips in each pack: the 100, the moves that Air has beyond them, and the thirteen extras.
-COUNT = dict(locomotion=22, defence=20, earth_stone=22, water_ice=18, fire=9, air=21, extras=13)
+# The counts that were asked for, with the moves an element has beyond the 100, and the clips in packs of their own: thirteen extras, six of the double jump.
+COUNT = dict(locomotion=22, defence=20, earth_stone=22, water_ice=18, fire=21, air=21, extras=13, acrobatics=6)
 # What the game that is there today plays: old name -> frames, {frame: event}, stamina, cooldown (elemental-bastions, v68-moves.ts).
 GAME = {
     'Bend_E01_Splitstone_v01': (46, {20: 'wedge', 24: 'split'}, 18, 2), 'Bend_E02_StoneWall_v01': (49, {14: 'stomp', 22: 'wall', 38: 'release'}, 22, 4),
@@ -59,7 +59,7 @@ class Library(unittest.TestCase):
         self.assertEqual(len(self.m['clips']), 100)
         self.assertEqual({k: len(p['clips']) for k, p in self.m['packs'].items()}, COUNT)
         self.assertEqual(list(self.m['clips']), list(catalog.ROLE_OF))
-        self.assertEqual(list(self.m['extra_clips']), catalog.BESIDE)
+        self.assertEqual(list(self.m['extra_clips']), catalog.EXTRA_CLIPS)
         self.assertEqual({n for p in self.m['packs'].values() for n in p['clips']}, set(self.clips))
         for k, p in self.m['packs'].items():
             self.assertEqual([a['name'] for a in self.packs[k].j['animations']], p['clips'], 'pack ' + k)
@@ -222,6 +222,31 @@ class Library(unittest.TestCase):
                 if old != 'Bend_S03_StoneRide_v01':               # there the slab travels, and the game moves the fighter instead
                     m = c['root_motion']
                     self.assertLess(max(abs(m[k]) for k in ('left', 'up', 'forward')), .03, 'the game drops the travel of the root')
+
+    def test_the_double_jump_leads_into_the_ground_pound(self):
+        for name in catalog.ACROBATICS[:4]:
+            with self.subTest(clip=name):
+                c = self.clips[name]
+                land = next(fx['frame'] for fx in c['fx'] if fx['name'] == 'land')
+                self.assertEqual((c['start_pose'], c['end_pose'], c['combo_clip']), ('Jump_Apex@1', 'guard', 'GroundPound_Drop'))
+                self.assertLess(c['combo'][1], land)
+                self.assertEqual(min(a for spans in c['contacts'].values() for a, _ in spans), land, 'the mark is not on the first touch')
+                self.assertAlmostEqual(c['root_motion']['up'], -1.2, delta=.1)
+        way = {n: self.clips[n]['root_motion'] for n in catalog.ACROBATICS}
+        self.assertGreater(way['DoubleJump_FrontFlip']['forward'], 1)
+        self.assertLess(way['DoubleJump_BackFlip']['forward'], -1)
+        self.assertGreater(way['DoubleJump_SideFlip_Left']['left'], 1)
+        self.assertLess(way['DoubleJump_SideFlip_Right']['left'], -1)
+        drop, hit = self.clips['GroundPound_Drop'], self.clips['GroundPound_Impact']
+        self.assertEqual(hit['start_pose'], f"GroundPound_Drop@{drop['frames']}")
+        height = lambda n, i: play(self.packs['acrobatics'], n, self.clips[n]['frames'])[0][i, rig.INDEX['pelvis'], 1, 3] * rig.SCALE
+        self.assertAlmostEqual(height('GroundPound_Drop', -1), height('GroundPound_Impact', 0), delta=.02)
+        blow = next(fx['frame'] for fx in hit['fx'] if fx['name'] == 'impact')
+        self.assertEqual(blow, hit['hit'][0])
+        fist = play(self.packs['acrobatics'], 'GroundPound_Impact', hit['frames'])[0][:, rig.INDEX['hand_r'], 1, 3] * rig.SCALE
+        self.assertLess(fist[blow - 1], .16)                      # the wrist: the knuckles are on the ground
+        self.assertLess(fist[blow:blow + 18].max(), .18, 'the fist comes off the ground again')
+        self.assertGreater(fist[blow - 3], fist[blow - 1] + .3, 'the fist is not on its way down')
 
     def test_fighters_share_the_skeleton(self):
         with open(os.path.join(HOME, 'fighters', 'fighters.json')) as f:

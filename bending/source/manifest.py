@@ -90,7 +90,7 @@ def work(name):
         s = clips.get(name)
     except KeyError as e:
         return name, None, None, None, e.args[0]
-    pack = catalog.PACK_OF.get(name, 'extras')
+    pack = catalog.PACK_OF.get(name) or catalog.BESIDE_OF[name]
     track = packs.as_track(s)
     track['rotation'] = {b: q.astype(np.float32) for b, q in track['rotation'].items()}
     return name, track, entry(s, name, pack), checks.check(s), None
@@ -119,12 +119,12 @@ def fighters(folder):
 
 def build(folder):
     """bending/packs/*.glb and bending/animation-manifest.json from bending/source/moves/."""
-    done = solve_all([*catalog.PACK_OF, *catalog.EXTRAS])
+    done = solve_all([*catalog.PACK_OF, *catalog.BESIDE_OF])
     rows = [done[n][2] for n in done]
     bad = checks.table(rows)
     table = {}
     os.makedirs(os.path.join(folder, 'packs'), exist_ok=True)
-    for pack, (title, names) in {**catalog.PACKS, 'extras': ('Extras beside the 100', catalog.EXTRAS)}.items():
+    for pack, (title, names) in {**catalog.PACKS, **catalog.BESIDE}.items():
         have = [n for n in names if n in done]
         if have:
             size = packs.write_pack(os.path.join(folder, catalog.FILE_OF[pack]), [done[n][0] for n in have], title)
@@ -137,7 +137,7 @@ def build(folder):
         rig=dict(bones=65, cloth_bones=list(rig.DRAPE), scale=rig.SCALE, up='+Y', front='+Z', root_motion='on the bone root; loops stay in place and give their speed in m/s'),
         characters=fighters(folder), packs=table,
         clips={n: done[n][1] for n in catalog.ROLE_OF if n in done},
-        extra_clips={n: {**done[n][1], 'needed_by_game': False} for n in catalog.BESIDE if n in done})
+        extra_clips={n: {**done[n][1], 'needed_by_game': False} for n in catalog.EXTRA_CLIPS if n in done})
     path = os.path.join(folder, 'animation-manifest.json')
     with open(path, 'w') as f:
         f.write(compact(manifest))
