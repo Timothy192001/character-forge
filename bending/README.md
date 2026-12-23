@@ -127,7 +127,7 @@ every move on every fighter, on the finished files:
 | A foot goes under the floor | at most 5 mm |
 | The hem of a robe in the deepest stances | at most 60 mm into the floor (a cloth would lie on the ground there) |
 | An arm goes into the body | not at all (3 mm of measuring blur) |
-| Inner clothes or skin showing through the robe | goal 10 mm, never more than 25 mm (545 of 565 keep the goal, worst 16.7 mm; the others, on Air and Fire, miss it for a few frames). Cloth of nearly the same colour is not counted: Earth's, Stone's and Water's trousers can still cross their coats in wide steps and kicks |
+| Inner clothes or skin showing through the robe | goal 10 mm, never more than 25 mm (575 of 595 keep the goal, worst 16.7 mm; the others, on Air and Fire, miss it for a few frames). Cloth of nearly the same colour is not counted: Earth's, Stone's and Water's trousers can still cross their coats in wide steps and kicks |
 | The face | never covered by hood, collar or hair |
 | Loops | end where they begin, no snap |
 | Files | no error in the official glTF check, open in three.js and in Blender |
