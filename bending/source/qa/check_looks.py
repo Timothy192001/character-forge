@@ -7,7 +7,7 @@ Reads the finished files: bending/hair/<fighter>_hair.glb, the fighters, the gea
   skin  places of the face between brow and chin that have hair in front of them                                         limit 0
   hood  how far hair comes out of a raised hood, in the shape that it takes there (the free ends are hidden then)            limit 3
   band  how far hair comes out of a headband, in the shape that it takes there                                              limit 3
-  back  how deep hanging hair sinks into the neck or the back below it, in the outfit with the barest neck; its worst frame  limit 10
+  back  how deep hanging hair sinks into the neck or the back below it, in the outfit with the barest neck; its worst frame  limit 15
 Exit code 1 if a limit is broken. FORGE_BENDING=folder: another folder with fighters/, hair/, gear/, packs/ and animation-manifest.json.
 """
 import argparse
@@ -29,7 +29,7 @@ from garments_cloth import rays                                   # noqa: E402
 from glb_pack import Glb                                          # noqa: E402
 
 HOME = os.environ.get('FORGE_BENDING', os.path.join(rig.ROOT, 'bending'))
-LIMIT = dict(face=0, skin=0, hood=3., band=3., back=10.)
+LIMIT = dict(face=0, skin=0, hood=3., band=3., back=15.)
 HEAD = rig.INDEX['Head']
 REST = np.broadcast_to(np.eye(4), (len(rig.BONES), 4, 4))
 

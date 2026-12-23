@@ -93,7 +93,7 @@ def armband(w, spec):
 def vest(w, spec):
     """A plate carrier: a thick bag for the plate on the chest and one on the back with rows of webbing, a wide band around the ribs,
     padded shoulder straps, magazine pouches, a radio and a first-aid pouch. cloth: its material."""
-    cloth, deep = spec.get('cloth', 'guard'), spec.get('deep', .017)
+    cloth, deep = spec.get('cloth', 'guard'), dict(front=spec.get('deep', .013), back=.005)      # one rolls over the back
     p, t = trunk(w)
     _, x, e = w.cloth['tunic']
     f, neck = w.form, w.form.j['neck_01'][1]
@@ -108,7 +108,7 @@ def vest(w, spec):
     g = b.at(y[:, None], a[None], .0030 + .0016 * np.abs(np.linspace(-1, 1, 6))[:, None] ** 4)
     w.piece('Vest', panel(g, middle(y[2]), .0030, True, lips='all'), cloth, plated(w, g[3, :-1]), layer='vest_band')
     w.pieces[-1]['uv'] = w.pieces[-1]['uv'] * [1, .115]
-    web = lambda q, line, rule: w.piece('Vest', q, 'trim', rule, strip='strap')
+    web = lambda q, line, rule: w.piece('Vest', q, cloth, rule, dark=.5)      # woven like the vest
     for part, turn, top, wide in (('front', 0, neck - .070, 40.), ('back', np.pi, neck - .040, 46.)):
         h = holes[part]
         order = np.argsort(h[:, 1])
@@ -120,7 +120,7 @@ def vest(w, spec):
         v = np.linspace(-1, 1, rows)[:, None]
         puff = (np.clip(1 - np.abs(s)[None] ** 7, 0, 1) * np.clip(1 - np.abs(v) ** 9, 0, 1)) ** .5
         up = np.repeat(y[:, None], columns, 1) - (.020 if part == 'front' else .006) * smooth01((v + .1) / 1.1) * (1 - np.abs(s)[None] ** 2.2)
-        g = b.at(up, turn + a, .0062 + deep * puff)
+        g = b.at(up, turn + a, (.0062 if deep[part] > .01 else .0045) + deep[part] * puff)
         rule = plated(w, g[rows // 2], .8)
         m = panel(g, middle(y[rows // 2]), .0036, lips='all', tuck=.006)
         m['uv'] = m['uv'] * [1, y[-1] - y[0]]
@@ -160,7 +160,8 @@ def vest(w, spec):
         w.piece('Vest', buckle, 'metal', held(w, line[4]))
     # what hangs on it
     front, rule = grids['front'], None
-    for turn, size, y in ((-24, (.060, .098, .024), low + .098), (0, (.060, .098, .024), low + .098), (24, (.060, .098, .024), low + .098)):
+    size, apart, y = tuple(spec.get('pouch', (.060, .098, .019))), spec.get('apart', 24), low + .098
+    for turn in (-apart, 0, apart):
         a = np.radians(turn)
         out = np.array([np.sin(a), 0, np.cos(a)])
         k = int(np.argmin(np.abs(np.arctan2(front[6, :, 0], front[6, :, 2] - AXIS[2]) - a)))
@@ -176,7 +177,7 @@ def vest(w, spec):
     if spec.get('radio', True):
         i, k = 9, int(np.argmin(np.abs(front[9, :, 0] - .078)))
         out = unit((front[i, k] - AXIS) * [1, 0, 1])
-        bag, flap, _ = gear.pouch((.046, .076, .024))
+        bag, flap, _ = gear.pouch((.046, .076, .020))
         origin = front[i, k] + out * .001 + [0, .010, 0]
         one, side = held(w, origin), np.cross([0, 1, 0], out)
         for m in (bag, flap):

@@ -115,7 +115,9 @@ def make(name, recipe):
     rest = sum(len(p.tris) for some, _ in pieces for p in some)
     inner = person if covered is None else tucked(person, covered, draped, recipe.get('bare'))
     if recipe.get('bare'):
-        pieces.insert(0, skin_body.build(inner, recipe['skin'], covered, draped))
+        bare_arms = 'outfit' in recipe and recipe['outfit']['wear'].get('tunic', {}).get('reach', 1) < .2
+        shirt = next((d for p, d in zip(clothes, draped) if p.name == 'Tunic'), None) if bare_arms else None
+        pieces.insert(0, skin_body.build(inner, recipe['skin'], covered, draped, shirt=shirt))
         rest += len(pieces[0][0][0].tris)
     pieces.insert(0, skin.build(inner, recipe['skin'], covered, draped, int(np.clip(TRIANGLES - rest, 6000, 8600))))
     if recipe.get('hooded'):

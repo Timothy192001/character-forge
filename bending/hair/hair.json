@@ -1,0 +1,7 @@
+{
+  "stone": {"file": "hair/stone_hair.glb", "scale": 1.0909, "triangles": 33328, "materials": 1, "bytes": 1631980, "styles": {"shaved": 0, "buzz": 2040, "crop": 3672, "topknot": 2312, "swept": 5160, "braids": 9672, "locs": 8076, "ponytail": 2396}},
+  "earth": {"file": "hair/earth_hair.glb", "scale": 1.06, "triangles": 32988, "materials": 1, "bytes": 1590052, "styles": {"shaved": 0, "buzz": 2040, "crop": 3672, "topknot": 2312, "swept": 5160, "braids": 9672, "locs": 7736, "ponytail": 2396}},
+  "water": {"file": "hair/water_hair.glb", "scale": 0.955, "triangles": 33158, "materials": 1, "bytes": 1623948, "styles": {"shaved": 0, "buzz": 2040, "crop": 3672, "topknot": 2312, "swept": 5160, "braids": 9672, "locs": 7906, "ponytail": 2396}},
+  "fire": {"file": "hair/fire_hair.glb", "scale": 1.01, "triangles": 32988, "materials": 1, "bytes": 1595504, "styles": {"shaved": 0, "buzz": 2040, "crop": 3672, "topknot": 2312, "swept": 5160, "braids": 9672, "locs": 7736, "ponytail": 2396}},
+  "air": {"file": "hair/air_hair.glb", "scale": 0.97, "triangles": 33158, "materials": 1, "bytes": 1603708, "styles": {"shaved": 0, "buzz": 2040, "crop": 3672, "topknot": 2312, "swept": 5160, "braids": 9672, "locs": 7906, "ponytail": 2396}}
+}

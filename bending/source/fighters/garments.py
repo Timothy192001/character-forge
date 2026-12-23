@@ -76,12 +76,13 @@ def assemble(body, pieces, look, made=None):
         p, n = unpose(whole['p'].astype(float), whole['joints'], w, body.design_world, whole['n'] / 32767.)
         colour = np.concatenate([dye(q, look, table[material]) for q in pieces])
         strap = material == 'trim' and pieces[0]['strip'] in ('belt', 'strap')
+        woven = material == 'guard' and look.get('guard', '')[0] == 'cordura'       # a vest of cloth, no plate
         extra = {'metal': 'Buckles', 'trim': 'Straps' if strap else 'Trim'}.get(material, '')
         if material == OWN.get(name, material) and (material != 'trim' or strap):
             extra = ''
         parts.append(Part(name + extra, p, np.concatenate(tris), whole['joints'], w, material,
                           np.concatenate([materials.place(q, tiles) for q in pieces]),
-                          n, colour, kind='leather' if strap else KINDS[material]))
+                          n, colour, kind='leather' if strap else 'cloth' if woven else KINDS[material]))
     used = {p.material for p in parts}
     return parts, {k: m for k, m in table.items() if k in used}
 

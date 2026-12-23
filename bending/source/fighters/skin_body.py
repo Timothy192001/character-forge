@@ -6,6 +6,7 @@ together, so that no seam shows. What only a bare body has is added here: the fu
 body and given to the normal map and, faintly, to the colour), veins on the arms, nipples on men. A woman's chest is always covered
 by her outfit; there is nothing to paint.
 """
+import copy
 import hashlib
 import json
 import os
@@ -240,7 +241,31 @@ def shade(person, occluders):
 ARMS = skin.ARM + [human.N[f'upperarm_{s}'] for s in 'lr']
 
 
-def build(person, base, covered=None, occluders=(), triangles=4200):
+def to_the_edge(person, covered, faces, shirt, keep=.010, deep=.006):
+    """The skin that is half below a shirt without sleeves ends right behind the edge of the cloth: a longer flap would come out when an arm
+    swings. From there on it moves with the cloth. covered: hidden points; faces: the quads that stay. Only above the ribs, where there are armholes and a neckline."""
+    from garments_cloth import border
+    q, t, joints, weights = shirt
+    edge = np.unique(border(t))
+    rim = q[edge]
+    i = np.unique(faces)
+    i = i[covered[i] & (person.design[i, 1] > 1.17)]
+    gap = person.design[i, None] - rim[None]
+    far = np.linalg.norm(gap, axis=2)
+    k = far.argmin(1)
+    d, way = far.min(1), gap[np.arange(len(i)), k]
+    i, k, d, way = (x[(far.min(1) > keep) & (far.min(1) < .07)] for x in (i, k, d, way))
+    at = rim[k] + way / d[:, None] * keep - person.design_normals[i] * deep
+    person = copy.copy(person)
+    person.design, person.points = person.design.copy(), person.points.copy()
+    person.joints, person.weights = person.joints.copy(), person.weights.copy()
+    person.joints[i], person.weights[i] = joints[edge[k]], weights[edge[k]]
+    person.points[i] = human.unpose(at, person.joints[i], person.weights[i], person.design_world)
+    person.design[i] = at
+    return person
+
+
+def build(person, base, covered=None, occluders=(), triangles=4200, shirt=None):
     """-> ([Part], {name: Material}), like skin.build. base: the recipe's `skin` settings, those under `body` only count here."""
     look = {**base, **base.get('body', {})}
     use, _, place = layout()
@@ -256,6 +281,8 @@ def build(person, base, covered=None, occluders=(), triangles=4200):
     done = np.load(file)
     corner = np.arange(len(use) * 4).reshape(-1, 4)
     bare = np.ones(len(use), bool) if covered is None else ~covered[f].all(1)
+    if shirt:
+        person = to_the_edge(person, covered, f[bare], shirt)
     tris = np.concatenate([corner[bare][:, [0, 1, 2]], corner[bare][:, [0, 2, 3]]])
     ids, uv = f.ravel(), place.reshape(-1, 2) / SIZE
     _, first, same = np.unique(np.c_[ids, np.round(uv * 1e5)], axis=0, return_index=True, return_inverse=True)

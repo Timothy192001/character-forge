@@ -11,8 +11,8 @@
   "front": "+Z",
   "root_motion": "on the bone root; loops stay in place and give their speed in m/s"
  },
- "characters": [{"id": "stone", "name": "Stone", "file": "fighters/stone.glb", "bends": ["stone"], "scale": 1.0909, "height": 1.9267}, {"id": "earth", "name": "Earth", "file": "fighters/earth.glb", "bends": ["earth"], "scale": 1.06, "height": 1.8804}, {"id": "water", "name": "Water", "file": "fighters/water.glb", "bends": ["water", "ice"], "scale": 0.955, "height": 1.7168}, {"id": "fire", "name": "Fire", "file": "fighters/fire.glb", "bends": ["fire"], "scale": 1.01, "height": 1.7911}, {"id": "air", "name": "Air", "file": "fighters/air.glb", "bends": ["air"], "scale": 0.97, "height": 1.7431}],
- "outfits": [{"id": "stone_battlegear", "name": "Stone, battlegear", "of": "stone", "file": "fighters/stone_battlegear.glb", "scale": 1.0909, "height": 1.9267}, {"id": "earth_battlegear", "name": "Earth, battlegear", "of": "earth", "file": "fighters/earth_battlegear.glb", "scale": 1.06, "height": 1.8804}, {"id": "water_battlegear", "name": "Water, battlegear", "of": "water", "file": "fighters/water_battlegear.glb", "scale": 0.955, "height": 1.7168}, {"id": "fire_battlegear", "name": "Fire, battlegear", "of": "fire", "file": "fighters/fire_battlegear.glb", "scale": 1.01, "height": 1.7911}, {"id": "air_battlegear", "name": "Air, battlegear", "of": "air", "file": "fighters/air_battlegear.glb", "scale": 0.97, "height": 1.7431}, {"id": "stone_samurai", "name": "Stone, samurai armour", "of": "stone", "file": "fighters/stone_samurai.glb", "scale": 1.0909, "height": 1.9267}, {"id": "earth_samurai", "name": "Earth, samurai armour", "of": "earth", "file": "fighters/earth_samurai.glb", "scale": 1.06, "height": 1.8804}, {"id": "water_samurai", "name": "Water, samurai armour", "of": "water", "file": "fighters/water_samurai.glb", "scale": 0.955, "height": 1.7168}, {"id": "fire_samurai", "name": "Fire, samurai armour", "of": "fire", "file": "fighters/fire_samurai.glb", "scale": 1.01, "height": 1.7911}, {"id": "air_samurai", "name": "Air, samurai armour", "of": "air", "file": "fighters/air_samurai.glb", "scale": 0.97, "height": 1.7431}],
+ "characters": [{"id": "stone", "name": "Stone", "file": "fighters/stone.glb", "bends": ["stone"], "scale": 1.0909, "height": 1.9267, "hood": true}, {"id": "earth", "name": "Earth", "file": "fighters/earth.glb", "bends": ["earth"], "scale": 1.06, "height": 1.8804, "hood": true}, {"id": "water", "name": "Water", "file": "fighters/water.glb", "bends": ["water", "ice"], "scale": 0.955, "height": 1.7168, "hood": true}, {"id": "fire", "name": "Fire", "file": "fighters/fire.glb", "bends": ["fire"], "scale": 1.01, "height": 1.7911}, {"id": "air", "name": "Air", "file": "fighters/air.glb", "bends": ["air"], "scale": 0.97, "height": 1.7431, "hood": true}],
+ "outfits": [{"id": "stone_battlegear", "name": "Stone, battlegear", "of": "stone", "file": "fighters/stone_battlegear.glb", "scale": 1.0909, "height": 1.9267}, {"id": "earth_battlegear", "name": "Earth, battlegear", "of": "earth", "file": "fighters/earth_battlegear.glb", "scale": 1.06, "height": 1.8804}, {"id": "water_battlegear", "name": "Water, battlegear", "of": "water", "file": "fighters/water_battlegear.glb", "scale": 0.955, "height": 1.7168}, {"id": "fire_battlegear", "name": "Fire, battlegear", "of": "fire", "file": "fighters/fire_battlegear.glb", "scale": 1.01, "height": 1.7911}, {"id": "air_battlegear", "name": "Air, battlegear", "of": "air", "file": "fighters/air_battlegear.glb", "scale": 0.97, "height": 1.7431}, {"id": "stone_samurai", "name": "Stone, samurai armour", "of": "stone", "file": "fighters/stone_samurai.glb", "scale": 1.0909, "height": 1.9267}, {"id": "earth_samurai", "name": "Earth, samurai armour", "of": "earth", "file": "fighters/earth_samurai.glb", "scale": 1.06, "height": 1.8804}, {"id": "water_samurai", "name": "Water, samurai armour", "of": "water", "file": "fighters/water_samurai.glb", "scale": 0.955, "height": 1.7168}, {"id": "fire_samurai", "name": "Fire, samurai armour", "of": "fire", "file": "fighters/fire_samurai.glb", "scale": 1.01, "height": 1.7911}, {"id": "air_samurai", "name": "Air, samurai armour", "of": "air", "file": "fighters/air_samurai.glb", "scale": 0.97, "height": 1.7431}, {"id": "stone_warrior", "name": "Stone, bare-chested warrior", "of": "stone", "file": "fighters/stone_warrior.glb", "scale": 1.0909, "height": 1.9267}, {"id": "earth_warrior", "name": "Earth, bare-chested warrior", "of": "earth", "file": "fighters/earth_warrior.glb", "scale": 1.06, "height": 1.8804}, {"id": "water_warrior", "name": "Water, bare-chested warrior", "of": "water", "file": "fighters/water_warrior.glb", "scale": 0.955, "height": 1.7168}, {"id": "fire_warrior", "name": "Fire, bare-chested warrior", "of": "fire", "file": "fighters/fire_warrior.glb", "scale": 1.01, "height": 1.7911}, {"id": "air_warrior", "name": "Air, bare-chested warrior", "of": "air", "file": "fighters/air_warrior.glb", "scale": 0.97, "height": 1.7431}, {"id": "stone_monk", "name": "Stone, sleeveless gi", "of": "stone", "file": "fighters/stone_monk.glb", "scale": 1.0909, "height": 1.9267}, {"id": "earth_monk", "name": "Earth, sleeveless gi", "of": "earth", "file": "fighters/earth_monk.glb", "scale": 1.06, "height": 1.8804}, {"id": "water_monk", "name": "Water, sleeveless gi", "of": "water", "file": "fighters/water_monk.glb", "scale": 0.955, "height": 1.7168}, {"id": "fire_monk", "name": "Fire, sleeveless gi", "of": "fire", "file": "fighters/fire_monk.glb", "scale": 1.01, "height": 1.7911}, {"id": "air_monk", "name": "Air, sleeveless gi", "of": "air", "file": "fighters/air_monk.glb", "scale": 0.97, "height": 1.7431}, {"id": "stone_wanderer", "name": "Stone, temple wanderer", "of": "stone", "file": "fighters/stone_wanderer.glb", "scale": 1.0909, "height": 1.9267}, {"id": "earth_wanderer", "name": "Earth, temple wanderer", "of": "earth", "file": "fighters/earth_wanderer.glb", "scale": 1.06, "height": 1.8804}, {"id": "water_wanderer", "name": "Water, temple wanderer", "of": "water", "file": "fighters/water_wanderer.glb", "scale": 0.955, "height": 1.7168}, {"id": "fire_wanderer", "name": "Fire, temple wanderer", "of": "fire", "file": "fighters/fire_wanderer.glb", "scale": 1.01, "height": 1.7911}, {"id": "air_wanderer", "name": "Air, temple wanderer", "of": "air", "file": "fighters/air_wanderer.glb", "scale": 0.97, "height": 1.7431}, {"id": "stone_soldier", "name": "Stone, field soldier", "of": "stone", "file": "fighters/stone_soldier.glb", "scale": 1.0909, "height": 1.9267}, {"id": "earth_soldier", "name": "Earth, field soldier", "of": "earth", "file": "fighters/earth_soldier.glb", "scale": 1.06, "height": 1.8804}, {"id": "water_soldier", "name": "Water, field soldier", "of": "water", "file": "fighters/water_soldier.glb", "scale": 0.955, "height": 1.7168}, {"id": "fire_soldier", "name": "Fire, field soldier", "of": "fire", "file": "fighters/fire_soldier.glb", "scale": 1.01, "height": 1.7911}, {"id": "air_soldier", "name": "Air, field soldier", "of": "air", "file": "fighters/air_soldier.glb", "scale": 0.97, "height": 1.7431}, {"id": "stone_royal", "name": "Stone, ceremonial robes", "of": "stone", "file": "fighters/stone_royal.glb", "scale": 1.0909, "height": 1.9267}, {"id": "earth_royal", "name": "Earth, ceremonial robes", "of": "earth", "file": "fighters/earth_royal.glb", "scale": 1.06, "height": 1.8804}, {"id": "water_royal", "name": "Water, ceremonial robes", "of": "water", "file": "fighters/water_royal.glb", "scale": 0.955, "height": 1.7168}, {"id": "fire_royal", "name": "Fire, ceremonial robes", "of": "fire", "file": "fighters/fire_royal.glb", "scale": 1.01, "height": 1.7911}, {"id": "air_royal", "name": "Air, ceremonial robes", "of": "air", "file": "fighters/air_royal.glb", "scale": 0.97, "height": 1.7431}],
  "gear": {
   "items": {
    "forged": {"name": "Forged gauntlets", "slot": "arms", "hides": ["Bracers", "Plates", "HandWraps", "Wraps"]},
@@ -29,6 +29,57 @@
    "water": "gear/water_gear.glb",
    "fire": "gear/fire_gear.glb",
    "air": "gear/air_gear.glb"
+  },
+  "more": {
+   "outfits": ["warrior", "monk", "wanderer", "soldier", "royal"],
+   "files": {"stone": "gear/stone_gear_more.glb", "earth": "gear/earth_gear_more.glb", "water": "gear/water_gear_more.glb", "fire": "gear/fire_gear_more.glb", "air": "gear/air_gear_more.glb"}
+  }
+ },
+ "skins": {
+  "tones": {
+   "fair": {"name": "Fair", "tone": [214, 169, 145], "palm": [220, 170, 148], "lips": [176, 106, 98], "nails": [226, 184, 168]},
+   "beige": {"name": "Warm beige", "tone": [204, 156, 126], "palm": [212, 162, 136], "lips": [162, 98, 86], "nails": [216, 170, 148]},
+   "olive": {"name": "Olive", "tone": [174, 131, 96], "palm": [194, 147, 114], "lips": [142, 90, 74], "nails": [200, 156, 128]},
+   "golden": {"name": "Golden brown", "tone": [150, 102, 68], "palm": [184, 131, 98], "lips": [126, 78, 62], "nails": [186, 138, 110]},
+   "brown": {"name": "Rich brown", "tone": [106, 70, 50], "palm": [166, 115, 90], "lips": [102, 64, 54], "nails": [156, 110, 90]},
+   "ebony": {"name": "Deep ebony", "tone": [80, 53, 41], "palm": [148, 102, 82], "lips": [84, 55, 49], "nails": [130, 94, 80]}
+  },
+  "of": {
+   "stone": {"tone": [112, 76, 57], "palm": [168, 118, 94], "lips": [108, 70, 60], "nails": [158, 112, 94], "hair": [34, 28, 25], "ink": [30, 25, 22], "fade": [1.64, 1.6858], "masks": {"ink": "skins/stone_ink.jpg", "zones": "skins/stone_zones.jpg"}},
+   "earth": {"tone": [176, 126, 95], "palm": [192, 138, 110], "lips": [142, 90, 78], "nails": [200, 152, 130], "hair": [36, 30, 27], "ink": [32, 27, 24], "fade": [1.6409, 1.6892], "masks": {"ink": "skins/earth_ink.jpg", "zones": "skins/earth_zones.jpg"}},
+   "water": {"tone": [184, 135, 108], "palm": [200, 148, 122], "lips": [164, 100, 92], "nails": [210, 162, 142], "hair": [38, 30, 26], "ink": [36, 28, 24], "fade": [1.6614, 1.7108], "masks": {"ink": "skins/water_ink.jpg", "zones": "skins/water_zones.jpg"}},
+   "fire": {"tone": [180, 130, 103], "palm": [196, 142, 118], "lips": [150, 94, 84], "nails": [205, 158, 138], "hair": [64, 46, 34], "ink": [62, 44, 33], "fade": [1.6426, 1.6901], "masks": {"ink": "skins/fire_ink.jpg", "zones": "skins/fire_zones.jpg"}},
+   "air": {"tone": [158, 108, 80], "palm": [186, 134, 106], "lips": [142, 86, 76], "nails": [196, 146, 124], "hair": [36, 29, 25], "ink": [34, 27, 23], "fade": [1.6567, 1.7077], "masks": {"ink": "skins/air_ink.jpg", "zones": "skins/air_zones.jpg"}}
+  }
+ },
+ "hair": {
+  "styles": {
+   "shaved": {"name": "Shaved head", "scalp": 0.0, "fade": false},
+   "buzz": {"name": "Buzz cut with a fade", "scalp": 0.85, "fade": true},
+   "crop": {"name": "Textured crop", "scalp": 1.0, "fade": false},
+   "topknot": {"name": "Warrior topknot", "scalp": 1.0, "fade": false},
+   "swept": {"name": "Shoulder length, swept back", "scalp": 1.0, "fade": false},
+   "braids": {"name": "Warrior braids", "scalp": 0.42, "fade": false},
+   "locs": {"name": "Locs", "scalp": 0.9, "fade": false},
+   "ponytail": {"name": "High ponytail", "scalp": 1.0, "fade": false}
+  },
+  "colours": {
+   "black": {"name": "Black", "rgb": [22, 19, 18]},
+   "espresso": {"name": "Dark brown", "rgb": [44, 31, 24]},
+   "chestnut": {"name": "Chestnut", "rgb": [82, 53, 36]},
+   "auburn": {"name": "Auburn", "rgb": [104, 45, 27]},
+   "copper": {"name": "Copper", "rgb": [158, 82, 40]},
+   "blond": {"name": "Blond", "rgb": [184, 146, 96]},
+   "ash": {"name": "Ash grey", "rgb": [128, 124, 120]},
+   "white": {"name": "White", "rgb": [218, 212, 202]}
+  },
+  "picture": [176, 160, 146],
+  "files": {
+   "stone": "hair/stone_hair.glb",
+   "earth": "hair/earth_hair.glb",
+   "water": "hair/water_hair.glb",
+   "fire": "hair/fire_hair.glb",
+   "air": "hair/air_hair.glb"
   }
  },
  "packs": {

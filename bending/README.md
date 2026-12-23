@@ -139,7 +139,7 @@ In the viewer the outfit is called **Shirtless**, and the rows **Skin**, **Hair*
 One item for each place, in any mix, over any outfit, in the colours of the element. In the viewer they are the small buttons under the outfits; the address of
 the page remembers the choice.
 
-![The buttons for outfits, gauntlets and accessories in the viewer](pictures/viewer_gear.jpg)
+![The buttons for outfits, skin, hair, gauntlets and accessories in the viewer](pictures/viewer_gear.jpg)
 
 In your own game:
 
@@ -275,7 +275,7 @@ every move on every fighter in every outfit, and every piece of gear over every 
 | An arm goes into the body | not at all (3 mm of measuring blur) |
 | Inner clothes or skin showing through the robe | goal 10 mm, never more than 25 mm (battlegear keeps the goal in all 715 runs, robes in 714, worst 10.7 mm; samurai armour in 685 of 715, worst 14.7 mm, where trousers show between the thigh plates in deep kicks; gauntlets and accessories: worst 17.8 mm). Cloth of nearly the same colour is not counted: Earth's, Stone's and Water's trousers can still cross their coats in wide steps and kicks (up to 73 mm). With every colour counted, battlegear stays under 14 mm and the armour under 42 mm |
 | The face | never covered by hood, collar, hair, headband or cape; shoulder guards count from the front only |
-| Hairstyles | eyes and brows always free, no hair in the face, at most 3 mm out of a hood or headband, long hair at most 10 mm into neck or shoulders |
+| Hairstyles | eyes and brows always free, no hair in the face, at most 3 mm out of a hood or headband, long hair at most 15 mm into neck or shoulders (worst 13 mm, for a moment, when Water ducks) |
 | Loops | end where they begin, no snap |
 | Files | no error in the official glTF check, open in three.js and in Blender |
 

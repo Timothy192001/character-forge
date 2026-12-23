@@ -1,0 +1,13 @@
+{"tones": {
+  "fair": {"name": "Fair", "tone": [214, 169, 145], "palm": [220, 170, 148], "lips": [176, 106, 98], "nails": [226, 184, 168]},
+  "beige": {"name": "Warm beige", "tone": [204, 156, 126], "palm": [212, 162, 136], "lips": [162, 98, 86], "nails": [216, 170, 148]},
+  "olive": {"name": "Olive", "tone": [174, 131, 96], "palm": [194, 147, 114], "lips": [142, 90, 74], "nails": [200, 156, 128]},
+  "golden": {"name": "Golden brown", "tone": [150, 102, 68], "palm": [184, 131, 98], "lips": [126, 78, 62], "nails": [186, 138, 110]},
+  "brown": {"name": "Rich brown", "tone": [106, 70, 50], "palm": [166, 115, 90], "lips": [102, 64, 54], "nails": [156, 110, 90]},
+  "ebony": {"name": "Deep ebony", "tone": [80, 53, 41], "palm": [148, 102, 82], "lips": [84, 55, 49], "nails": [130, 94, 80]}},
+"of": {
+  "stone": {"tone": [112, 76, 57], "palm": [168, 118, 94], "lips": [108, 70, 60], "nails": [158, 112, 94], "hair": [34, 28, 25], "ink": [30, 25, 22], "fade": [1.64, 1.6858], "masks": {"ink": "skins/stone_ink.jpg", "zones": "skins/stone_zones.jpg"}},
+  "earth": {"tone": [176, 126, 95], "palm": [192, 138, 110], "lips": [142, 90, 78], "nails": [200, 152, 130], "hair": [36, 30, 27], "ink": [32, 27, 24], "fade": [1.6409, 1.6892], "masks": {"ink": "skins/earth_ink.jpg", "zones": "skins/earth_zones.jpg"}},
+  "water": {"tone": [184, 135, 108], "palm": [200, 148, 122], "lips": [164, 100, 92], "nails": [210, 162, 142], "hair": [38, 30, 26], "ink": [36, 28, 24], "fade": [1.6614, 1.7108], "masks": {"ink": "skins/water_ink.jpg", "zones": "skins/water_zones.jpg"}},
+  "fire": {"tone": [180, 130, 103], "palm": [196, 142, 118], "lips": [150, 94, 84], "nails": [205, 158, 138], "hair": [64, 46, 34], "ink": [62, 44, 33], "fade": [1.6426, 1.6901], "masks": {"ink": "skins/fire_ink.jpg", "zones": "skins/fire_zones.jpg"}},
+  "air": {"tone": [158, 108, 80], "palm": [186, 134, 106], "lips": [142, 86, 76], "nails": [196, 146, 124], "hair": [36, 29, 25], "ink": [34, 27, 23], "fade": [1.6567, 1.7077], "masks": {"ink": "skins/air_ink.jpg", "zones": "skins/air_zones.jpg"}}}}
