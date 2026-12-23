@@ -199,6 +199,13 @@ design choices. Read `README.md` for the user-facing picture.
   out); the bending viewer uses `RealisticLook` (`refresh()` after `wear()`, `update(dt)` for the ripple). The viewer therefore needs `runtime/`. A new material name must fit
   `surfaceOf` or it stays plain. `Material.clone()` drops the shader parts: clone first, then `realisticMaterial`. The ripple only moves cloth outward (at most 14 mm, cloth
   bones only), so nothing below can come through. Compare with `shoot.mjs --look`; tests: `runtime/test/realism.test.ts`.
+- **Faces (2026-12-23):** `source/fighters/faces.py` (`SHAPES`: MakeHuman's expression units, each face in two halves, `effort` / `effort_mouth`; lids fitted to the ball, `hand()` for
+  knuckles) gives the morph targets of Skin, Eyes, Brows, Lashes and the new `Mouth` (`mouth.py`: teeth, tongue, cheeks; shares the picture and material of the eyes, because the
+  outfits already have 10 materials). Targets are sparse and always have POSITION and NORMAL (three.js adds the normals twice otherwise). The strip that closed the lips hangs on
+  the lower lip (`faces.lips`). `rims()` is the hidden edge on the ball, `lids()` the visible one.
+  `NARROW` keeps narrow eyes from shutting on focus / effort; `still` in `skin.build` holds the neck where a collar touches it. Runtime: `game/expressions.ts` (stands alone, no `runtime/`), `Bender.setExpression`,
+  `FACES` / `faceOf` in the loader choose by move. Tests: `test_faces.py`, `test_expressions.ts`; pictures: `shoot.mjs --face "effort/blink=.5"`. Robes stay just below 8 MB: the trim sheet is
+  1536 px there and 1024 px in outfits with armour. **If a GLB conflicts in a merge, merge the sources and rebuild (all of `build_fighters.py`, `settle.py`, `game_file.py`); do not pick a side.**
 - **Never commit** V68's own file (private, both repositories are public). Fighters here are made only from CC0 parts (`bending/CREDITS.md`).
 
 ## Roadmap

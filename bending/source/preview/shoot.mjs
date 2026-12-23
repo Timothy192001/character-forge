@@ -4,10 +4,12 @@
 //        [--frames 1,8,20 | --count 12 | --every 4] [--views quarter,side] [--cell 300x400] [--columns 6]
 //        [--gear forged,menpo,cape]                       (put on over the fighter's outfit, see bending/gear/)
 //        [--trail hand_l,hand_r] [--clay] [--light studio|outdoor|room] [--fixed] [--zoom 1.2] [--turn 30] [--bones] [--quality 2] [--plain] [--fit]
+//        [--face "effort/blink=.5,smirk=1"]               (one picture for every face between the strokes: names of shapes in the file; a name
+//                                                          with a second half for the mouth moves both)
 //        [--look]                                         (the realistic look and the studio light of the viewer, from runtime/src/)
 //
 // Frames count from 1. Each row of the sheet is one view. Views: front, quarter, quarter2, side, side2, back, top, low, face, face34,
-// profile, hands, hand_l, hand_r, palm_l, palm_r, bust, feet. The camera follows the fighter's travel unless --fixed is given. Grid lines are 0.5 m apart.
+// profile, portrait, eyes, mouth, mouth34, hands, hand_l, hand_r, palm_l, palm_r, bust, feet. The camera follows the fighter's travel unless --fixed is given. Grid lines are 0.5 m apart.
 import { createServer } from 'node:http'
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { createRequire, stripTypeScriptTypes } from 'node:module'
@@ -43,7 +45,7 @@ const config = {
   frames: arg.frames ? String(arg.frames).split(',').map(Number) : null, count: +(arg.count ?? 8), every: arg.every ? +arg.every : null,
   views: String(arg.views ?? 'quarter,side').split(','), cell: String(arg.cell ?? '300x400').split('x').map(Number), columns: arg.columns ? +arg.columns : null,
   trail: arg.trail ? String(arg.trail).split(',') : [], clay: !!arg.clay, fixed: !!arg.fixed, zoom: +(arg.zoom ?? 1), bones: !!arg.bones, turn: +(arg.turn ?? 0),
-  quality: +(arg.quality ?? 1), light, hide: arg.hide ? String(arg.hide).split(',') : [], only: arg.only ? String(arg.only).split(',') : [], wire: !!arg.wire, plain: !!arg.plain, look: !!arg.look, fit: !!arg.fit, exposure: +(arg.exposure ?? 1),
+  quality: +(arg.quality ?? 1), light, hide: arg.hide ? String(arg.hide).split(',') : [], only: arg.only ? String(arg.only).split(',') : [], wire: !!arg.wire, plain: !!arg.plain, look: !!arg.look, face: arg.face ? String(arg.face).split('/') : null, fit: !!arg.fit, exposure: +(arg.exposure ?? 1),
 }
 if (arg.gear) { // whose it is and what he wears: from the name of the file
   const [who, outfit = 'robe'] = fighter.split('/').pop().replace('.glb', '').split('_')

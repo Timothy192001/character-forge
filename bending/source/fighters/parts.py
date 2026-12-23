@@ -33,6 +33,7 @@ class Part:
     uv1: np.ndarray = None                                        # (v, 2) second, unique layout, for an occlusion picture
     kind: str = 'cloth'                                           # skin | eyes | hair | cloth | leather | metal: for checks
     more: dict = None                                             # what else the file says about this mesh
+    shapes: dict = None                                           # {name: (points moved by (v, 3), normals turned by (v, 3))}: see faces.py
 
 
 @dataclass
@@ -42,6 +43,7 @@ class Material:
     color: object = None
     normal: object = None
     orm: object = None
+    coat: bool = False                                            # ... and as the share of the clear coat
     occlusion: bool = False                                       # the red channel of orm is used as occlusion
     occlusion_uv: int = 0
     normal_scale: float = 1.
@@ -109,7 +111,8 @@ def tidy(p):
     new = np.zeros(len(p.points), int)
     new[keep] = np.arange(len(keep))
     row = {k: getattr(p, k) for k in ('points', 'joints', 'weights', 'uv', 'normals', 'color', 'uv1')}
-    return replace(p, tris=new[np.asarray(p.tris)], **{k: v if v is None else np.asarray(v)[keep] for k, v in row.items()})
+    shapes = p.shapes and {k: tuple(a[keep] for a in v) for k, v in p.shapes.items()}
+    return replace(p, tris=new[np.asarray(p.tris)], shapes=shapes, **{k: v if v is None else np.asarray(v)[keep] for k, v in row.items()})
 
 
 def write_fighter(path, parts, materials, scale=rig.SCALE, extras=None, name='fighter'):
@@ -146,6 +149,9 @@ def write_fighter(path, parts, materials, scale=rig.SCALE, extras=None, name='fi
             out['normalTexture'] = {'index': texture(m.normal, max(m.quality, m.relief)), 'scale': m.normal_scale}
         if m.extensions:
             out['extensions'] = m.extensions
+            if m.coat:
+                coat = m.extensions['KHR_materials_clearcoat'] | {'clearcoatTexture': {'index': texture(m.orm, m.quality)}}
+                out['extensions'] = m.extensions | {'KHR_materials_clearcoat': coat}
             used |= set(m.extensions)
         j['materials'].append(out)
     ibm = w.accessor(np.swapaxes(rig.IBM, 1, 2).reshape(-1, 16).astype(np.float32), 'MAT4')
@@ -169,10 +175,19 @@ def write_fighter(path, parts, materials, scale=rig.SCALE, extras=None, name='fi
             c = np.clip(np.asarray(p.color, float), 0, 1)
             c = c if c.shape[1] == 4 else np.c_[c, np.ones(len(c))]
             att['COLOR_0'] = w.accessor(np.round(c * 65535).astype(np.uint16), 'VEC4', VERTICES, normalized=True)
+        targets = []
+        for move, turn in (p.shapes or {}).values():              # every shape has both, or three.js would add the normals twice
+            rows = np.flatnonzero((np.abs(move).max(1) > 3e-5) | (np.abs(turn).max(1) > .02))
+            k = np.isin(np.arange(len(move)), rows)[:, None]
+            targets.append({'POSITION': w.sparse(move * k, rows), 'NORMAL': w.sparse(turn * k, rows)})
         t = np.asarray(p.tris)
         idx = w.accessor(t.reshape(-1, 1).astype(np.uint16 if t.max() < 65535 else np.uint32), 'SCALAR', INDICES)
-        j['meshes'].append({'name': p.name, 'primitives': [{'attributes': att, 'indices': idx, 'material': order.index(p.material)}],
-                            'extras': {'kind': p.kind, **(p.more or {})}})
+        mesh = {'name': p.name, 'primitives': [{'attributes': att, 'indices': idx, 'material': order.index(p.material)}],
+                'extras': {'kind': p.kind, **(p.more or {})}}
+        if targets:                                               # `targetNames` is where three.js, Blender, Unity and Godot look for the names
+            mesh['primitives'][0]['targets'], mesh['weights'] = targets, [0.] * len(targets)
+            mesh['extras']['targetNames'] = list(p.shapes)
+        j['meshes'].append(mesh)
         j['nodes'].append({'name': p.name, 'mesh': len(j['meshes']) - 1, 'skin': 0})
         j['scenes'][0]['nodes'].append(len(j['nodes']) - 1)       # beside the bones, not under them: only the bones move a skinned mesh
     if used:

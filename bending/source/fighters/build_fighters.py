@@ -94,12 +94,15 @@ def make(name, recipe):
               (clothes, materials)]
     rest = sum(len(p.tris) for some, _ in pieces for p in some)
     inner = person if covered is None else tucked(person, covered, draped)
-    pieces.insert(0, skin.build(inner, recipe['skin'], covered, draped, int(np.clip(TRIANGLES - rest, 6000, 8600))))
+    pieces.insert(0, skin.build(inner, recipe['skin'], covered, draped, int(np.clip(TRIANGLES - rest, 5500, 8600)),
+                                hood=any(p.name.startswith('Hood') for p in clothes)))
     if recipe.get('hooded'):
-        shadowed(person, [p for some, _ in pieces for p in some if p.name in ('Skin', 'Eyes', 'Hair', 'Brows', 'Lashes', 'Tunic', 'TunicTrim',
+        shadowed(person, [p for some, _ in pieces for p in some if p.name in ('Skin', 'Eyes', 'Mouth', 'Hair', 'Brows', 'Lashes', 'Tunic', 'TunicTrim',
                                                                        'Coat', 'CoatTrim')], recipe['hooded'])
     parts = [drape.loosen(p) for some, _ in pieces for p in some]
     table = {k: m for _, some in pieces for k, m in some.items()}
+    if 'armour' in table:                                         # the most pictures of all: the pores are packed a little tighter
+        table['skin'].relief = 88
     up = lambda p: round(float(p[1] + rig.SOLE) * person.scale, 4)
     entry = dict(title=recipe['title'], element=recipe['element'], file=f'fighters/{name}.glb', scale=person.scale,
                  height=up(person.rest_landmarks['crown']),

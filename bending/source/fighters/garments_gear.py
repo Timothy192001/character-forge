@@ -533,8 +533,8 @@ def place(m, origin, x, z):
 def buckle(width, height, bar=.0042, small=False):
     """A rectangular frame with rounded corners, a middle bar and a prong; x along the belt, y across, z out. small: with fewer
     triangles."""
-    w, h, k, sides = width / 2, height / 2, min(width, height) * .22, 4 if small else 6
-    turns = np.linspace(0, 90, 2 if small else 4)
+    w, h, k, sides = width / 2, height / 2, min(width, height) * .22, 4 if small else 8
+    turns = np.linspace(0, 90, 3 if small else 5)
     corner = lambda cx, cy, a0: [(cx + k * np.cos(a), cy + k * np.sin(a), 0) for a in np.radians(a0 + turns)]
     ring = np.array(corner(w - k, h - k, 0) + corner(-w + k, h - k, 90)
                     + corner(-w + k, -h + k, 180) + corner(w - k, -h + k, 270))

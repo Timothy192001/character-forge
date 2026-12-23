@@ -11,6 +11,7 @@ const VIEWS = { // direction from the target to the camera (x left of the charac
   front: [[0, .08, 1], 1, 4.3], quarter: [[.62, .12, .8], 1, 4.3], quarter2: [[-.62, .12, .8], 1, 4.3], side: [[1, .06, 0], 1, 4.3], side2: [[-1, .06, 0], 1, 4.3],
   back: [[0, .1, -1], 1, 4.3], back34: [[.6, .12, -.8], 1, 4.3], top: [[0, 1, .02], 1, 4.6], low: [[.5, -.12, .85], .9, 4], wide: [[.62, .16, .8], 1, 7],
   bust: [[.25, .05, 1], 'chest', 1.9], face: [[0, 0, 1], 'Head', 1.05], face34: [[.7, .02, .75], 'Head', 1.05], profile: [[1, 0, .02], 'Head', 1.05],
+  portrait: [[.28, .03, 1], 'Head', .66, .035], eyes: [[0, 0, 1], 'Head', .38, .072], mouth: [[0, 0, 1], 'Head', .44, .005], mouth34: [[.75, -.05, .75], 'Head', .44, .005],
   hands: [[.4, .3, 1], 'hands', 1.6], feet: [[.5, .35, .9], 'feet', 1.6],
   hand_l: [[.35, .25, 1], 'middle_01_l', .62], hand_r: [[.35, .25, 1], 'middle_01_r', .62], palm_l: [[-1, .15, .2], 'middle_01_l', .62], palm_r: [[1, .15, .2], 'middle_01_r', .62],
 }
@@ -91,10 +92,15 @@ window.shoot = async (c) => {
     action.clampWhenFinished = true
     action.play()
   }
+  const face = (text) => { // 'effort=1,blink=.3' -> on every mesh that has these shapes
+    const want = Object.fromEntries((text ?? '').split(',').filter(Boolean).map((x) => x.split('=')).map(([k, v]) => [k, +(v ?? 1)]))
+    model.traverse((o) => { for (const [k, i] of Object.entries(o.morphTargetDictionary ?? {})) o.morphTargetInfluences[i] = want[k] ?? want[k.replace('_mouth', '')] ?? 0 })
+  }
   const pose = (f) => {
     if (action) { action.time = Math.min((f - 1) / FPS, clip.duration); mixer.update(0) }
     model.updateMatrixWorld(true)
   }
+  if (c.face) frames = c.face.map((_, i) => frames[Math.min(i, frames.length - 1)]) // a picture for every face
   if (c.trail.length && clip) {
     const n = Math.round(clip.duration * FPS) + 1
     for (const [k, b] of c.trail.entries()) {
@@ -128,15 +134,16 @@ window.shoot = async (c) => {
   const cam = new T.PerspectiveCamera(30, w / h, .05, 60)
   const turn = new T.Matrix4().makeRotationY(T.MathUtils.degToRad(c.turn))
   c.views.forEach((name, v) => {
-    const [dir, what, dist] = VIEWS[name] ?? VIEWS.quarter
+    const [dir, what, dist, up = .075] = VIEWS[name] ?? VIEWS.quarter
     frames.forEach((f, i) => {
       if (look && action && f > 1) for (const t of [.5, .4, .3, .2, .1, 0]) pose(Math.max(1, f - t * FPS)), look.update(.1) // the cloth remembers the last half second
       pose(f)
+      if (c.face) face(c.face[i])
       const p = c.fixed ? mid.clone() : path.get(f).clone()
       const target = new T.Vector3(p.x, typeof what === 'number' ? (c.fixed ? Math.max(mid.y, what * .9) : Math.max(what, p.y)) : 1, p.z)
       let d = new T.Vector3(...dir).applyMatrix4(turn).normalize(), far = dist / c.zoom
       if (typeof what === 'number' && c.fixed) far = (dist + Math.max(0, span - 1) * 1.9 + Math.max(0, hi.y - 2) * 1.5) / c.zoom
-      if (what === 'Head') { target.copy(at('Head')); target.y += .075; const fwd = new T.Vector3(0, 0, 1).applyQuaternion(headTurn(bone('Head'))); const yaw = Math.atan2(fwd.x, fwd.z); d.applyAxisAngle(new T.Vector3(0, 1, 0), yaw) }
+      if (what === 'Head') { target.copy(at('Head')); target.y += up; const fwd = new T.Vector3(0, 0, 1).applyQuaternion(headTurn(bone('Head'))); const yaw = Math.atan2(fwd.x, fwd.z); d.applyAxisAngle(new T.Vector3(0, 1, 0), yaw) }
       if (what === 'chest') { target.copy(at('spine_03')); target.y += .16 }
       if (what === 'hands') target.copy(at('hand_l').add(at('hand_r')).multiplyScalar(.5))
       if (/^middle/.test(what)) target.copy(at(what))

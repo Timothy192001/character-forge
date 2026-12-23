@@ -1,6 +1,7 @@
-"""The pictures in the guide, taken from the finished files.   python3 bending/source/preview/pictures.py [fighters|battlegear|samurai|gear|moves|fire|air|acrobatics|flips]
+"""The pictures in the guide, taken from the finished files.   python3 bending/source/preview/pictures.py [fighters|faces|battlegear|samurai|gear|moves|fire|air|acrobatics|flips]
 
   bending/pictures/fighters.jpg   the five fighters side by side
+  bending/pictures/faces.jpg      the expressions of all five
   bending/pictures/battlegear.jpg the four outfits without robes side by side; battlegear_moves.jpg a move in each
   bending/pictures/samurai.jpg    the armour of the four elements, samurai_moves.jpg a move in each
   bending/pictures/gear.jpg       gauntlets and accessories over the three outfits
@@ -87,6 +88,16 @@ def shoot(fighter, clip, frame, view, cell, turn=0, zoom=1., quality=2, fit=()):
         return Image.open(out).convert('RGB').crop((0, BAR, cell[0] * quality, BAR + cell[1] * quality)).resize(cell, Image.LANCZOS), c['title']
 
 
+def expressions(fighter, faces, cell=(300, 330)):
+    """One fighter with several faces, in the light of the viewer."""
+    with tempfile.TemporaryDirectory() as tmp:
+        out = os.path.join(tmp, 'x.png')
+        subprocess.run(['node', os.path.join(HERE, 'shoot.mjs'), '--out', out, '--fighter', f'{HOME}/fighters/{fighter}.glb', '--views', 'portrait', '--look', '--plain', '--cell',
+                        f'{cell[0]}x{cell[1]}', '--quality', '2', '--face', '/'.join(faces), '--columns', str(len(faces))], check=True, capture_output=True)
+        im = Image.open(out).convert('RGB').crop((0, BAR, cell[0] * 2 * len(faces), BAR + cell[1] * 2)).resize((cell[0] * len(faces), cell[1]), Image.LANCZOS)
+    return [im.crop((i * cell[0], 0, (i + 1) * cell[0], cell[1])) for i in range(len(faces))]
+
+
 def strip(clip, frames, cell=(170, 200)):
     """Moments of one move side by side, with its name."""
     m = json.load(open(os.path.join(HOME, 'animation-manifest.json')))
@@ -137,12 +148,16 @@ def row(fighter, view, title, moves, cell=(190, 230), quality=2, zoom=.8):
 
 
 def main():
-    only = sys.argv[1:] or ['fighters', 'battlegear', 'samurai', 'gear', 'moves', 'fire', 'air', 'acrobatics', 'flips']
+    only = sys.argv[1:] or ['fighters', 'faces', 'battlegear', 'samurai', 'gear', 'moves', 'fire', 'air', 'acrobatics', 'flips']
     with ThreadPoolExecutor(2) as pool:
         if 'fighters' in only:
             idle = {'stone': 'Idle_Stone', 'earth': 'Idle_Earth', 'water': 'Idle_Water', 'fire': 'Idle_Fire', 'air': 'Idle_Air'}
             got = list(pool.map(lambda f: shoot(f, idle[f], 1, 'quarter', (300, 520), -14, 1.02), FIGHTERS))
             sheet('fighters.jpg', [g[0] for g in got], 5, [f.capitalize() for f in FIGHTERS], 88)
+        if 'faces' in only:
+            faces = ('', 'focus', 'effort', 'pain', 'smirk')
+            got = list(pool.map(lambda f: expressions(f, faces), ('stone_battlegear', 'earth_battlegear', 'water_battlegear', 'fire', 'air_battlegear')))
+            sheet('faces.jpg', [p for g in got for p in g], 5, ['neutral', 'focus', 'effort (shout)', 'pain', 'smirk'] + [''] * 20, 86)
         for outfit in [o for o in ('battlegear', 'samurai') if o in only]:
             jobs = [(f'{f}_{outfit}', clip, frame, view, cell, turn, zoom) for clips, view, cell, turn, zoom in (('idle', 'quarter', (400, 640), -14, .97), ('move', 'quarter', (400, 400), 0, 1.))
                     for f, _, idle, move, at in GEAR for clip, frame in [(idle, 1) if clips == 'idle' else (move, at)]]

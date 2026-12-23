@@ -39,8 +39,8 @@ def machine(_seen={}):
         lib = os.path.join(tempfile.gettempdir(), f'garments_cloth_{key}.so')
         if not os.path.exists(lib):
             subprocess.run([os.environ.get('CC', 'cc'), '-O3', '-ffast-math', '-fno-finite-math-only', '-shared', '-fPIC', src,
-                            '-o', lib + '.new', '-lm'], check=True)
-            os.replace(lib + '.new', lib)
+                            '-o', f'{lib}.{os.getpid()}', '-lm'], check=True)           # several fighters may start at the same time
+            os.replace(f'{lib}.{os.getpid()}', lib)
         c, n, r = ctypes.CDLL(lib), ctypes.c_int, ctypes.c_double
         c.near_mesh.argtypes = [D, n, I, n, D, r, I, D, D]
         c.rays.argtypes = [D, n, I, n, D, D, r, n, D, I]
