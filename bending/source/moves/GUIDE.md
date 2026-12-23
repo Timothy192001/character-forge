@@ -49,6 +49,19 @@ the first and last frame. The big wind-up is still yours to key: go the other wa
 chest and hand one after the other (2 frames apart).
 Robe, sleeves and hood follow on their own (`motion/drape.py`, 13 cloth bones, worked out from the finished motion): nothing to key.
 
+## Weight and impact (Earth, Stone, Water, Ice)
+
+`earth()` and `water()` return a `Grounded` clip (`motion/impact.py`). It has all of the above and two more:
+
+- `m.impact(f, hold=3, snap=.6, hands='LR')`: the blow lands on f. The arms wait `snap` frames behind the hips before they are thrown, and the hands then
+  stand still in the target for `hold` frames while the body runs on. 0 for a whip that must not stop. Earth's `strike()` calls it by itself.
+- `m.heave(f0, f1, weight)`: something heavy is lifted from f0 to f1: everything runs late in the middle and is made good at the end. Keep `weight` under a
+  sixth of the frames, or it jumps.
+
+The way back is part of the move: `draw(m, f)` pulls the fists to the hips in a low stance (Earth), `closing(m, f0, f1)` opens the arms and presses the water down
+(Water). Let steps end on whole frames: a foot that lands between two frames creeps. `python3 bending/source/qa/blows.py --old <folder>` prints for every blow
+the order of hips, chest and hand, the load, the hold and the slip.
+
 ## Feet
 - `m.step('L', f0, f1, (lat, fwd, yaw), lift=.07, heel=22)`: lifts after f0, stands on f1. Normal steps take 5-8 frames. heel < 0 lands heel
   first. `stamp=True` slams down. `around=180, tuck=.2` swings round the standing foot. `m.pivot('R', f0, f1, yaw)` turns on the ball.

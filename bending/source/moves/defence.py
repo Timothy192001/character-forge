@@ -3,6 +3,7 @@ import numpy as np
 
 from motion.chain import pose
 from motion.clip import Clip
+from motion.impact import Grounded
 
 # Where the balls of the feet stand (lat, fwd, yaw) in the stances that are held: wide and planted for Earth and Stone, a hand narrower for
 # Water and Fire. The shared guard, in which every move starts and ends, stands narrower; the fade into a move draws the feet in.
@@ -248,7 +249,7 @@ def guard_air():
 # ------------------------------------------------------------------------------------------------------------ the answer to a blow on the guard
 def parry_earth():
     """Stamps into a horse stance behind crossed forearms, lets the blow run into the ground, then shoves it away with both arms."""
-    m = Clip('Parry_Earth', 38, 'Rooted parry').flow(drag=8, alive=.6)
+    m = Grounded('Parry_Earth', 38, 'Rooted parry').flow(drag=8, alive=.6)
     m.touch = True
     track(m, (9, .04, -.045), (12.5, .03, -.04), (15, .02, -.095), (18, .02, -.09), (22, .04, -.005), (26, .0, -.04), pull=400)
     m.step('L', 3, 8, (.41, .13, 16), lift=.12, heel=4, stamp=True).step('R', 7, 11, (-.38, -.17, -40), lift=.04, heel=8)
@@ -258,31 +259,32 @@ def parry_earth():
     m.k(5, weight=.15, sink=.06, pelvis=(-26, 3, -2), chest=(-38, 2, -3), handL=(.34, .26, -.12), handR=(-.24, .20, -.24), gripL='fist', gripR='fist', poseL='fist', poseR='fist')
     m.k(9, weight=.55, sink=.24, pelvis=(-10, 6, 0), chest=(-8, 12, 0), handL=(-.05, .34, .10), handR=(.05, .28, .06), elbowL=30, elbowR=30, poseL=cross, poseR=cross)
     m.k(12, weight=.52, sink=.30, chest=(-8, 14, 0), handL=(-.06, .36, .14), handR=(.06, .30, .10), look=(0, 4, 1.35)).stop(12, 'handL', 'handR', 'chest')
-    m.k(15.5, sink=.36, pelvis=(-12, 2, 0), chest=(-12, 4, 0), handL=(-.05, .28, .08), handR=(.05, .22, .04), nod=8)
-    m.k(18.5, sink=.36, pelvis=(-16, 6, 0), chest=(-22, 18, 0), handL=(.02, .28, -.02), handR=(-.02, .22, -.05), nod=3, poseL=cross, poseR=cross, gripL='fist', gripR='fist')
-    m.k(21, weight=.62, sink=.24, pelvis=(-4, 9, 0), chest=(2, 14, 0), handL=(.24, .51, .06), handR=(-.19, .53, .03), elbowL=58, elbowR=54, poseL=shove, poseR=shove,
+    m.k(15.8, sink=.37, pelvis=(-12, 3, 0), chest=(-12, 6, 0), handL=(-.05, .28, .08), handR=(.05, .22, .04), nod=8)
+    m.k(18.6, sink=.38, pelvis=(-20, 7, 0), chest=(-30, 18, 0), handL=(.02, .28, -.02), handR=(-.02, .22, -.05), nod=3, poseL=cross, poseR=cross, gripL='fist', gripR='fist')
+    m.k(20.2, pelvis=(-2, 9, 0)).k(21, weight=.68, sink=.27, chest=(4, 16, 0), handL=(.24, .51, .06), handR=(-.19, .53, .03), elbowL=58, elbowR=54, poseL=shove, poseR=shove,
         gripL='claw', gripR='claw')
-    m.k(25, weight=.35, sink=.21, handL=(.28, .47, .0), handR=(-.23, .49, -.04), nod=1.1)
-    m.k(31, weight=.75, sink=.08, handL=(.42, .32, -.18), handR=(-.24, .26, -.24), elbowL=30, elbowR=35, gripL='soft', gripR='soft')
-    m.jolt(13, 1.4).event(8, 'stamp', foot='l').event(13, 'block', at=(0, .45, 1.4)).event(22, 'push', hand='l')
+    m.k(25, weight=.45, sink=.25, handL=(.28, .47, .0), handR=(-.23, .49, -.04), nod=1.1)
+    m.k(30.5, weight=.72, sink=.16, pelvis=(-17, 5, 0), chest=(-23, 11, 0), handL=(.35, .20, -.28), handR=(-.27, .17, -.31), elbowL=30, elbowR=35, poseL='down', poseR='down', gripL='soft', gripR='soft')
+    m.impact(13, 2.5, 0, 5, 3).impact(22, 3, .5, 6)
+    m.jolt(13, 1.6).jolt(22, .8).event(8, 'stamp', foot='l').event(13, 'block', at=(0, .45, 1.4)).event(22, 'push', hand='l')
     return m.window('block', 9, 24).window('armor', 9, 20).cancel(25, 38).cost(8, .6).guard(38)
 
 
 def parry_water():
     """Meets the blow with a soft wrist, sinks back on the rear leg and pours it past the right hip with the turn of the waist."""
-    m = Clip('Parry_Water', 40, 'Flowing parry').flow(drag=26, alive=1.)
-    m.pivot('L', 11, 19, -28).pivot('L', 25, 34, 0)
+    m = Grounded('Parry_Water', 40, 'Flowing parry').flow(drag=26, alive=1.)
+    m.step('L', 24, 32, m.home('L'), lift=.045, heel=10)
     m.k(5, weight=.60, sink=.05, pelvis=(-14, 2, 0), chest=(-10, 5, 0), handL=(.34, .36, -.24), handR=(-.12, .30, -.30), poseL='scoop', poseR='scoop', gripL='water', gripR='water')
     m.k(10, weight=.88, sink=.10, pelvis=(-18, 5, 0), chest=(-10, 11, 0), handL=(.20, .55, .06), handR=(-.02, .42, -.10), elbowL=38, elbowR=30,
         poseL=((-.30, .55, .78), (-.75, .55, -.20)), poseR=((.15, .85, .45), (-.20, .30, .92)))
     m.k(15, weight=.45, sink=.17, pelvis=(-44, 4, -2), chest=(-52, 7, -4), handL=(.12, .50, -.04), handR=(-.14, .38, -.16), heelL=0,
         poseL=((-.45, .80, .35), (-.55, .20, -.80)), poseR=((.20, .95, .10), (-.10, .10, .98)))
-    m.k(20.5, weight=.12, sink=.26, pelvis=(-66, 5, -3), chest=(-96, 9, -6), look=(-.3, 4, 1.5), handL=(.05, .43, -.30), handR=(-.38, .24, -.34), elbowL=50, elbowR=30, heelL=-6,
+    m.k(20.5, weight=.12, sink=.25, pelvis=(-56, 5, -3), chest=(-88, 10, -6), look=(-.3, 4, 1.5), handL=(.05, .43, -.30), handR=(-.38, .24, -.34), elbowL=50, elbowR=30, heelL=0,
         poseL=((-.55, .75, -.35), (-.35, .15, -.92)), poseR=((.35, .80, -.45), (-.15, .30, .90)))
     m.k(25, weight=.25, sink=.21, pelvis=(-54, 4, -2), chest=(-82, 6, -4), handL=(.12, .33, -.30), handR=(-.46, .16, -.16), elbowR=50, poseL='press', poseR=((.55, .75, .30), (-.30, .10, .95)))
-    m.k(30, weight=.55, sink=.12, heelL=0, pelvis=(-30, 3, 0), chest=(-46, 6, -1), look=(0, 4, 1.62), handL=(.26, .34, -.22), handR=(-.34, .30, .06), elbowR=56,
+    m.k(30, weight=.42, sink=.165, pelvis=(-30, 3, 0), chest=(-46, 6, -1), look=(0, 4, 1.62), handL=(.26, .34, -.22), handR=(-.34, .30, .06), elbowR=56,
         poseL='down', poseR=((.10, .60, .80), (-.55, .80, -.15)))
-    m.k(35, weight=.56, sink=.05, handL=(.36, .36, -.14), handR=(-.20, .38, -.12), elbowL=30, elbowR=38, poseL='guard', poseR='guard_rear')
+    m.k(34.4, weight=.60, sink=.125, pelvis=(-20, 5, 0), chest=(-29, 11, -2), handL=(.32, .29, -.28), handR=(-.27, .27, -.26), elbowL=36, elbowR=42, poseL='press', poseR='press')
     m.event(10, 'catch', hand='l').event(20, 'lead', hand='r').window('block', 7, 24).cancel(24, 40).cost(8, .6)
     return m.guard(40)
 

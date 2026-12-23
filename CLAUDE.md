@@ -158,6 +158,9 @@ design choices. Read `README.md` for the user-facing picture.
   `source/motion/drape.py` works out the swing of the cloth bones from the finished motion; `source/fighters/drape.py` hangs the garments
   on them when a fighter is built. The game's folder reader ignores unknown bones, so cloth only swings where the file's tracks are played.
   `source/qa/lifelike.py --old <folder>` compares two versions in numbers.
+- **Weight and impact (2026-12-23):** `source/motion/impact.py` (`Grounded`: `impact`, `heave`) is used by `earth()`, `water()`, `Parry_Earth` and `Parry_Water` only, so that Fire, Air
+  and the shared clips do not change when it is edited. `source/qa/blows.py --old <folder>` measures order, load, hold and slip of every blow. Builds are deterministic:
+  after a change to one element, `cmp` the other packs with the old ones. `extras.glb` holds clips of all elements: on a merge conflict rebuild it, do not pick a side.
 - **Fighters:** `source/fighters/recipes.json` + `build_fighters.py [names]`: MakeHuman body carried onto the rig, own skin / hair / eyes,
   garments cut and draped by a small cloth solver (`garments_cloth.c`, compiled on first use). Limits: 45,000 triangles, 10 materials, 8 MB.
   It sews anew only when the recipe or the body changed: after editing `garments*.py` run `garments_sew.py [names]` first.
