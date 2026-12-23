@@ -85,7 +85,7 @@
         "wraps": {"start": 0.3, "end": 0.985, "turns": 9},
         "mitts": {"material": "wrap"},
         "armband": {"at": 0.47, "width": 0.022},
-        "sash": {"material": "under", "thick": 0.0055, "deep": 0.0085, "knot": [0.046, 0.04, 0.028], "ends": [[20, 0.4], [36, 0.31]], "end_width": 0.066},
+        "sash": {"material": "under", "thick": 0.0025, "deep": 0.002, "knot": [0.046, 0.04, 0.028], "ends": [[20, 0.4], [36, 0.31]], "end_width": 0.066},
         "belt": {"width": 0.03, "buckle": [0.036, 0.04], "end": false}},
       "look": {
         "coat": ["linen", "#16263c"],

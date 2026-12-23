@@ -35,7 +35,7 @@ SEAT = .038
 # what one fighter needs beyond that: thighs (not the hips: there it would slide along the coat; less than the .02 that count as seat),
 # and the sleeves beside the armholes of the coat, on both sides of its edge (Air's are wide, and the coat's short sleeves slide on them)
 # without sleeves the skin beside the armholes is half below the shirt, half in sight
-MORE = dict(air=dict(thighs=.019, sleeves=.018), **{f'{n}_monk': dict(skin=.018) for n in ROBED})
+MORE = dict(air=dict(thighs=.019, sleeves=.018), **{f'{n}_monk': dict(skin=.024 if n == 'stone' else .018) for n in ROBED})
 INSIDE = .08, .20                                                 # this far from the open edges of the coat an inner layer is its lining:
                                                                   # behind, and in front, where the coat opens and shows the trousers
 SLEEVE = .035                                                     # the same for the tunic: its sleeves show from the armholes on

@@ -241,23 +241,30 @@ def shade(person, occluders):
 ARMS = skin.ARM + [human.N[f'upperarm_{s}'] for s in 'lr']
 
 
-def to_the_edge(person, covered, faces, shirt, keep=.010, deep=.006):
+def to_the_edge(person, covered, faces, shirt, keep=.010, deep=.006, hollow=.018):
     """The skin that is half below a shirt without sleeves ends right behind the edge of the cloth: a longer flap would come out when an arm
     swings. From there on it moves with the cloth. covered: hidden points; faces: the quads that stay. Only above the ribs, where there are armholes and a neckline."""
-    from garments_cloth import border
+    from garments_cloth import border, rays
     q, t, joints, weights = shirt
     edge = np.unique(border(t))
     rim = q[edge]
+    # the hollow of the armpit lies deeper: with the arm down it would fold out over the edge below it
+    person = copy.copy(person)
+    arm = np.where(np.isin(person.joints, ARMS), person.weights, 0).sum(1)
+    pit = step((-person.design_normals[:, 1] - .25) / .4) * step((.75 - arm) / .3) * step((person.design[:, 1] - 1.17) / .04)
+    pit = human.smooth(pit[:, None], 3)[:, 0] * step((np.abs(person.design[:, 0]) - .12) / .04) * hollow
+    person.design = person.design - person.design_normals * pit[:, None]
+    person.points = person.points - person.normals * pit[:, None]
     i = np.unique(faces)
-    i = i[covered[i] & (person.design[i, 1] > 1.17)]
+    i = i[person.design[i, 1] > 1.17]
+    below = ~np.isnan(rays(q, t, person.design[i] - person.design_normals[i] * .004, person.design_normals[i], .05)[0])
+    i = i[covered[i] | below]
     gap = person.design[i, None] - rim[None]
     far = np.linalg.norm(gap, axis=2)
     k = far.argmin(1)
     d, way = far.min(1), gap[np.arange(len(i)), k]
-    i, k, d, way = (x[(far.min(1) > keep) & (far.min(1) < .07)] for x in (i, k, d, way))
+    i, k, d, way = (x[(far.min(1) > keep) & (far.min(1) < .13)] for x in (i, k, d, way))
     at = rim[k] + way / d[:, None] * keep - person.design_normals[i] * deep
-    person = copy.copy(person)
-    person.design, person.points = person.design.copy(), person.points.copy()
     person.joints, person.weights = person.joints.copy(), person.weights.copy()
     person.joints[i], person.weights[i] = joints[edge[k]], weights[edge[k]]
     person.points[i] = human.unpose(at, person.joints[i], person.weights[i], person.design_world)

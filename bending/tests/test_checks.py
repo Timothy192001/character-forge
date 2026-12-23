@@ -260,6 +260,8 @@ class Looks(unittest.TestCase):
     def test_hair_in_the_wrong_place_is_found(self):
         sys.path[:0] = [os.path.join(rig.HERE, 'qa')]
         import check_looks as looks
+        import delivered
+        delivered.HOME = HOME                                      # another test may have left it at a folder that is gone
         normal = looks.points
 
         def moved(by):
