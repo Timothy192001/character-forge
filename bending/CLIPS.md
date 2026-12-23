@@ -195,9 +195,9 @@ A minus before the stamina means the move gives some back.
 
 | Clip | What it is | Seconds | Travel | Effects (frame) | Hits | Cancel | Next blow | Stamina | Cooldown |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `DoubleJump_FrontFlip` | Double jump: front flip | 1.57 | 1.25 m forward | leap 4, land 29 |  | 35–48 | 7–25 → `GroundPound_Drop` | 8 | 0.3 |
-| `DoubleJump_BackFlip` | Double jump: back flip | 1.63 | 1.15 m back | leap 5, land 29 |  | 35–50 | 8–25 → `GroundPound_Drop` | 8 | 0.3 |
-| `DoubleJump_SideFlip_Left` | Double jump: side flip to the left | 1.63 | 1.35 m left | leap 5, land 28 |  | 36–50 | 7–24 → `GroundPound_Drop` | 8 | 0.3 |
-| `DoubleJump_SideFlip_Right` | Double jump: side flip to the right | 1.60 | 1.35 m right | leap 4, land 29 |  | 36–49 | 7–25 → `GroundPound_Drop` | 8 | 0.3 |
+| `DoubleJump_FrontFlip` | Double jump: front flip | 1.57 | 1.55 m forward | leap 4, land 29 |  | 35–48 | 7–25 → `GroundPound_Drop` | 8 | 0.3 |
+| `DoubleJump_BackFlip` | Double jump: back flip | 1.63 | 1.45 m back | leap 5, land 29 |  | 35–50 | 8–25 → `GroundPound_Drop` | 8 | 0.3 |
+| `DoubleJump_SideFlip_Left` | Double jump: side flip to the left | 1.63 | 1.65 m left | leap 5, land 28 |  | 36–50 | 7–24 → `GroundPound_Drop` | 8 | 0.3 |
+| `DoubleJump_SideFlip_Right` | Double jump: side flip to the right | 1.60 | 1.65 m right | leap 4, land 29 |  | 36–49 | 7–25 → `GroundPound_Drop` | 8 | 0.3 |
 | `GroundPound_Drop` | Ground pound: dive | 0.70 |  | gather 9, plunge 13 |  |  |  | 14 | 1.5 |
 | `GroundPound_Impact` | Ground pound: impact | 2.00 | 0.20 m forward | land 4, impact 8, rise 36 | 8–11 | 38–61 |  | 0 | 0 |

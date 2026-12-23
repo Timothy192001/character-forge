@@ -391,7 +391,7 @@ def jump():
     m.k(14, sink=-.05, heelL=54, heelR=54, pelvis=(-6, 2, 0), chest=(-6, 0, 0), look=(0, 5, 1.75))
     m.air(14, None, gravity=.8, speed=4.3)                         # high, and a little lighter than life: he hangs
     m.free('L', 14, None).free('R', 14, None)
-    m.k(16.5, legL=(.06, .06, -.84), legR=(.04, -.10, -.86), flexL=48, flexR=52, handL=(.54, .42, .02), handR=(-.48, .26, .30))
+    m.k(16.5, legL=(.05, .04, -.92), legR=(.04, -.12, -.92), flexL=48, flexR=52, handL=(.54, .42, .02), handR=(-.48, .26, .30))
     m.event(14, 'leap', foot='r').cancel(15, 20).cost(4, .1)
     return m
 
