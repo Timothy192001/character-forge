@@ -81,7 +81,11 @@ The files are `fighters/stone_samurai.glb` and so on. In your own game: `library
 | `cape` | back | shoulder cape; it swings with the bones of the robe |
 
 One item for each place, in any mix, over any outfit, in the colours of the element. In the viewer they are the small buttons under the outfits; the address of
-the page remembers the choice. In your own game:
+the page remembers the choice.
+
+![The buttons for outfits, gauntlets and accessories in the viewer](pictures/viewer_gear.jpg)
+
+In your own game:
 
 ```ts
 await fighter.wear('forged', 'menpo', 'cape')     // exactly these; what was on before comes off
