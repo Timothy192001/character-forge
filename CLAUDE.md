@@ -143,7 +143,7 @@ design choices. Read `README.md` for the user-facing picture.
 
 ## Bending library (2026-12-22)
 
-- `bending/` is self-contained: 5 fighters (`fighters/*.glb`), 100 clips + 13 extras (`packs/*.glb`), `animation-manifest.json`,
+- `bending/` is self-contained: 5 fighters (`fighters/*.glb`), 100 clips + 13 extras + 6 double-jump clips (`packs/*.glb`), `animation-manifest.json`,
   `CLIPS.md`, loader `game/bending-library.ts`, viewer (`npm run bending`), sources, tests. Plain guide: `bending/README.md`.
 - **Rig:** the 65-bone UBC skeleton (`source/skeleton65.json`, `source/rig.py`: `BODY`) + 13 cloth bones (`DRAPE`: skirt, hem, sleeve, cuff, hood; `BONES` = both), files at size 1 (1.80 m), the `Armature` node scales each
   fighter. Files are glTF axes (+Y up, facing +Z); authoring is (own left, forward, up). Frame 1 = time 0.
@@ -157,10 +157,13 @@ design choices. Read `README.md` for the user-facing picture.
 - **Fighters:** `source/fighters/recipes.json` + `build_fighters.py [names]`: MakeHuman body carried onto the rig, own skin / hair / eyes,
   garments cut and draped by a small cloth solver (`garments_cloth.c`, compiled on first use). Limits: 45,000 triangles, 10 materials, 8 MB.
   It sews anew only when the recipe or the body changed: after editing `garments*.py` run `garments_sew.py [names]` first.
+- **Double jump (2026-12-23):** `source/moves/acrobatics.py` -> `packs/acrobatics.glb` (`catalog.ACROBATICS`; packs beside the 100 are in `catalog.BESIDE`). Flips start from
+  `Jump_Apex@1`; `whirling()` solves a flip several times and spreads the turn so that angular momentum stays the same (key only the body's shape and
+  the first and last `tumble`). `GroundPound_Drop` starts at `DoubleJump_FrontFlip@14`, `GroundPound_Impact` at the end of the drop (`LOW` = its root height there).
 - **After changing bodies or clothes, in this order:** `source/envelope.py bending/fighters/*.glb` (outer shape the arms keep clear of),
   `source/clips.py build`, `source/fighters/settle.py` (gives covered trousers a `...Lining` of the
   coat's cloth, plays all clips, sets inner cloth back where it comes out; start it from freshly built fighters), `source/game_file.py`,
-  `source/preview/pictures.py` (the guide's two pictures), `tests/run_all.py`. `FORGE_BENDING=<folder>` points checks at another folder.
+  `source/preview/pictures.py` (the guide's three pictures), `tests/run_all.py`. `FORGE_BENDING=<folder>` points checks at another folder.
 - **What `check_garments.py` leaves out:** patches of 10 mm or less (they print as 0.0) and layers of nearly the same colour. For Earth, Stone and
   Water no contrasting patch over 4 mm was found on any frame (2026-12-22). With colour ignored trousers do cross the coat (its "plain" number: up to 47 mm on Stone before the cloth bones, 60 mm since;
   moves over 40 mm: 8 before, 7 since, every 5th frame). `drape.room` keeps it there: a raised thigh takes the swing away. Watch "plain" when changing the swing.

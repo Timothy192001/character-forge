@@ -2048,5 +2048,120 @@
 "body": 2.86,
 "limb": 9.51,
 "turn": 41.34
+},
+{
+"name": "DoubleJump_FrontFlip",
+"frames": 48,
+"loop": false,
+"bad": [],
+"see": [
+"body 11 at 4"
+],
+"slide": 0.0,
+"under": 0.0,
+"arm": 0.0,
+"ends": 0.0,
+"twist": 0.0,
+"legs": 0.0,
+"skim": 20.4,
+"body": 10.93,
+"limb": 35.11,
+"turn": 61.17
+},
+{
+"name": "DoubleJump_BackFlip",
+"frames": 50,
+"loop": false,
+"bad": [],
+"see": [
+"body 12 at 3"
+],
+"slide": 0.0,
+"under": 0.0,
+"arm": 0.0,
+"ends": 0.0,
+"twist": 0.0,
+"legs": 0.0,
+"skim": 18.83,
+"body": 12.1,
+"limb": 31.15,
+"turn": 59.04
+},
+{
+"name": "DoubleJump_SideFlip_Left",
+"frames": 50,
+"loop": false,
+"bad": [],
+"see": [
+"body 13 at 4"
+],
+"slide": 0.0,
+"under": 0.0,
+"arm": 0.0,
+"ends": 0.0,
+"twist": 0.0,
+"legs": 0.0,
+"skim": 0.0,
+"body": 12.66,
+"limb": 40.87,
+"turn": 58.79
+},
+{
+"name": "DoubleJump_SideFlip_Right",
+"frames": 49,
+"loop": false,
+"bad": [],
+"see": [
+"body 11 at 4",
+"turn 64 at upperarm_l 12"
+],
+"slide": 0.0,
+"under": 0.0,
+"arm": 0.0,
+"ends": 0.0,
+"twist": 0.0,
+"legs": 0.0,
+"skim": 0.0,
+"body": 11.31,
+"limb": 50.82,
+"turn": 63.97
+},
+{
+"name": "GroundPound_Drop",
+"frames": 22,
+"loop": false,
+"bad": [],
+"see": [
+"body 14 at 3"
+],
+"slide": 0.0,
+"under": 0.0,
+"arm": 0.0,
+"ends": 0.0,
+"twist": 0.0,
+"legs": 0.0,
+"skim": 0.0,
+"body": 14.0,
+"limb": 25.38,
+"turn": 41.87
+},
+{
+"name": "GroundPound_Impact",
+"frames": 61,
+"loop": false,
+"bad": [],
+"see": [
+"body 10 at 8"
+],
+"slide": 0.03,
+"under": 0.15,
+"arm": 0.0,
+"ends": 0.0,
+"twist": 0.0,
+"legs": 0.0,
+"skim": 0.0,
+"body": 9.71,
+"limb": 29.18,
+"turn": 60.03
 }
 ]

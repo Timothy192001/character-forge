@@ -1,7 +1,8 @@
-"""The two pictures in the guide, taken from the finished files.   python3 bending/source/preview/pictures.py [fighters|moves]
+"""The pictures in the guide, taken from the finished files.   python3 bending/source/preview/pictures.py [fighters|moves|acrobatics]
 
   bending/pictures/fighters.jpg   the five fighters side by side
   bending/pictures/moves.jpg      a few moments out of the moves
+  bending/pictures/acrobatics.jpg the flips of the double jump and the ground pound, moment by moment
 
 Set FORGE_BENDING=<folder> to take them from another folder. Needs Node (npm install once), Playwright and Pillow.
 """
@@ -26,6 +27,13 @@ MOVES = (('stone', 'Earth_Splitstone', None, 'quarter', 0, 1.), ('earth', 'Earth
          ('fire', 'Fire_Spin_Kick', None, 'quarter', 0, 1.), ('fire', 'Fire_Lightning_Draw', None, 'quarter', 0, 1.),
          ('fire', 'Fire_Jab_Left', None, 'quarter', 0, 1.), ('air', 'Air_Cyclone_Spin', None, 'quarter', 0, 1.), ('air', 'Air_Wind_Leap', 33, 'quarter', 0, 1.),
          ('air', 'Air_Gale_Push', None, 'quarter', 0, 1.), ('earth', 'Sprint_Loop', 8, 'quarter', 0, 1.))
+
+# fighter, view, line of writing, ((move, frames), ...): one row each
+ROWS = (('earth', 'side', 'Front flip', (('DoubleJump_FrontFlip', (1, 5, 8, 11, 14, 18, 22, 26, 29, 34)),)),
+        ('fire', 'side', 'Back flip', (('DoubleJump_BackFlip', (1, 5, 8, 11, 14, 18, 22, 25, 29, 34)),)),
+        ('water', 'front', 'Side flip left', (('DoubleJump_SideFlip_Left', (1, 6, 9, 12, 15, 19, 22, 25, 28, 34)),)),
+        ('air', 'front', 'Side flip right', (('DoubleJump_SideFlip_Right', (1, 5, 8, 11, 14, 18, 22, 25, 29, 34)),)),
+        ('stone', 'quarter', 'Ground pound', (('GroundPound_Drop', (1, 4, 6, 10, 18)), ('GroundPound_Impact', (4, 8, 12, 32, 43)))))
 
 
 def font(size):
@@ -66,8 +74,26 @@ def sheet(name, pictures, columns, words, quality=86):
     print(f'{os.path.relpath(path)}  {im.width}x{im.height}, {os.path.getsize(path) / 1000:.0f} kB')
 
 
+def strip(fighter, view, title, moves, cell=(190, 230), quality=2, zoom=.8):
+    """One row: moments of one move or of two that follow each other, each with its frame."""
+    m = json.load(open(os.path.join(HOME, 'animation-manifest.json')))
+    clips, out = {**m['clips'], **m['extra_clips']}, []
+    for clip, frames in moves:
+        c = clips[clip]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, 'x.png')
+            subprocess.run(['node', os.path.join(HERE, 'shoot.mjs'), '--out', path, '--fighter', f'{HOME}/fighters/{fighter}.glb', '--pack', os.path.join(HOME, c['file']), '--clip', clip, '--frames',
+                            ','.join(map(str, frames)), '--columns', str(len(frames)), '--views', view, '--cell', f'{cell[0]}x{cell[1]}', '--quality', str(quality), '--zoom', str(zoom), '--light', 'studio', '--plain'],
+                           check=True, capture_output=True)
+            im = Image.open(path).convert('RGB').crop((0, BAR, cell[0] * quality * len(frames), BAR + cell[1] * quality)).resize((cell[0] * len(frames), cell[1]), Image.LANCZOS)
+        marks = {x['frame']: x['name'] for x in c['fx'] if not x.get('cue')}
+        for i, f in enumerate(frames):
+            out.append((im.crop((i * cell[0], 0, (i + 1) * cell[0], cell[1])), (f'{title}, ' if not out else '') + f'{f}' + (f' {marks[f]}' if f in marks else '')))
+    return out
+
+
 def main():
-    only = sys.argv[1:] or ['fighters', 'moves']
+    only = sys.argv[1:] or ['fighters', 'moves', 'acrobatics']
     with ThreadPoolExecutor(2) as pool:
         if 'fighters' in only:
             idle = {'stone': 'Idle_Stone', 'earth': 'Idle_Earth', 'water': 'Idle_Water', 'fire': 'Idle_Fire', 'air': 'Idle_Air'}
@@ -76,6 +102,9 @@ def main():
         if 'moves' in only:
             got = list(pool.map(lambda m: shoot(*m[:4], (300, 300), *m[4:], fit=('--fit',)), MOVES))
             sheet('moves.jpg', [g[0] for g in got], 5, [g[1] for g in got])
+        if 'acrobatics' in only:
+            got = [g for row in pool.map(lambda r: strip(*r), ROWS) for g in row]
+            sheet('acrobatics.jpg', [g[0] for g in got], 10, [g[1] for g in got])
 
 
 if __name__ == '__main__':

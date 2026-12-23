@@ -160,6 +160,21 @@ class Solver(unittest.TestCase):
             self.assertLess(np.abs(np.median(v[:, 1]) - 1.4), .02)
         self.assertLess(checks.check(s)['slide'], 5)
 
+    def test_flips_turn_the_way_bodies_in_the_air_do(self):
+        """The middle of the body flies on a parabola, and the spin goes up and down only as the body closes and opens: its momentum stays the same."""
+        from moves.acrobatics import AXIS, turning
+        for name, axis, sign in (('DoubleJump_FrontFlip', 1, 1), ('DoubleJump_BackFlip', 1, -1), ('DoubleJump_SideFlip_Left', 2, 1), ('DoubleJump_SideFlip_Right', 2, -1)):
+            with self.subTest(clip=name):
+                s = clips.get(name)
+                rate, inertia = turning(s, AXIS[axis])
+                tuck = slice(10, 21)                              # small, and still well away from the floor
+                momentum = (rate * inertia * sign)[tuck]
+                self.assertGreater(momentum.min(), 0)
+                self.assertLess(np.ptp(momentum) / momentum.mean(), .20)
+                self.assertGreater(np.ptp(rate[tuck]) / np.abs(rate[tuck]).max(), .3, 'it turns like a wheel')
+                fall = np.diff(s.com[3:27, 2], 2) * rig.FPS ** 2
+                self.assertLess(np.abs(fall + 9.81).max(), 2.5)                # m/s2 between single frames: 3 mm
+
     def test_hands_stay_out_of_the_robe(self):
         """Hands that are asked to go into the belly, or into the small of the back, come to rest on the robe without a jump."""
         front = Clip('Fold', 48).k(16, handL=(.02, .20, -.22), handR=(-.02, .20, -.34)).k(32, handL=(.02, .20, -.32), handR=(-.02, .20, -.34))
