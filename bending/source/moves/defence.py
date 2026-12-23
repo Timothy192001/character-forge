@@ -1,6 +1,7 @@
 """Dodges, guards, hits, falls and recoveries: everything a fighter does when the other one has the initiative."""
 import numpy as np
 
+from motion.breathing import breathe
 from motion.chain import pose
 from motion.clip import Clip
 from motion.impact import Grounded
@@ -203,12 +204,13 @@ def held(name, frames, title, **stance):
 def guard_earth():
     """A wall: low over both feet, chin down behind crossed forearms, and a slow breath that only makes him heavier."""
     m = held('Guard_Earth', 91, 'Earth guard', feet=ROOTED, sink=.250, weight=.52, pelvis=(-12, 7, 0), chest=(-10, 17, 0), look=(0, 4, 1.42), nod=5, shrugL=7, shrugR=7,
-             handL=(-.05, .35, .12), handR=(.05, .29, .08), elbowL=30, elbowR=30, gripL='fist', gripR='fist',
+             handL=(-.05, .35, .12), handR=(.05, .29, .08), elbowL=27, elbowR=30, gripL='fist', gripR='fist',
              poseL=((-.66, .34, .67), (-.36, -.92, .11)), poseR=((-.66, .34, .67), (-.36, -.92, .11))).flow(drag=8, alive=.6)
     m.touch = True
-    m.wave('sink', .016, 2, .55).wave('chest', (0, 2.2, 0), 2, .50).wave('weight', .09, 1, .1).wave('pelvis', (2, 0, 1.2), 1, .05).wave('chest', (3, 0, -1.4), 1, .0)
+    breathe(m, 2, .85, .1, hands=.3)
+    m.wave('sink', .012, 2, .55).wave('weight', .12, 1, .1).wave('pelvis', (2, 0, 1.2), 1, .05).wave('chest', (3, 0, -1.4), 1, .0)
     for s, sg in (('L', 1), ('R', -1)):                           # the forearms push against each other, and give again
-        m.wave('hand' + s, (sg * .008, .012, .006), 2, .40).wave('shrug' + s, 3, 2, .45).wave('elbow' + s, 3, 2, .35)
+        m.wave('hand' + s, (sg * .008, .012, .006), 2, .40).wave('elbow' + s, 3, 2, .35)
     return m
 
 
@@ -217,7 +219,8 @@ def guard_water():
     m = held('Guard_Water', 97, 'Water guard', feet=POISED, sink=.185, weight=.22, pelvis=(-30, 3, 0), chest=(-34, 6, 0), look=(0, 5, 1.55), heelL=8,
              handL=(.19, .49, .10), handR=(-.06, .36, -.15), elbowL=36, elbowR=40, gripL='water', gripR='water',
              poseL=((-.16, .50, .85), (-.42, .84, -.34)), poseR=((.06, .86, .50), (-.30, .34, .89))).flow(drag=26, alive=.8)
-    m.wave('weight', .14, 1, .0).wave('pelvis', (6, 0, 1.6), 1, -.03).wave('chest', (11, 0, -2), 1, -.09).wave('sink', .016, 2, .12)
+    breathe(m, 1, 1.2, .1, hands=.6)
+    m.wave('weight', .16, 1, .0).wave('pelvis', (6, 0, 1.6), 1, -.03).wave('chest', (11, 0, -2), 1, -.09).wave('sink', .016, 2, .12)
     for s, sg, ph in (('L', 1, .0), ('R', -1, .5)):               # both palms on one slow circle, half a turn apart
         m.wave('hand' + s, (sg * .060, .016, 0), 1, ph - .12).wave('hand' + s, (0, .014, .052), 1, ph - .37).wave('elbow' + s, 7, 1, ph - .3)
     return m.wave('curlL', .07, 1, .55).wave('curlR', .07, 1, .05)
@@ -231,16 +234,18 @@ def guard_fire():
     m.touch = True
     hop = lambda u: np.abs(np.sin(np.pi * u)) ** 1.4 - .45        # quick at the ground, a little hang at the top
     m.k(1, heelL=8, heelR=22).wave('heelL', 7, 5, -.02, hop).wave('heelR', 8, 5, .0, hop).wave('sink', -.022, 5, .0, hop)
-    m.wave('weight', .15, 1, .05).wave('pelvis', (5, 0, 2.2), 1, .0).wave('chest', (9, 0, 5.5), 1, -.05).wave('chest', (0, 1.6, 0), 2, .3)
+    breathe(m, 2, .9, .15, hands=.3)
+    m.wave('weight', .20, 1, .05).wave('pelvis', (5, 0, 2.2), 1, .0).wave('chest', (9, 0, 5.5), 1, -.05).wave('chest', (0, 1.6, 0), 2, .3)
     return m.wave('handL', (.004, .010, .012), 5, -.20, hop).wave('handR', (.004, .010, .010), 5, -.26, hop).wave('elbowL', 3, 1, .2).wave('elbowR', 3, 1, .7)
 
 
 def guard_air():
     """Turned side on and tall, there is hardly anything to hit: the front palm floats far out, the rear one circles behind it."""
     m = held('Guard_Air', 91, 'Air guard', sink=.060, weight=.34, pelvis=(-40, -1, -1), chest=(-62, -4, -4), look=(0, 6, 1.66), nod=-1, heelL=22, heelR=8,
-             handL=(.11, .50, .13), handR=(-.02, .37, -.06), elbowL=42, elbowR=50, gripL='balance', gripR='balance',
+             handL=(.11, .50, .13), handR=(-.02, .37, -.06), elbowL=34, elbowR=50, gripL='balance', gripR='balance',
              poseL=((-.20, .42, .89), (-.62, .74, -.24)), poseR=((.10, .62, .78), (-.52, .70, -.48))).flow(drag=24, alive=.9)
-    m.wave('chest', (9, 0, 2.6), 1, -.05).wave('pelvis', (4, 0, -1.2), 1, .05).wave('weight', .08, 1, .2).wave('sink', .010, 2, .1).wave('heelL', 6, 1, .3)
+    breathe(m, 1, .8, .1, hands=.6)
+    m.wave('chest', (9, 0, 2.6), 1, -.05).wave('pelvis', (4, 0, -1.2), 1, .05).wave('weight', .10, 1, .2).wave('sink', .010, 2, .1).wave('heelL', 6, 1, .3)
     for s, sg, ph in (('L', 1, .0), ('R', -1, .45)):              # a spiral that never quite closes
         m.wave('hand' + s, (.045, 0, 0), 1, ph - .05).wave('hand' + s, (0, .020, .048), 1, ph - .30).wave('elbow' + s, 8, 1, ph + .1)
     return m.wave('curlL', .06, 1, .1).wave('curlR', .06, 1, .6)
@@ -279,7 +284,7 @@ def parry_water():
         poseL=((-.30, .55, .78), (-.75, .55, -.20)), poseR=((.15, .85, .45), (-.20, .30, .92)))
     m.k(15, weight=.45, sink=.17, pelvis=(-44, 4, -2), chest=(-52, 7, -4), handL=(.12, .50, -.04), handR=(-.14, .38, -.16), heelL=0,
         poseL=((-.45, .80, .35), (-.55, .20, -.80)), poseR=((.20, .95, .10), (-.10, .10, .98)))
-    m.k(20.5, weight=.12, sink=.25, pelvis=(-56, 5, -3), chest=(-88, 10, -6), look=(-.3, 4, 1.5), handL=(.05, .43, -.30), handR=(-.38, .24, -.34), elbowL=50, elbowR=30, heelL=0,
+    m.k(19, pelvis=(-58, 5, -3)).k(20.5, weight=.12, sink=.25, chest=(-88, 10, -6), look=(-.3, 4, 1.5), handL=(.05, .43, -.30), handR=(-.38, .24, -.34), elbowL=50, elbowR=30, heelL=0,
         poseL=((-.55, .75, -.35), (-.35, .15, -.92)), poseR=((.35, .80, -.45), (-.15, .30, .90)))
     m.k(25, weight=.25, sink=.21, pelvis=(-54, 4, -2), chest=(-82, 6, -4), handL=(.12, .33, -.30), handR=(-.46, .16, -.16), elbowR=50, poseL='press', poseR=((.55, .75, .30), (-.30, .10, .95)))
     m.k(30, weight=.42, sink=.165, pelvis=(-30, 3, 0), chest=(-46, 6, -1), look=(0, 4, 1.62), handL=(.26, .34, -.22), handR=(-.34, .30, .06), elbowR=56,
@@ -298,8 +303,9 @@ def parry_fire():
     m.k(1, tip_chest=(0, 0), tip_pelvis=(0, 0))
     m.k(4, weight=.30, sink=.13, pelvis=(-28, 8, 0), chest=(-40, 24, 0), handL=(.02, .30, -.26), handR=(-.02, .24, -.22), gripL='fist', gripR='fist', poseL='fist', poseR='fist',
         elbowL=30, elbowR=30, nod=5)
-    m.k(8, weight=.60, sink=.17, pelvis=(-8, -1, 0), chest=(-4, -7, 0), handL=(.39, .32, .10), handR=(-.39, .31, .11), elbowL=20, elbowR=20, poseL=snap, poseR=snap, nod=0)
-    m.stop(8, 'handL', 'handR').jolt(8, 1.).k(10, tip_chest=(0, 0), tip_pelvis=(0, 0))
+    m.k(6.6, pelvis=(-4, 2, 0))                                   # the hips open first and throw the arms apart
+    m.k(8, weight=.60, sink=.17, pelvis=(-6, 0, 0), chest=(0, -5, 0), handL=(.39, .32, .10), handR=(-.39, .31, .11), elbowL=20, elbowR=20, poseL=snap, poseR=snap, nod=0)
+    m.stop(8, 'handL', 'handR').jolt(8, 1.2).k(9.8, chest=(2, -3, 0), sink=.19, handL=(.415, .30, .08), handR=(-.415, .29, .09)).k(10, tip_chest=(0, 0), tip_pelvis=(0, 0))
     m.k(12, weight=.22, sink=.21, pelvis=(-26, 5, 0), chest=(-38, 8, 0), handL=(.32, .30, .02), handR=(-.32, .28, .04), tip_chest=(0, -4))
     m.k(17, weight=.85, sink=.23, heelR=34, pelvis=(-50, 6, 0), chest=(-78, 10, 0), tip_chest=(0, 28), tip_pelvis=(0, 14), handL=(.10, .24, -.04), handR=(-.22, .22, -.02),
         elbowL=36, elbowR=30, shrugL=12, poseL='fist', poseR='fist', look=(0, 4, 1.5))
@@ -316,11 +322,11 @@ def parry_air():
     m = Clip('Parry_Air', 34, 'Spiral parry').flow(drag=26, alive=1.)
     m.pivot('L', 4, 11, -38).pivot('L', 19, 28, 0).pivot('R', 4, 11, -62).pivot('R', 19, 28, -34)
     m.k(3.5, weight=.55, sink=.03, chest=(-20, 4, 0), pelvis=(-14, 2, 0), handL=(.44, .34, .02), handR=(-.16, .30, -.24), gripL='water', gripR='water')
-    m.k(9, weight=.42, sink=.05, heelL=14, heelR=10, pelvis=(-54, 0, 0), chest=(-68, -6, -4), handL=(.20, .44, .16), handR=(-.12, .30, -.20), elbowL=56, elbowR=30,
+    m.k(7.6, pelvis=(-56, 1, 0)).k(9, weight=.42, sink=.075, heelL=14, heelR=10, chest=(-68, -3, -4), handL=(.18, .46, .07), handR=(-.12, .30, -.20), elbowL=56, elbowR=30,
         poseL=((-.20, .45, .88), (-.92, .30, -.10)), poseR='scoop', look=(0, 4, 1.66))
-    m.k(13.5, weight=.36, sink=.07, pelvis=(-66, -1, -2), chest=(-92, -8, -7), handL=(-.06, .40, .10), handR=(-.04, .46, .02), elbowL=60, elbowR=48,
+    m.k(12, pelvis=(-68, 0, -2)).k(13.5, weight=.32, sink=.095, chest=(-94, -4, -7), handL=(-.04, .41, .02), handR=(-.04, .46, .0), elbowL=50, elbowR=48,
         poseL=((-.60, .55, .55), (-.60, -.10, -.80)), poseR=((.20, .60, .78), (-.40, .85, -.20)))
-    m.k(18, weight=.36, sink=.06, pelvis=(-60, 0, -2), chest=(-84, -5, -5), handL=(.0, .30, -.22), handR=(-.22, .44, .24), elbowL=40, elbowR=66,
+    m.k(18, weight=.36, sink=.08, pelvis=(-60, 0, -2), chest=(-84, -2, -5), handL=(.02, .31, -.24), handR=(-.20, .46, .11), elbowL=40, elbowR=54,
         poseL='down', poseR=((.25, .50, .83), (-.10, .97, -.10)))
     m.k(23, weight=.46, sink=.04, heelL=8, heelR=6, pelvis=(-36, 1, 0), chest=(-50, 2, -2), handL=(.24, .32, -.30), handR=(-.44, .34, .06), elbowL=30, elbowR=58,
         poseL='scoop', poseR=((.65, .55, .50), (.0, .75, -.60)))

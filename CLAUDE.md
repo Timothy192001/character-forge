@@ -161,6 +161,9 @@ design choices. Read `README.md` for the user-facing picture.
 - **Weight and impact (2026-12-23):** `source/motion/impact.py` (`Grounded`: `impact`, `heave`) is used by `earth()`, `water()`, `Parry_Earth` and `Parry_Water` only, so that Fire, Air
   and the shared clips do not change when it is edited. `source/qa/blows.py --old <folder>` measures order, load, hold and slip of every blow. Builds are deterministic:
   after a change to one element, `cmp` the other packs with the old ones. `extras.glb` holds clips of all elements: on a merge conflict rebuild it, do not pick a side.
+- **Carriage (2026-12-23):** idles and held guards breathe through `source/motion/breathing.py` (`breathe`, `settle`); walk, jog and sprint keep the head on its target with `steady()`
+  in `moves/locomotion.py`. `source/qa/bodywork.py --old <folder>` measures lean, counter-swing, gaze, breath, take-off and landing; `test_motion.py` (`Carriage`) holds the limits.
+  Do not change `Jump_Apex` or the height of `Jump_Start` in passing: the flips start from there (`cmp` `acrobatics.glb`).
 - **Fighters:** `source/fighters/recipes.json` + `build_fighters.py [names]`: MakeHuman body carried onto the rig, own skin / hair / eyes,
   garments cut and draped by a small cloth solver (`garments_cloth.c`, compiled on first use). Limits: 45,000 triangles, 10 materials, 8 MB.
   It sews anew only when the recipe or the body changed: after editing `garments*.py` run `garments_sew.py [names]` first.
