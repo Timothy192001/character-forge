@@ -191,6 +191,11 @@ design choices. Read `README.md` for the user-facing picture.
   Checks know geared fighters as `fire_samurai+forged+cape` (`delivered.SETS`: every item in at least one set; only the gear is measured there).
   Tight spots: the elbow end of forged gauntlets presses on the ribs when arms cross (starts late, narrow above); pauldrons over robes stop behind the ridge of the shoulder
   (`Land_Roll` rolls over it) and need four plates to follow a raised arm; the cape needs room over a robe's skirt. The game's folder reader gets none of this yet.
+- **Realistic look (2026-12-23):** `runtime/src/realism.ts` (materials by name through `surfaceOf`, own shader parts in `onBeforeCompile`) and `runtime/src/studio.ts`
+  (`CharacterLights`: key, fill, two rims, soft-box surroundings) work while drawing; no GLB changes. `loadCharacter` applies the materials itself (`{ plain: true }` leaves them
+  out); the bending viewer uses `RealisticLook` (`refresh()` after `wear()`, `update(dt)` for the ripple). The viewer therefore needs `runtime/`. A new material name must fit
+  `surfaceOf` or it stays plain. `Material.clone()` drops the shader parts: clone first, then `realisticMaterial`. The ripple only moves cloth outward (at most 14 mm, cloth
+  bones only), so nothing below can come through. Compare with `shoot.mjs --look`; tests: `runtime/test/realism.test.ts`.
 - **Never commit** V68's own file (private, both repositories are public). Fighters here are made only from CC0 parts (`bending/CREDITS.md`).
 
 ## Roadmap

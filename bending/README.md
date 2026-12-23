@@ -96,6 +96,30 @@ It works at any time, in the middle of a move too. Gauntlets take the place of t
 comes off. Each fighter has one file with everything, `gear/fire_gear.glb` and so on. It is loaded once, when it is first needed. Gear costs triangles on
 top of the outfit: up to 6,500 an item, so a fighter in full gear can come to about 60,000.
 
+## The realistic look
+
+![Before on top, with the realistic look below](pictures/realistic_look.jpg)
+
+The viewer, the editor and the playground draw every character with real surfaces and studio light:
+
+- **Skin:** fine pores, uneven shine, and a soft, warm edge between light and shade. The skin tone stays as it is in the file.
+- **Eyes:** wet and clear, with the lamps mirrored in them.
+- **Cloth, leather, metal:** threads with a soft glow along the edges, waxed grain, brushed and hammered highlights.
+- **Light:** a key light, a fill and two rim lights, which go around with the camera so that the outline can be seen from every side.
+- **Loose cloth** (robes, sash ends, hoods, capes) ripples while the fighter moves, on top of the swing that is part of each move, and calms down when he stops.
+
+All of it happens while drawing: the `.glb` files and the moves are unchanged. **The game does not show it yet.** For that, copy `runtime/src/realism.ts` and
+`runtime/src/studio.ts` to it as well:
+
+```ts
+const look = new RealisticLook(fighter.root)                          // once, after spawn
+await fighter.wear('cape'); look.refresh()                            // after a change of gear
+fighter.update(dt); look.update(dt)                                   // every frame
+
+const lights = new CharacterLights(renderer, scene, { place: 'outdoor' })   // or 'studio'; optional
+lights.follow(fighter.root.position, camera)                          // every frame
+```
+
 ## Put it into Elemental Bastions
 
 Double-click **Copy Bending Library to the Game.command** in the main folder. It finds the game's folder next to this one or

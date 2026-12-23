@@ -4,12 +4,13 @@
 //        [--frames 1,8,20 | --count 12 | --every 4] [--views quarter,side] [--cell 300x400] [--columns 6]
 //        [--gear forged,menpo,cape]                       (put on over the fighter's outfit, see bending/gear/)
 //        [--trail hand_l,hand_r] [--clay] [--light studio|outdoor|room] [--fixed] [--zoom 1.2] [--turn 30] [--bones] [--quality 2] [--plain] [--fit]
+//        [--look]                                         (the realistic look and the studio light of the viewer, from runtime/src/)
 //
 // Frames count from 1. Each row of the sheet is one view. Views: front, quarter, quarter2, side, side2, back, top, low, face, face34,
 // profile, hands, hand_l, hand_r, palm_l, palm_r, bust, feet. The camera follows the fighter's travel unless --fixed is given. Grid lines are 0.5 m apart.
 import { createServer } from 'node:http'
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
+import { createRequire, stripTypeScriptTypes } from 'node:module'
 import { dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -20,7 +21,7 @@ for (let i = 2; i < process.argv.length; i++) {
   if (v === undefined || v.startsWith('--')) arg[k] = true
   else (arg[k] = v), i++
 }
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png', '.jpg': 'image/jpeg' }
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.ts': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png', '.jpg': 'image/jpeg' }
 const files = new Map() // short address -> file on disk, so that files outside the project work too
 const give = (p) => {
   const full = resolve(p)
@@ -42,7 +43,7 @@ const config = {
   frames: arg.frames ? String(arg.frames).split(',').map(Number) : null, count: +(arg.count ?? 8), every: arg.every ? +arg.every : null,
   views: String(arg.views ?? 'quarter,side').split(','), cell: String(arg.cell ?? '300x400').split('x').map(Number), columns: arg.columns ? +arg.columns : null,
   trail: arg.trail ? String(arg.trail).split(',') : [], clay: !!arg.clay, fixed: !!arg.fixed, zoom: +(arg.zoom ?? 1), bones: !!arg.bones, turn: +(arg.turn ?? 0),
-  quality: +(arg.quality ?? 1), light, hide: arg.hide ? String(arg.hide).split(',') : [], only: arg.only ? String(arg.only).split(',') : [], wire: !!arg.wire, plain: !!arg.plain, fit: !!arg.fit, exposure: +(arg.exposure ?? 1),
+  quality: +(arg.quality ?? 1), light, hide: arg.hide ? String(arg.hide).split(',') : [], only: arg.only ? String(arg.only).split(',') : [], wire: !!arg.wire, plain: !!arg.plain, look: !!arg.look, fit: !!arg.fit, exposure: +(arg.exposure ?? 1),
 }
 if (arg.gear) { // whose it is and what he wears: from the name of the file
   const [who, outfit = 'robe'] = fighter.split('/').pop().replace('.glb', '').split('_')
@@ -57,7 +58,7 @@ const server = createServer((q, r) => {
   if (!p && url.startsWith('/root/')) p = join(ROOT, url.slice(6))
   if (!p || !existsSync(p) || !statSync(p).isFile()) return (r.statusCode = 404), r.end()
   r.setHeader('content-type', TYPES[extname(p)] ?? 'application/octet-stream')
-  r.end(readFileSync(p))
+  r.end(p.endsWith('.ts') ? stripTypeScriptTypes(readFileSync(p, 'utf8')) : readFileSync(p))
 })
 await new Promise((ok) => server.listen(0, '127.0.0.1', ok))
 const require = createRequire(import.meta.url)
