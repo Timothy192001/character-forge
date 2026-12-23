@@ -179,6 +179,25 @@ class Solver(unittest.TestCase):
                 fall = np.diff(s.com[3:27, 2], 2) * rig.FPS ** 2
                 self.assertLess(np.abs(fall + 9.81).max(), 2.5)                # m/s2 between single frames: 3 mm
 
+    def test_flips_are_bodies_and_not_boards(self):
+        """Soft knees that never lock or snap, one leg ahead of the other, a back that bends both ways, hips before chest, and knees that take the landing."""
+        from motion.vec import back
+        from qa.strikes import bend
+        for name, side, land in (('DoubleJump_FrontFlip', False, 29), ('DoubleJump_BackFlip', False, 29), ('DoubleJump_SideFlip_Left', True, 28), ('DoubleJump_SideFlip_Right', True, 29)):
+            with self.subTest(clip=name):
+                s = clips.get(name)
+                knee = np.array([bend(s.P, f'thigh_{k}', f'calf_{k}', f'foot_{k}') for k in 'lr'])
+                air = knee[:, :land - 1]
+                self.assertGreater(air.min(), 20, 'a locked knee')                      # degrees
+                self.assertLess(air[:, 5:].max(), 102, 'a cramped ball')
+                self.assertLess(np.abs(np.diff(air[:, 5:], axis=1)).max(), 21, 'a knee snaps')     # from one frame to the next, up to the floor
+                self.assertGreater(np.abs(air[0] - air[1])[7:22].max(), 15, 'both legs do the same')
+                self.assertGreater(knee[:, land:land + 7].max(), 105, 'a stiff landing')
+                R = back(s.D['pelvis']) @ s.D['spine_03']
+                spine = np.degrees(np.arcsin(np.clip(R[:, 0, 2] if side else -R[:, 1, 2], -1, 1)))[2:land]
+                self.assertGreater(np.ptp(spine), 45, 'a stiff back')
+                self.assertGreater(min(spine.max(), -spine.min()), 12, 'the back only bends one way')
+
     def test_hands_stay_out_of_the_robe(self):
         """Hands that are asked to go into the belly, or into the small of the back, come to rest on the robe without a jump."""
         front = Clip('Fold', 48).k(16, handL=(.02, .20, -.22), handR=(-.02, .20, -.34)).k(32, handL=(.02, .20, -.32), handR=(-.02, .20, -.34))

@@ -48,6 +48,8 @@ class Clip(Move):
     grounded = True                                               # the body only goes where the soles can push it
     quiet = ()                                                    # spans (first, last frame) without any of that
     life = .6                                                     # wind-up, follow-through, breath and balance of its own accord (alive.py)
+    soft_knees = 0.                                               # degrees that always stay in the knee of a leg off the ground (flips)
+    billows = False                                               # the skirt swings free of the legs also upside down (drape.py)
     auto_root = True                                              # the root follows the hips' travel by itself
 
     def __init__(self, name, frames, title='', start=None, loop=False, flow=True):

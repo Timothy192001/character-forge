@@ -167,7 +167,7 @@ design choices. Read `README.md` for the user-facing picture.
   Air alone has `collar_turns` (recipe: the undershirt's collar turns with the raised hood) and an entry in `settle.MORE` (room at thighs and armholes).
 - **Double jump (2026-12-23):** `source/moves/acrobatics.py` -> `packs/acrobatics.glb` (`catalog.ACROBATICS`; packs beside the 100 are in `catalog.BESIDE`). Flips start from
   `Jump_Apex@1`; `whirling()` solves a flip several times and spreads the turn so that angular momentum stays the same (key only the body's shape and
-  the first `tumble` and the one 5 frames after `land`; Tim wants the flips wide and fluid, no tight ball: `test_motion.py` checks both). `GroundPound_Drop` starts at `DoubleJump_FrontFlip@14`, `GroundPound_Impact` at the end of the drop (`LOW` = its root height there).
+  the first `tumble` and the one 5 frames after `land`; Tim wants the flips wide and fluid, no tight ball, with leaning backs and slightly bent knees that never lock: `test_motion.py` checks all of it; `soft_knees` / `billows` are set in `aloft()` only, so other clips stay byte-identical). `GroundPound_Drop` starts at `DoubleJump_FrontFlip@14`, `GroundPound_Impact` at the end of the drop (`LOW` = its root height there).
 - **After changing bodies or clothes, in this order:** `source/envelope.py bending/fighters/*.glb` (outer shape the arms keep clear of),
   `source/clips.py build`, `source/fighters/settle.py` (gives covered trousers a `...Lining` of the
   coat's cloth, plays all clips, sets inner cloth back where it comes out; start it from freshly built fighters), `source/game_file.py`,
