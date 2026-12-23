@@ -49,6 +49,10 @@ the first and last frame. The big wind-up is still yours to key: go the other wa
 chest and hand one after the other (2 frames apart).
 Robe, sleeves and hood follow on their own (`motion/drape.py`, 13 cloth bones, worked out from the finished motion): nothing to key.
 
+Stances that are held (loops) get their breath from `breathe(m, breaths, deep)` and a slow change of legs from `settle(m)` (`motion/breathing.py`). A gait keeps its head
+on the target with `steady(m, turn, phase, nod, bob)` (`moves/locomotion.py`): give it the turn and the phase of the chest. Numbers for both, for the take-off and for the
+landing: `python3 bending/source/qa/bodywork.py --old <folder>`.
+
 ## Weight and impact (Earth, Stone, Water, Ice)
 
 `earth()` and `water()` return a `Grounded` clip (`motion/impact.py`). It has all of the above and two more:

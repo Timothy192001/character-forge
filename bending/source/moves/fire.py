@@ -33,17 +33,17 @@ def arm(side, chest, to=(0, 1, 0), palm=FLAT, reach=.56, point=None, **more):
 def jab_left():
     """The rear leg shoves the body in, the lead shoulder goes through, and fist and foot arrive together."""
     m, T = Striker('Fire_Jab_Left', 26, 'Lead jab').flow(drag=14, alive=.8), .42
-    load, hit = (-4, 5, 5), (-70, 4, -7)
+    load, hit = (0, 6, 5), (-72, 9, -7)
     m.k(1, aim=(0, -.05, 0)).k(3, aim=(0, -.05, 400)).k(6, aim=(.01, .02, 800)).k(10, aim=(.03, .23, 1600)).k(13, aim=(.04, .35, 1200)).k(17, aim=(.01, .37, 0))
-    m.k(3.6, weight=.35, sink=.08, pelvis=(-4, 3, 0), chest=load, handL=(.21, .23, .02), handR=(-.12, .24, .03), elbowL=16, elbowR=20,
+    m.k(3.6, weight=.32, sink=.085, pelvis=(2, 4, 0), chest=load, handL=(.21, .23, .02), handR=(-.12, .24, .03), elbowL=16, elbowR=20,
         gripL='fist', gripR='fist', poseL='fist', poseR='fist')
     m.step('L', 3, 9, m.home('L', (0, T)), lift=.05, heel=-12)
-    m.k(7.6, pelvis=(-46, -2, 0), heelR=14)
-    m.k(9, weight=.70, sink=.085, chest=hit, handR=(-.10, .22, .05), elbowR=14, **arm('L', hit, (0, 1, .08), elbow=62))
-    m.stop(9, 'handL', 'chest').jolt(10, .45)
+    m.k(7.6, pelvis=(-50, 2, 0), heelR=18)                        # the hips are through before the fist is
+    m.k(9.4, weight=.70, sink=.085, chest=hit, handR=(-.10, .22, .05), elbowR=14, **arm('L', hit, (0, 1, .08), elbow=62))
+    m.stop(9.4, 'handL', 'chest').jolt(10, .55)
     cover(m, 'L', 4, 9.4, 15)
     m.life = .9
-    m.k(11.4, weight=.74, sink=.105, pelvis=(-46, -1, 0), chest=(-67, 5, -6), heelR=24, **arm('L', (-67, 5, -6), (0, 1, .06), elbow=62))
+    m.k(11.6, weight=.76, sink=.110, pelvis=(-49, 3, 0), chest=(-70, 11, -6), heelR=28, **arm('L', (-70, 11, -6), (0, 1, .06), elbow=62))
     m.k(15, weight=.60, sink=.09, pelvis=(-24, 4, 0), chest=(-26, 8, 0), handL=(.30, .28, .0), poseL='fist', elbowL=30)
     m.step('R', 13, 19, m.home('R', (0, T)), lift=.05, heel=14)
     m.k(20, weight=.45, sink=.05, gripL='soft', gripR='soft', poseL='guard', poseR='guard_rear', heelR=0)
@@ -55,18 +55,18 @@ def jab_left():
 def jab_right():
     """The cross: the lead hand measures, the back heel turns out, and hip, shoulder and fist go all the way through."""
     m, T = Striker('Fire_Jab_Right', 28, 'Cross').flow(drag=14, alive=.8), .34
-    load, hit = (-58, 6, -4), (64, 9, 7)
+    load, hit = (-60, 7, -4), (65, 14, 7)
     m.k(1, aim=(0, -.05, 0)).k(4, aim=(-.02, -.07, 400)).k(7, aim=(.01, .01, 800)).k(11, aim=(.05, .23, 1600)).k(14, aim=(.06, .30, 1200)).k(18, aim=(.02, .29, 0))
-    m.k(4.6, weight=.25, sink=.085, pelvis=(-40, 3, 0), chest=load, handL=(.40, .36, .02), handR=(-.15, .20, -.02), elbowL=40, elbowR=30,
+    m.k(4.6, weight=.25, sink=.085, pelvis=(-42, 4, 0), chest=load, handL=(.40, .36, .02), handR=(-.15, .20, -.02), elbowL=40, elbowR=30,
         gripL='fist', gripR='fist', poseL='fist', poseR='fist')
     m.step('L', 3, 9, m.home('L', (0, T)), lift=.045, heel=-12)
     m.pivot('R', 5, 10, 22)
-    m.k(8.6, pelvis=(39, 0, 0), heelR=30)
-    m.k(10, weight=.78, sink=.115, chest=hit, handL=(.11, .20, .07), elbowL=12, **arm('R', hit, (.02, 1, .08), elbow=62))
-    m.stop(10, 'handR', 'chest').jolt(11, .6)
+    m.k(8.6, pelvis=(43, 4, 0), heelR=34)
+    m.k(10.4, weight=.78, sink=.115, chest=hit, handL=(.11, .20, .07), elbowL=12, **arm('R', hit, (.02, 1, .08), elbow=62))
+    m.stop(10.4, 'handR', 'chest').jolt(11, .7)
     cover(m, 'R', 5, 10.4, 16.5)
     m.life = .9
-    m.k(12.4, weight=.80, sink=.125, pelvis=(39, 1, 0), chest=(62, 10, 7), heelR=36, **arm('R', (62, 10, 7), (.02, 1, .06), elbow=62))
+    m.k(12.6, weight=.82, sink=.13, pelvis=(43, 5, 0), chest=(67, 16, 7), heelR=42, **arm('R', (67, 16, 7), (.02, 1, .06), elbow=62))
     m.k(16.4, weight=.62, sink=.09, pelvis=(8, 4, 0), chest=(6, 9, 0), handR=(-.18, .27, .0), poseR='fist', elbowR=34)
     m.step('R', 14, 21, m.home('R', (0, T)), lift=.05, heel=12)
     m.k(22, weight=.45, sink=.05, gripL='soft', gripR='soft', poseL='guard', poseR='guard_rear', heelR=0)
@@ -373,7 +373,7 @@ def roundhouse_kick():
         gripL='fist', gripR='fist', poseL='fist', poseR='fist')
     m.k(10.5, weight=.92, sink=.15, pelvis=(4, 8, 0), tip_pelvis=(0, 0), chest=(-22, 14, 0), tip_chest=(0, 0), handL=(.26, .36, .06), handR=(-.32, .20, .02), heelR=46, heelL=0)
     m.k(14, sink=.08, heelL=10, chest=(36, 6, 0), tip_chest=(0, -14), handL=(.16, .30, .06), handR=(-.42, .24, -.10),
-        **leg('R', (52, 0, 0), (-.62, .30, .06), FOLDED, (0, -14), bow=(.25, 1, .3), flex=34))
+        **leg('R', (60, 0, 0), (-.62, .30, .06), FOLDED, (0, -14), bow=(.25, 1, .3), flex=34))         # the hip is round before the knee opens
     m.k(17, sink=.02, heelL=16, chest=(66, 0, 0), tip_chest=(0, -44), handL=(.15, .27, .05), handR=(-.46, -.18, -.30), elbowR=50,
         **leg('R', (100, 0, 0), (-.04, 1, .50), STRAIGHT, (0, -34), flex=48))
     m.k(19.5, heelL=14, chest=(92, 2, 0), tip_chest=(0, -40), handR=(-.40, -.24, -.34),

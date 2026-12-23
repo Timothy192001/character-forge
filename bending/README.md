@@ -29,6 +29,10 @@ The twelve further moves of Air, four frames of each:
 
 ![Air: kicks, blades, wind tunnel, shield, updraft, glider, counter, hurricane](pictures/air_moves.jpg)
 
+Walking, running, jumping, landing, the two basic punches and the parries were reworked for weight on 23 December 2026:
+
+![Walk, sprint, take-off, landing, cross and air parry, before and after](pictures/locomotion.jpg)
+
 ## Battlegear: the outfits without robes
 
 ![Battlegear for Earth and Stone, Water, Fire and Air](pictures/battlegear.jpg)
@@ -248,6 +252,8 @@ Needs Python 3 with numpy and Pillow, a C compiler for the cloth, and Node (`npm
   moves have their new weight, but the cloth goes stiffly with the body as before.
 - **How lively a move is** can be measured: `python3 bending/source/qa/lifelike.py` prints wind-up, twist between hips and
   shoulders, travel of the weight and stillness; with `--old <folder>` it compares two versions.
+- **How the body carries itself** can be measured as well: `python3 bending/source/qa/bodywork.py` prints lean, turn of hips and shoulders, arm swing and
+  steadiness of the head for the walks and runs, breath and shift of weight for the stances, and dip, knees and trunk for the jump and the landing.
 - **How hard a move lands** can be measured too: `python3 bending/source/qa/blows.py` prints for every Earth, Stone, Water and Ice blow whether
   the power runs from the hips to the hand, how long the hand stands in the target, and how much the standing foot slips.
 - In Blender (File > Import > glTF) a fighter stands upright on Z and looks along −Y, like V68. Each move arrives as an action
