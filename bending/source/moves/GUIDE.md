@@ -33,7 +33,7 @@ A control only moves between its own keys, so key what matters and leave the res
 | `gripL/R` | finger shape: soft water scoop ball splay claw spear fist strain burst balance | soft |
 | `heelL/R` | lift the heel of a standing foot (degrees; below 0 = toes up, on the heel) | 0 |
 | `tumble` | (yaw, pitch, roll) turns the WHOLE body about its middle: flips, rolls, lying (-88 = on the back, 88 = on the belly) | 0 |
-| `legL/R`, `kneeL/R`, `flexL/R`, `toeL/R` | a free leg: ankle seen from its hip joint (outward, fwd, up) in the pelvis' axes; leg length is .92, so (.02,0,-.90) hangs straight. knee: 0 = natural, + opens outward. flex: + = toes pointed (15 relaxed, 50 pointed, -15 pulled up) | |
+| `legL/R`, `kneeL/R`, `flexL/R`, `toeL/R` | a free leg: ankle seen from its hip joint (outward, fwd, up) in the pelvis' axes; a leg is .968 long: .955 is a straight kick, .92 still a knee bent by 36 degrees (`motion/strike.py`: `long`, `STRAIGHT`), and (.02,0,-.90) hangs loose. knee: 0 = natural, + opens outward. flex: + = toes pointed (15 relaxed, 50 pointed, -15 pulled up) | |
 | `hips` | (lat, fwd, up) of the pelvis while something carries it (`float`) or it lies (`lie`: only lat, fwd) | |
 | `shrugL/R` | extra lift of a shoulder in degrees | 0 |
 | `aim` | (lat, fwd, pull): where the middle of the body should be, for dashes that are quicker than shifting weight. pull 0 = off, 300 to 800 = firm. Key it off again | off |
@@ -81,6 +81,8 @@ retime and add keys. Platform clips (a slab, a column): set `m.platform = True` 
 to the platform and `root` = (lat, fwd, up, yaw, pitch, roll) moves the platform.
 
 Flips with a natural spin: key only the shape of the body, and let `whirling` in `moves/acrobatics.py` work out how fast it turns.
+The flips are meant to be wide: long legs, open arms. The turn is wound up over the first frames and runs out through the landing.
+Kicks, punches and jumps in numbers (knee at the blow, hip lead, speed, landing), against an older build: `python3 bending/source/qa/strikes.py --old <folder>`.
 
 ## Start and end
 - `m.guard(last, travel=.3, side=0, turn=0)`: back in the shared guard. All one-shot clips start and end in it unless your list says

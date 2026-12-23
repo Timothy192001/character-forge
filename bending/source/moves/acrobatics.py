@@ -13,6 +13,7 @@ import clips
 import rig
 from motion import chain
 from motion.clip import Clip
+from motion.strike import Striker
 from motion.solve import solve
 from motion.solver import P0
 from motion.vec import X, Y, dot
@@ -30,7 +31,7 @@ OPEN = dict(poseL='balance', poseR='balance', gripL='balance', gripR='balance')
 # ------------------------------------------------------------------------------------------------------------ in the air
 def aloft(name, frames, title, land, side=0., fwd=0.):
     """A clip that takes over from Jump_Apex, is thrown up once more and touches the ground on frame `land`, (side, fwd) metres away."""
-    m = Clip(name, frames, title, start=chain.pose('Jump_Apex', 1))
+    m = Striker(name, frames, title, start=chain.pose('Jump_Apex', 1))
     t = (land - 1) / FPS
     m.starts, m.still, m.blend = ('Jump_Apex', 1), [False, True], .08
     m.root_seat = (chain.seat('Jump_Apex', 1), None)
@@ -55,14 +56,19 @@ def turning(s, axis):
     return momentum / inertia, inertia
 
 
-def whirling(m, which, begin, end, rounds=3):
-    """Solve a clip whose `tumble` (1 = pitch, 2 = roll) is only keyed up to frame `begin` and from frame `end` on. In between it turns with one and
-    the same momentum, fast while the body is small."""
+def whirling(m, which, begin, land, rounds=3, stop=5):
+    """Solve a clip whose `tumble` (1 = pitch, 2 = roll) is only keyed on frame `begin` and from frame `land + stop` on. In between it turns with one
+    and the same momentum, fast while the body is small. Nothing starts or stops like a switch: arms and legs wind the turn up over the first frames,
+    and it is not over when the feet touch but runs out through the bending knees."""
+    end = land + stop
     first, last = (float(m.keys['tumble'][f][which]) for f in (begin, end))
     sign = np.sign(last - first)
     f = np.arange(begin, end + 1)
+    ease = lambda u: (lambda u: u * u * (3 - 2 * u))(np.clip(u, 0, 1))
+    share = ease((f - begin) / 7.) * ease((end - f) / (stop + 2.))  # of the momentum: what is there already, what the floor has not taken yet
+    free = ease((f - begin - 2) / 8.) * ease((land - 1 - f) / 8.)   # where limbs that swing may speed the body up or slow it down: not at either end
     keep = {k: v.copy() for k, v in m.keys['tumble'].items()}
-    angle = first + (last - first) * (f - begin) / (end - begin)
+    angle = first + (last - first) * ease((f - begin) / (end - begin))
     for k in range(rounds + 1):
         m.keys['tumble'] = dict(keep)
         for i, a in zip(f, angle):
@@ -73,12 +79,13 @@ def whirling(m, which, begin, end, rounds=3):
         if k == rounds:
             return s
         real, inertia = turning(s, AXIS[which])
-        own = np.degrees(real[f - 1]) - np.gradient(angle) * FPS     # arms and legs that swing carry a part of the momentum
+        own = (np.degrees(real[f - 1]) - np.gradient(angle) * FPS) * free       # arms and legs that swing carry a part of the momentum
         lo, hi = 0., 9e3
         for _ in range(50):                                       # the momentum that brings it round exactly in time
             level = (lo + hi) / 2
-            rate = np.maximum(sign * level / inertia[f - 1] - own, 0) if sign > 0 else np.minimum(sign * level / inertia[f - 1] - own, 0)
-            rate = np.convolve(np.pad(rate, 1, mode='edge'), (.25, .5, .25), 'valid')
+            rate = sign * np.maximum(level * share / inertia[f - 1] - own * sign, 0)
+            for _ in range(4):
+                rate = np.convolve(np.pad(rate, 1, mode='edge'), (.25, .5, .25), 'valid')
             way = np.r_[0, np.cumsum((rate[1:] + rate[:-1]) / 2)] / FPS
             lo, hi = (level, hi) if abs(way[-1]) < abs(last - first) else (lo, level)
         angle = first + way * (last - first) / way[-1]
@@ -97,114 +104,99 @@ def seated(s, name, frame, land=None):
 
 # ------------------------------------------------------------------------------------------------------------ the four flips
 def front_flip():
-    """The arms throw the chest down, the hips go over it, shins to the hands; one quick turn, then he opens, finds the ground and sinks into it."""
-    N, B, go = 48, 29, 1.25
+    """Open and long, a wheel with one spoke ahead: the arms sweep down past the hips, the straight right leg whips over behind them and draws the left
+    one after it. Upside down he is in a wide split; then the hips open, the back arches, the arms float out, and he comes down behind his front foot."""
+    N, B, go = 48, 29, 1.55
     m = aloft('DoubleJump_FrontFlip', N, 'Double jump: front flip', B, fwd=go)
-    m.free('L', None, B, (.19, go + .25, 4), into=7).free('R', None, B, (-.18, go - .02, -26), into=7)
-    # long and hollow first: both legs kick down, the arms go up
-    m.k(4, pelvis=(-6, -6, 0), chest=(-8, -14, 0), look=(0, 5, 1.9), handL=(.27, .22, .47), handR=(-.26, .16, .48), elbowL=46, elbowR=50, **EAR, legL=(.03, -.08, -.86), legR=(.03, -.20, -.83),
-        flexL=48, flexR=52, tumble=(0, 0, 0))
-    # arms, head and chest go down and forward, the hips up
-    m.k(7, pelvis=(-3, 14, 0), chest=(-4, 38, 0), handL=(.25, .52, .04), handR=(-.24, .51, .02), headown=0, legL=(.04, -.10, -.78), legR=(.04, -.16, -.76), look=(0, 3, .6))
-    m.k(10, pelvis=(0, 2, 0), chest=(0, 45, 0), handL=(.27, .44, -.24), handR=(-.26, .44, -.25), headown=1, head=(0, 30, 0), legL=(.07, .30, -.36), legR=(.06, .26, -.42), flexL=34, flexR=36, **SHIN)
-    m.k(13, pelvis=(0, -6, 0), chest=(0, 41, 0), handL=(.285, .38, -.32), handR=(-.275, .38, -.33), head=(0, 32, 0), legL=(.08, .34, -.23), legR=(.07, .32, -.26), kneeL=12, kneeR=10, elbowL=62, elbowR=58)
-    m.k(17, pelvis=(0, -6, 0), chest=(0, 38, 0), handL=(.29, .38, -.31), handR=(-.28, .37, -.32), head=(0, 24, 0), legL=(.08, .35, -.24), legR=(.07, .32, -.27))
-    # the hands let go, the eyes find the ground, the legs reach for it one a little before the other
-    m.k(21, pelvis=(-2, -4, 0), chest=(-4, 20, 0), handL=(.40, .36, -.08), handR=(-.38, .32, -.12), head=(0, 8, 0), legL=(.06, .36, -.58), legR=(.06, .26, -.56), flexL=8, flexR=16, **OPEN)
-    m.k(24, headown=0, look=(0, go + 1.6, .2), chest=(-8, 12, 0), handL=(.52, .28, .10), handR=(-.52, .20, .10), elbowL=62, elbowR=66)
-    m.k(25, legL=(.05, .30, -.75), legR=(.05, .15, -.75), flexL=2, flexR=14)
-    m.k(B, tumble=(0, 354, 0), pelvis=(-9, 8, 0), chest=(-10, 16, 0), heelL=10, heelR=26, weight=.55)
-    m.k(B + 3, tumble=(0, 360, 0), heelL=0, heelR=22).k(B + 5, sink=.50, pelvis=(-14, 26, 0), chest=(-20, 50, 0), look=(0, go + 3, 1.0), handL=(.46, .18, -.36), handR=(-.42, .10, -.40), elbowL=58, elbowR=60)
-    m.k(B + 7, sink=.47, heelR=14).k(B + 12, sink=.20, heelR=0, pelvis=(-18, 11, 0), chest=(-25, 20, 0), look=(0, go + 4, 1.5), handL=(.42, .32, -.20), handR=(-.26, .28, -.26), elbowL=36, elbowR=42)
+    m.free('L', None, B, (.19, go + .25, 4), into=7).free('R', None, B, (-.18, go - .06, -26), into=7)
+    # reaches up and out, long from the hands to the toes
+    m.k(4, pelvis=(-6, -8, 0), chest=(-8, -18, 0), look=(0, 5, 1.7), handL=(.34, .20, .46), handR=(-.33, .15, .47), elbowL=56, elbowR=60, **OPEN, legL=(.04, .04, -.90), legR=(.04, -.28, -.88),
+        flexL=44, flexR=52)
+    # the chest goes first, the arms sweep round in front of it, the right leg flies up behind
+    m.k(8, pelvis=(-4, 12, 0), chest=(-6, 34, 0), handL=(.44, .42, .02), handR=(-.42, .42, -.02), headown=.6, head=(0, 14, 0), look=(0, 3, .6), legL=(.05, .06, -.88), legR=(.06, -.46, -.82), flexL=46, flexR=54)
+    m.k(12, pelvis=(-3, 6, 0), chest=(-4, 42, 0), handL=(.52, .20, -.24), handR=(-.50, .18, -.26), headown=1, head=(0, 22, 0), legL=(.07, .44, -.76), legR=(.07, -.40, -.84), flexL=40, flexR=52)
+    m.k(16, pelvis=(-3, 0, 0), chest=(-4, 30, 0), handL=(.56, .06, -.16), handR=(-.55, .04, -.18), head=(0, 12, 0), legL=(.08, .60, -.62), legR=(.08, -.20, -.88), elbowL=62, elbowR=64, flexL=34, flexR=48)
+    # hips, back, arms: one after the other they open, and the eyes find the ground
+    m.k(20, pelvis=(-4, -6, 0), chest=(-6, 8, 0), handL=(.57, .10, .06), handR=(-.57, .06, .06), head=(0, -4, 0), legL=(.07, .46, -.76), legR=(.07, -.12, -.89), flexL=26, flexR=40)
+    m.k(24, headown=0, look=(0, go + 1.6, .2), pelvis=(-6, -4, 0), chest=(-8, 2, 0), handL=(.54, .20, .18), handR=(-.54, .12, .18), elbowL=70, elbowR=74, legL=(.06, .32, -.84), legR=(.06, -.04, -.89), flexL=10, flexR=26)
+    m.k(B, pelvis=(-9, 6, 0), chest=(-10, 12, 0), heelL=10, heelR=26, weight=.55, handL=(.54, .22, .04), handR=(-.54, .12, .04))
+    m.k(B + 5, tumble=(0, 360, 0), heelL=0, heelR=22, sink=.50, pelvis=(-14, 26, 0), chest=(-20, 48, 0), look=(0, go + 3, 1.0), handL=(.48, .16, -.34), handR=(-.46, .06, -.36), elbowL=58, elbowR=60)
+    m.k(B + 7, sink=.48, heelR=14).k(B + 12, sink=.20, heelR=0, pelvis=(-18, 11, 0), chest=(-25, 20, 0), look=(0, go + 4, 1.5), handL=(.42, .32, -.20), handR=(-.26, .28, -.26), elbowL=36, elbowR=42)
     m.step('R', B + 9, B + 15, m.home('R', (0, go)), lift=.03, heel=10).step('L', B + 12, B + 17, m.home('L', (0, go)), lift=.03, heel=8)
     m.event(4, 'leap', foot='r').event(B, 'land', foot='l').window('immune', 5, 23).cancel(B + 6, N).combo('GroundPound_Drop', 7, 25).cost(8, .3)
     m.guard(N, travel=go).k(N, tumble=(0, 360, 0))
-    return seated(whirling(m, 1, 4, B), 'Jump_Apex', 1, B)
+    return seated(whirling(m, 1, 1, B), 'Jump_Apex', 1, B)
 
 
 def back_flip():
-    """Hips forward, chest and arms thrown back into a long bow; the knees whip up out of it and over. He lands low, one leg far behind, hands already up."""
-    N, B, go = 50, 29, -1.15
+    """A layout: hips forward, chest and arms thrown back into a long bow, and out of the bow both straight legs whip over like the end of a rope while
+    the arms sweep wide round the sides. He lands low, one leg far behind, hands already up."""
+    N, B, go = 50, 29, -1.45
     m = aloft('DoubleJump_BackFlip', N, 'Double jump: back flip', B, fwd=go)
-    m.free('L', None, B, (.19, go + .22, 2), into=4).free('R', None, B, (-.21, go - .27, -38), into=4)
-    # a short nod forward, then everything opens backwards from the hips up
-    m.k(2.6, chest=(-6, 20, -2), handL=(.44, .34, -.22), handR=(-.52, .10, -.06), legL=(.08, .26, -.60), legR=(.05, -.02, -.70))
-    m.k(4, tumble=(0, 0, 0)).k(5.5, pelvis=(-3, -14, 0), chest=(-4, -34, 0), look=(0, 3.4, 3.4), handL=(.25, .16, .50), handR=(-.24, .12, .50), elbowL=44, elbowR=48, **EAR, legL=(.03, -.20, -.85),
-        legR=(.04, -.30, -.81), flexL=50, flexR=54)
-    m.k(8, pelvis=(0, -16, 0), chest=(0, -32, 0), headown=1, head=(0, -26, 0), handL=(.26, .08, .50), handR=(-.25, .16, .46), legL=(.04, -.26, -.76), legR=(.05, -.34, -.72))
-    m.k(11, pelvis=(0, -12, 0), chest=(0, 8, 0), head=(0, -10, 0), handL=(.29, .46, .12), handR=(-.28, .45, .10), legL=(.07, .24, -.50), legR=(.07, .14, -.56), flexL=34, flexR=40)
-    # knees to the chest, hands on the shins
-    m.k(14, pelvis=(0, -8, 0), chest=(0, 36, 0), head=(0, 14, 0), handL=(.285, .38, -.30), handR=(-.28, .38, -.30), legL=(.08, .32, -.23), legR=(.08, .29, -.25), kneeL=12, kneeR=14, elbowL=58, elbowR=60,
-        **SHIN)
-    m.k(18, chest=(0, 35, 0), head=(0, -4, 0), handL=(.29, .38, -.29), handR=(-.285, .37, -.29), legL=(.08, .33, -.25), legR=(.08, .28, -.27))
+    m.free('L', None, B, (.19, go + .22, 2), into=5).free('R', None, B, (-.21, go - .27, -38), into=5)
+    # everything opens backwards from the hips up, the arms last
+    m.k(4.5, pelvis=(-3, -12, 0), chest=(-4, -26, 0), look=(0, 3.4, 2.8), handL=(.36, .26, .42), handR=(-.36, .22, .42), elbowL=54, elbowR=58, **OPEN, legL=(.04, -.08, -.91), legR=(.05, -.24, -.88), flexL=48, flexR=52)
+    m.k(8, pelvis=(0, -18, 0), chest=(0, -40, 0), headown=1, head=(0, -26, 0), handL=(.38, .02, .48), handR=(-.37, .06, .47), legL=(.05, -.30, -.87), legR=(.06, -.40, -.83), flexL=54, flexR=56)
+    # the whip: the legs pass the hips, the chest comes after them, the arms sweep out and down
+    m.k(12, pelvis=(0, -8, 0), chest=(0, -14, 0), head=(0, -18, 0), handL=(.56, .08, .18), handR=(-.55, .10, .16), legL=(.07, .18, -.90), legR=(.07, .0, -.92), flexL=50, flexR=54, elbowL=70, elbowR=72)
+    m.k(16, pelvis=(0, -2, 0), chest=(0, 18, 0), head=(0, -10, 0), handL=(.53, .24, -.18), handR=(-.52, .24, -.20), legL=(.09, .60, -.66), legR=(.09, .40, -.80), flexL=46, flexR=50, elbowL=62, elbowR=64)
+    m.k(19.5, pelvis=(-3, 2, 0), chest=(-3, 20, 0), head=(0, -14, 0), handL=(.54, .24, -.12), handR=(-.53, .18, -.12), legL=(.09, .58, -.68), legR=(.10, .22, -.86), flexL=34, flexR=42)
     # he sees the floor early, the rear leg opens first and further
-    m.k(22, pelvis=(-6, 4, 0), chest=(-8, 26, 0), headown=0, look=(0, go + 1.0, .0), handL=(.42, .36, -.10), handR=(-.40, .26, -.12), legL=(.07, .34, -.52), legR=(.10, .02, -.62), flexL=14, flexR=22, **OPEN)
-    m.k(25.5, pelvis=(-14, 8, 0), chest=(-18, 20, 0), handL=(.48, .36, .06), handR=(-.46, .14, .10), elbowL=58, elbowR=70, legL=(.06, .34, -.74), legR=(.10, -.16, -.78), flexL=6, flexR=24)
-    m.k(B, tumble=(0, -350, 0), pelvis=(-18, 10, 0), chest=(-24, 20, 0), look=(0, go + 3.4, 1.0), heelL=8, heelR=30, weight=.42)
-    m.k(B + 3, tumble=(0, -360, 0), heelL=0)
+    m.k(23, pelvis=(-8, 2, 0), chest=(-10, 12, 0), headown=0, look=(0, go + 1.0, .0), handL=(.55, .24, .06), handR=(-.54, .14, .08), legL=(.08, .40, -.79), legR=(.11, -.08, -.86), flexL=16, flexR=28)
+    m.k(26, pelvis=(-14, 6, 0), chest=(-18, 14, 0), handL=(.52, .30, .10), handR=(-.50, .14, .14), elbowL=62, elbowR=72, legL=(.06, .34, -.80), legR=(.10, -.20, -.84), flexL=6, flexR=24)
+    m.k(B, pelvis=(-18, 10, 0), chest=(-24, 20, 0), look=(0, go + 3.4, 1.0), heelL=8, heelR=30, weight=.42)
     # a deep bow stance that would hold a blow: lead palm out, rear fist at the ribs
-    m.k(B + 5, sink=.47, weight=.52, heelR=20, pelvis=(-26, 18, 0), chest=(-38, 34, -3), look=(0, go + 4, 1.4), handL=(.36, .40, -.20), handR=(-.36, .02, -.30), poseL='push', poseR='fist', gripL='balance', gripR='fist',
-        elbowL=40, elbowR=40)
+    m.k(B + 5, tumble=(0, -360, 0), heelL=0, sink=.47, weight=.52, heelR=20, pelvis=(-26, 18, 0), chest=(-38, 34, -3), look=(0, go + 4, 1.4), handL=(.36, .40, -.20), handR=(-.36, .02, -.30), poseL='push', poseR='fist',
+        gripL='balance', gripR='fist', elbowL=40, elbowR=40)
     m.k(B + 9, sink=.37, heelR=10, pelvis=(-24, 9, 0), chest=(-34, 16, 0), handL=(.33, .46, -.02), handR=(-.27, .14, -.20), elbowL=34, elbowR=36)
     m.step('R', B + 11, B + 17, m.home('R', (0, go)), lift=.03, heel=10).step('L', B + 14, B + 19, m.home('L', (0, go)), lift=.03, heel=8)
     m.k(B + 14, sink=.16, heelR=0, pelvis=(-21, 5, 0), chest=(-29, 11, 0), handL=(.38, .38, -.06), handR=(-.20, .28, -.16), gripL='soft', gripR='soft', poseL='guard', poseR='guard_rear', look=(0, go + 4, 1.6))
     m.event(5, 'leap', foot='r').event(B, 'land', foot='r').window('immune', 5, 24).cancel(B + 6, N).combo('GroundPound_Drop', 8, 25).cost(8, .3)
     m.guard(N, travel=go).k(N, tumble=(0, -360, 0))
-    return seated(whirling(m, 1, 4, B), 'Jump_Apex', 1, B)
+    return seated(whirling(m, 1, 1, B), 'Jump_Apex', 1, B)
 
 
 def side_flip_left():
-    """A cartwheel that never touches the ground: the left shoulder dips, the right leg is flung up and over, the left one follows it. They come down
-    one after the other as well, right foot, then left, a long way out to the side."""
-    N, B, go = 50, 28, 1.35
+    """A cartwheel that never touches the ground: the left arm cuts down, the straight right leg is flung up and over, the left one follows it, and at
+    the top he is a wide open star. The legs come down one after the other as well, right foot, then left, a long way out to the side."""
+    N, B, go = 50, 28, 1.65
     m = aloft('DoubleJump_SideFlip_Left', N, 'Double jump: side flip to the left', B, side=go)
-    m.free('R', None, B, (go - .30, -.10, -34), into=4).free('L', None, B + 3, (go + .27, .12, 12), into=5)
-    # leans away to the right and winds up, then the left arm cuts down and the right leg goes
-    m.k(4, pelvis=(-8, 2, -9), chest=(-20, 4, -18), look=(1.2, 4, 1.5), handL=(.42, .24, .36), handR=(-.46, .16, .20), elbowL=70, elbowR=74, legL=(.06, .05, -.80), legR=(.03, -.08, -.80), flexL=40, flexR=44,
-        tumble=(0, 0, -3))
-    m.k(7, pelvis=(2, 0, 4), chest=(18, 10, 30), look=(2.4, 2.4, .6), handL=(.50, .22, -.24), handR=(-.24, .30, .44), elbowL=76, elbowR=52, legL=(.05, -.06, -.84), legR=(.40, .02, -.72), flexL=52,
-        flexR=30, **OPEN)
-    m.k(10.5, pelvis=(6, -4, 2), chest=(26, 22, 18), headown=1, head=(16, 14, 6), handL=(.40, .38, -.26), handR=(-.10, .42, .16), legL=(.10, .10, -.66), legR=(.44, .26, -.48), kneeR=26, flexR=24)
-    # small, but not even: the right knee is ahead of the left one all the way
-    m.k(14, pelvis=(4, -8, 0), chest=(16, 34, 4), head=(6, 20, 0), handL=(.30, .38, -.30), handR=(-.14, .42, .02), legL=(.12, .30, -.32), legR=(.22, .38, -.30), kneeL=16, kneeR=24, flexL=30, flexR=24,
-        elbowL=60, elbowR=60, poseL='clamp', gripL='ball')
-    m.k(18, pelvis=(0, -4, -2), chest=(-4, 30, -8), head=(-6, 10, -4), handL=(.36, .36, -.20), handR=(-.32, .40, .06), poseL='balance', gripL='balance', legL=(.16, .34, -.30), legR=(.14, .24, -.44))
-    # the right leg opens and looks for the floor, the left knee still hangs in the air
-    m.k(22, headown=0, look=(go + .4, 2.0, .2), pelvis=(-8, 4, -4), chest=(-22, 18, -12), handL=(.50, .22, .16), handR=(-.52, .14, .04), elbowL=74, elbowR=78, **OPEN, legR=(.10, .04, -.74), flexR=18,
-        legL=(.26, .30, -.44), kneeL=30)
-    m.k(25.5, legR=(.08, .0, -.84), flexR=14, legL=(.34, .22, -.58), flexL=14)
-    m.k(B, tumble=(0, 0, 352), pelvis=(-14, 6, -2), chest=(-26, 15, -6), look=(go * .8, 3.6, 1.0), heelR=16, weight=.05, sink=.12)
-    m.k(B + 2, legL=(.30, .16, -.74), sink=.24).k(B + 3.5, tumble=(0, 0, 360), heelR=0, heelL=4)
+    m.free('R', None, B, (go - .30, -.10, -34), into=5).free('L', None, B + 3, (go + .27, .12, 12), into=6)
+    # leans away to the right with the arms high, then the left arm cuts down and the right leg goes
+    m.k(4, pelvis=(-8, 0, -8), chest=(-18, -4, -14), look=(1.2, 4, 1.5), handL=(.42, .20, .40), handR=(-.44, .16, .36), elbowL=66, elbowR=70, **OPEN, legL=(.05, .02, -.90), legR=(.14, -.10, -.89), flexL=44, flexR=48)
+    m.k(8, pelvis=(0, 0, 4), chest=(14, 8, 28), look=(2.4, 2.4, .6), handL=(.55, .18, -.16), handR=(-.36, .24, .42), elbowL=78, elbowR=62, legL=(.10, -.04, -.92), legR=(.58, .02, -.72), flexL=52, flexR=48)
+    m.k(12, pelvis=(4, 2, 4), chest=(20, 18, 20), headown=1, head=(12, 10, 6), handL=(.56, .16, -.12), handR=(-.48, .22, .28), legL=(.34, .18, -.84), legR=(.62, .30, -.62), flexR=50, flexL=52)
+    # the star, a little bent at the hips
+    m.k(16, pelvis=(2, 2, 0), chest=(8, 22, 2), head=(4, 8, 0), handL=(.56, .20, -.02), handR=(-.56, .20, .06), legL=(.52, .40, -.65), legR=(.46, .38, -.70), elbowL=74, elbowR=72, flexL=50, flexR=46)
+    m.k(19.5, pelvis=(-3, 2, -3), chest=(-10, 16, -10), head=(-6, 4, -4), handL=(.52, .20, .22), handR=(-.57, .14, -.04), legL=(.58, .32, -.66), legR=(.26, .18, -.86), flexL=46, flexR=36)
+    # the right leg looks for the floor, the left one still sails behind it
+    m.k(23, headown=0, look=(go + .4, 2.0, .2), pelvis=(-8, 4, -4), chest=(-22, 12, -12), handL=(.50, .20, .26), handR=(-.56, .10, -.04), elbowL=74, elbowR=78, legR=(.12, .06, -.88), flexR=20, legL=(.54, .24, -.70), flexL=36)
+    m.k(B, pelvis=(-14, 6, -2), chest=(-26, 15, -6), look=(go * .8, 3.6, 1.0), heelR=16, weight=.05, sink=.12, legL=(.36, .18, -.78), flexL=14, handL=(.55, .20, .10), handR=(-.52, .14, -.10))
+    m.k(B + 2, sink=.24).k(B + 3.5, heelR=0, heelL=4).k(B + 5, tumble=(0, 0, 360))
     m.k(B + 7, sink=.45, weight=.66, heelL=0, pelvis=(-10, 18, 4), chest=(-6, 36, 10), look=(go, 4, 1.3), handL=(.52, .24, -.18), handR=(-.36, .28, -.24), elbowL=62, elbowR=58)
     m.k(B + 12, sink=.28, weight=.44, pelvis=(-18, 9, -1), chest=(-26, 18, -2), handL=(.44, .34, -.10), handR=(-.24, .30, -.18), elbowL=40, elbowR=42, look=(go, 4, 1.5))
     m.step('L', B + 9, B + 16, m.home('L', (go, 0)), lift=.04, heel=10).step('R', B + 14, B + 20, m.home('R', (go, 0)), lift=.03, heel=10)
     m.event(5, 'leap', foot='r').event(B, 'land', foot='r').window('immune', 5, 23).cancel(B + 8, N).combo('GroundPound_Drop', 7, 24).cost(8, .3)
     m.guard(N, side=go).k(N, tumble=(0, 0, 360))
-    return seated(whirling(m, 2, 4, B), 'Jump_Apex', 1, B)
+    return seated(whirling(m, 2, 1, B), 'Jump_Apex', 1, B)
 
 
 def side_flip_right():
-    """The other way he goes over as a ball: the left arm is thrown across, both knees shut up together under the hands, and both feet hit the floor at
-    once in a low wide stance that skids the weight onto the right leg."""
-    N, B, go = 49, 29, -1.35
+    """The other way he sails over as a stag: the arms swing across and open, the left leg sweeps round long and straight, the right knee is drawn up in
+    front of it. Both feet hit the floor at once in a low wide stance that skids the weight onto the right leg."""
+    N, B, go = 49, 29, -1.65
     m = aloft('DoubleJump_SideFlip_Right', N, 'Double jump: side flip to the right', B, side=go)
     m.free('L', None, B, (go + .27, .13, 6), into=6).free('R', None, B, (go - .29, -.08, -46), into=6)
     # both arms swing up over the left side, the hips are left behind
-    m.k(4, pelvis=(-14, 0, 8), chest=(-4, -6, 16), look=(-.8, 4, 1.8), handL=(.36, .22, .46), handR=(-.27, .24, .47), elbowL=54, elbowR=50, **EAR, legL=(.03, -.02, -.84), legR=(.05, -.12, -.84), flexL=48,
-        flexR=50, tumble=(0, 0, 2))
-    m.k(7, pelvis=(-20, 6, -6), chest=(-42, 22, -26), look=(-2.4, 2.6, .8), handL=(.02, .48, .16), handR=(-.44, .24, -.20), elbowL=66, elbowR=50, legL=(.10, .06, -.74), legR=(.05, .12, -.66),
-        flexL=44, flexR=36)
-    # as small as he gets
-    m.k(10.5, pelvis=(-14, -4, -2), chest=(-34, 42, -10), headown=1, head=(-14, 26, -4), handL=(.20, .42, -.22), handR=(-.32, .38, -.26), legL=(.07, .34, -.32), legR=(.08, .34, -.29), kneeL=8, kneeR=12, flexL=30,
-        flexR=30, elbowL=60, elbowR=58, **SHIN)
-    m.k(14, pelvis=(-8, -8, 0), chest=(-18, 44, 0), head=(-4, 30, 0), handL=(.27, .39, -.31), handR=(-.29, .37, -.32), legL=(.07, .35, -.22), legR=(.09, .33, -.22))
-    m.k(17.5, pelvis=(-8, -6, 0), chest=(-8, 40, 4), head=(6, 20, 4), handL=(.28, .39, -.30), handR=(-.28, .37, -.31), legL=(.08, .35, -.24), legR=(.10, .32, -.25))
+    m.k(4, pelvis=(-14, -2, 8), chest=(-4, -8, 14), look=(-.8, 4, 1.8), handL=(.42, .20, .42), handR=(-.36, .22, .44), elbowL=62, elbowR=58, **OPEN, legL=(.10, -.04, -.90), legR=(.05, -.10, -.90), flexL=48, flexR=50)
+    m.k(8, pelvis=(-16, 2, -5), chest=(-34, 10, -26), look=(-2.4, 2.6, .8), handL=(.36, .34, .34), handR=(-.54, .20, -.16), elbowL=66, elbowR=70, legL=(.52, -.06, -.77), legR=(.10, .20, -.80), flexL=52, flexR=48)
+    m.k(12, pelvis=(-14, 0, -4), chest=(-30, 20, -18), headown=1, head=(-12, 12, -6), handL=(.50, .26, .22), handR=(-.54, .20, -.14), legL=(.58, .10, -.70), legR=(.16, .50, -.44), kneeR=16, flexL=54, flexR=48)
+    m.k(16, pelvis=(-10, 0, 0), chest=(-18, 22, -2), head=(-4, 8, 0), handL=(.56, .20, .04), handR=(-.55, .18, .0), elbowL=74, elbowR=74, legL=(.50, .20, -.74), legR=(.20, .54, -.34), kneeR=22, flexL=52, flexR=46)
     # both legs open together, wide
-    m.k(21.5, headown=0, look=(go - .3, 1.8, .1), pelvis=(-12, 2, 4), chest=(-10, 22, 10), handL=(.46, .30, .0), handR=(-.44, .24, .02), legL=(.18, .24, -.56), legR=(.22, .12, -.56), flexL=12, flexR=16, elbowL=64,
-        elbowR=68, **OPEN)
-    m.k(25.5, chest=(-16, 14, 6), handL=(.54, .22, .16), handR=(-.54, .10, .18), elbowL=76, elbowR=80, legL=(.20, .12, -.76), legR=(.24, .0, -.76))
-    m.k(B, tumble=(0, 0, -353), pelvis=(-18, 9, 2), chest=(-20, 18, 4), look=(go, 3.4, 1.0), heelL=12, heelR=14, weight=.46)
-    m.k(B + 3, tumble=(0, 0, -360), heelL=0, heelR=0)
+    m.k(20, pelvis=(-10, 0, 4), chest=(-10, 14, 10), head=(4, 2, 4), handL=(.57, .14, -.04), handR=(-.52, .20, .22), legL=(.36, .18, -.82), legR=(.32, .38, -.58), kneeR=16, flexL=34, flexR=32)
+    m.k(24, headown=0, look=(go - .3, 1.8, .1), pelvis=(-12, 4, 4), chest=(-14, 12, 10), handL=(.56, .16, .02), handR=(-.52, .14, .24), elbowL=76, elbowR=78, legL=(.24, .16, -.85), legR=(.32, .12, -.79), flexL=12, flexR=16)
+    m.k(B, pelvis=(-18, 9, 2), chest=(-20, 18, 4), look=(go, 3.4, 1.0), heelL=12, heelR=14, weight=.46, handL=(.54, .22, .06), handR=(-.54, .10, .10))
+    m.k(B + 3, heelL=0, heelR=0).k(B + 5, tumble=(0, 0, -360))
     # the weight runs on into the right knee, the left leg brakes
     m.k(B + 6, sink=.50, weight=.24, pelvis=(-30, 22, -4), chest=(-46, 44, -10), look=(go, 4, 1.2), handL=(.34, .42, -.14), handR=(-.46, .06, -.26), poseL='push', poseR='press', elbowL=50, elbowR=54)
     m.k(B + 11, sink=.27, weight=.52, pelvis=(-22, 9, 0), chest=(-30, 18, 0), handL=(.40, .38, -.08), handR=(-.24, .28, -.20), elbowL=36, elbowR=42, look=(go, 4, 1.5), poseL='guard', poseR='guard_rear', gripL='soft',
@@ -212,12 +204,12 @@ def side_flip_right():
     m.step('R', B + 8, B + 14, m.home('R', (go, 0)), lift=.04, heel=12).step('L', B + 13, B + 18, m.home('L', (go, 0)), lift=.03, heel=8)
     m.event(4, 'leap', foot='l').event(B, 'land', foot='r').window('immune', 5, 23).cancel(B + 7, N).combo('GroundPound_Drop', 7, 25).cost(8, .3)
     m.guard(N, side=go).k(N, tumble=(0, 0, -360))
-    return seated(whirling(m, 2, 4, B), 'Jump_Apex', 1, B)
+    return seated(whirling(m, 2, 1, B), 'Jump_Apex', 1, B)
 
 
 # ------------------------------------------------------------------------------------------------------------ the ground pound
-TUCK = 14                                                         # the frame of the front flip from which the dive starts: upside down, as small as can be
-LOW = .32                                                         # height of the root when GroundPound_Impact takes over
+TUCK = 14                                                         # the frame of the front flip from which the dive starts: upside down, one leg ahead
+LOW = .360                                                         # height of the root when GroundPound_Impact takes over
 FIST = ((.05, .30, -.95), (.10, -.95, -.30))                      # a right fist whose knuckles are on the floor
 
 
@@ -226,13 +218,13 @@ def drop():
     like a stone, faster than a fall, the knee and the fist in front."""
     N = 22
     s = clips.get('DoubleJump_FrontFlip')
-    m = Clip('GroundPound_Drop', N, 'Ground pound: dive', start=chain.pose('DoubleJump_FrontFlip', TUCK))
+    m = Striker('GroundPound_Drop', N, 'Ground pound: dive', start=chain.pose('DoubleJump_FrontFlip', TUCK))
     m.starts, m.finishes, m.still, m.auto_root, m.blend, m.life = ('DoubleJump_FrontFlip', TUCK), None, [False, False], False, .10, .4
     m.free('L', None, None).free('R', None, None).float(-99, 999)
     m.k(1, hips=(0, 0, 2.4))
     # the spin of the flip goes on as fast as it was and is spent by opening up
     before = s.clip.sheet()['tumble'][:, 1]
-    turned = lambda f: curve([(1, before[TUCK - 1], before[TUCK] - before[TUCK - 1]), (7, 343, 9), (10, 354, 1), (15, 360, 2), (N, 368, .5)], np.array([float(f)]))[0]
+    turned = lambda f: curve([(1, before[TUCK - 1], before[TUCK] - before[TUCK - 1]), (8.5, 340, 8.5), (12, 356, 1.5), (15, 360, 2), (N, 368, .5)], np.array([float(f)]))[0]
     m.k(1, tumble=(0, 0, 0)).add('tumble', lambda f: np.array([0, turned(f), 0]))
     m.k(3.4, headown=1)
     # opens: left hand to the ground, right fist behind the ear, the back a drawn bow
@@ -267,7 +259,7 @@ def impact():
     last = clips.get('GroundPound_Drop').frames
     start = chain.pose('GroundPound_Drop', last)
     start['tumble'] = start['tumble'] - (0, 360, 0)
-    m = Clip('GroundPound_Impact', N, 'Ground pound: impact', start=start)
+    m = Striker('GroundPound_Impact', N, 'Ground pound: impact', start=start)
     m.starts, m.still, m.blend, m.life = ('GroundPound_Drop', last), [False, True], .05, .5
     m.root_seat, m.enter = (chain.seat('GroundPound_Drop', last), None), (0, .7)
     m.free('L', None, A, (.22, T + .34, 10), into=2).free('R', None, A, (-.20, T - .46, -8), into=2)

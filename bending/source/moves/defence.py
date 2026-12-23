@@ -31,7 +31,7 @@ def track(m, *places, pull=800.):
 def dodge_torso_spin():
     """Slips off the line to the left, turns right round over the left foot with the torso laid away from the blow, and whips the arms open."""
     m = Clip('Dodge_Torso_Spin', 31, 'Torso-spin dodge').flow(drag=22, alive=.6)
-    m.grounded = False
+    m.grounded, m.life = False, .9
     S, T = .55, -.15
     track(m, (2, .02, -.057), (4, .05, -.065), (6, .14, -.08), (8, .27, -.10), (11, .46, -.13), (14, .57, -.15), (18, .60, -.17), (22, .585, -.19), (27, .57, -.205))
     m.step('L', 2, 7.5, (.67, -.03, 100), lift=.05, heel=12).pivot('R', 2, 9, 40)
@@ -41,10 +41,10 @@ def dodge_torso_spin():
     m.k(1, tip_chest=(0, 0), tip_pelvis=(0, 0))
     m.k(2.5, weight=.2).k(9, weight=1.).k(19, weight=1.0).k(24, weight=.5)
     m.k(3.5, sink=.13, pelvis=(-26, 6, 0), chest=(-42, 16, 0), tip_chest=(8, 0), handL=(.26, .32, -.18), handR=(-.14, .30, -.22))
-    m.k(9, sink=.26, pelvis=(-14, 4, 0), chest=(-10, 8, 0), tip_chest=(40, 4), tip_pelvis=(16, 0), handL=(.40, .20, -.30), handR=(.02, .36, -.24))
+    m.k(9, sink=.29, pelvis=(-14, 4, 0), chest=(-10, 8, 0), tip_chest=(40, 4), tip_pelvis=(16, 0), handL=(.40, .20, -.30), handR=(.02, .36, -.24))
     m.k(8, heelL=0).k(11, heelL=9).k(19, heelL=9).k(23, heelL=0)
-    m.k(12.5, handL=(.08, .32, -.12), handR=(-.04, .28, -.26), elbowL=54, elbowR=40, tip_chest=(50, -4), tip_pelvis=(20, 0))
-    m.k(16.5, sink=.25, chest=(-6, 4, 0), tip_chest=(50, -10), tip_pelvis=(17, 0), handL=(.30, .36, .04), handR=(-.42, .14, -.06), elbowL=74, elbowR=66)
+    m.k(12.5, handL=(.08, .32, -.12), handR=(-.04, .28, -.26), elbowL=54, elbowR=40, tip_chest=(54, -4), tip_pelvis=(22, 0))
+    m.k(16.5, sink=.28, chest=(-6, 4, 0), tip_chest=(50, -10), tip_pelvis=(17, 0), handL=(.30, .36, .04), handR=(-.42, .14, -.06), elbowL=74, elbowR=66)
     m.k(19.5, handL=(.60, .34, -.02), handR=(-.66, -.12, .06), poseL='wide', poseR='wide', gripL='balance', gripR='balance')
     m.k(23, sink=.17, pelvis=(-14, 5, 0), chest=(-8, 14, 0), tip_chest=(0, 0), tip_pelvis=(0, 0), handL=(.58, .22, -.20), handR=(-.52, .08, -.14))
     m.event(4, 'slip', foot='r').event(21, 'recover', foot='r').window('immune', 4, 20).cancel(22, 31).cost(12, 1.6)
@@ -165,7 +165,7 @@ def backflip():
     """Draws the front foot back, sits deep, throws the arms and goes over backwards in a round tuck; both feet land, one steps back."""
     m, go = at_once(Clip('Backflip', 44, 'Backflip').flow(drag=16, alive=.4)), -1.4
     m.step('L', 1.5, 6, (.13, -.12, -4), lift=.03, heel=10).pivot('R', 1.5, 6, -8)
-    m.leap(12, 32, L=m.home('L', (0, go)), R=(-.16, go + .05, -20), dip=5, crouch=.48, up=-.06, land=.12, give=4, absorb=.56, heel=58, out=3, into=4)
+    m.leap(12, 32, L=m.home('L', (0, go)), R=(-.16, go + .05, -20), dip=5, crouch=.48, up=-.06, land=.12, give=5, absorb=.58, heel=58, out=3, into=4)
     m.step('R', 36, 42, m.home('R', (0, go)), lift=.03, heel=10)
     track(m, (4, .01, -.10), (8, .0, -.13), (12, .0, -.24), (32, .0, go + .12), (36, .0, go + .01), (40, .02, go - .055))
     ear, down = ((0, .3, .95), (-1, 0, 0)), ((0, -.35, -.94), (-1, 0, 0))
@@ -174,7 +174,7 @@ def backflip():
     m.k(8, pelvis=(0, 28, 0), chest=(0, 38, 0), handL=(.28, .18, -.48), handR=(-.28, .16, -.48), tumble=(0, 0, 0))
     m.k(10.5, pelvis=(0, 6, 0), chest=(0, 6, 0), handL=(.25, .52, -.04), handR=(-.25, .51, -.07), elbowL=30, elbowR=30, poseL='blade', poseR='blade')
     m.k(13, pelvis=(0, -8, 0), chest=(0, -20, 0), handL=(.24, .20, .46), handR=(-.24, .19, .46), tumble=(0, -20, 0), look=(0, 4, 2.8), poseL=ear, poseR=ear,
-        legL=(.0, -.34, -.85), legR=(.05, -.36, -.84), flexL=45, flexR=45)
+        legL=(.0, -.35, -.88), legR=(.05, -.37, -.87), flexL=45, flexR=45)
     m.k(14.5, legL=(.02, -.24, -.80), legR=(.05, -.27, -.79))     # the legs trail behind the hips before they fold
     m.k(16.8, tumble=(0, -94, 0), pelvis=(0, -4, 0), chest=(0, 12, 0), handL=(.27, .42, .06), handR=(-.27, .42, .06), headown=1, head=(0, -8, 0),
         legL=(.06, .20, -.52), legR=(.06, .17, -.53), kneeL=8, kneeR=8, flexL=34, flexR=34)
@@ -185,7 +185,7 @@ def backflip():
         flexL=16, flexR=16)
     m.k(31, legL=(.07, .46, -.76), legR=(.0, .40, -.78))
     m.k(32, tumble=(0, -348, 0), pelvis=(-8, 14, 0), chest=(-10, 24, 0), handL=(.50, .30, -.04), handR=(-.48, .22, .02), look=(0, 4 + go, 1.3), poseL='balance', poseR='balance')
-    m.k(36, tumble=(0, -360, 0), sink=.56, pelvis=(-14, 28, 0), chest=(-22, 50, 0), handL=(.48, .30, -.24), handR=(-.44, .10, -.34))
+    m.k(37, tumble=(0, -360, 0), sink=.58, pelvis=(-14, 29, 0), chest=(-22, 50, 0), handL=(.48, .30, -.24), handR=(-.44, .10, -.34))
     m.k(40.5, sink=.18, look=(0, 4 + go, 1.6))
     m.event(12, 'leap', foot='r').event(32, 'land', foot='l').window('immune', 8, 31).cancel(37, 44).cost(16, 1.4)
     return m.guard(44, travel=go).k(44, tumble=(0, -360, 0))
@@ -474,11 +474,11 @@ def kip_up():
         flexL=20, flexR=20)
     m.k(13, tumble=(0, -128, 0), head=(0, 20, 0), pelvis=(0, -8, 0), chest=(0, 2, 0), hips=(.01, -.24, .6), handL=(.27, .10, .40), handR=(-.27, .10, .40), legL=(.05, .48, -.70), legR=(.05, .36, -.78),
         flexL=30, flexR=30)
-    m.k(16.5, tumble=(0, -92, 0), head=(0, -6, 0), pelvis=(0, -18, 0), chest=(0, -22, 0), handL=(.36, .10, .44), handR=(-.38, .06, .42), legL=(.05, -.12, -.88), legR=(.05, -.22, -.85), poseL='balance',
+    m.k(16.5, tumble=(0, -92, 0), head=(0, -6, 0), pelvis=(0, -18, 0), chest=(0, -28, 0), handL=(.36, .10, .44), handR=(-.38, .06, .42), legL=(.05, -.14, -.92), legR=(.05, -.26, -.89), poseL='balance',
         poseR='balance')
     m.k(20.5, tumble=(0, -48, 0), pelvis=(0, -16, 0), chest=(0, -16, 0), legL=(.07, -.26, -.66), legR=(.08, -.36, -.58), handL=(.46, .24, .32), handR=(-.48, .18, .30))
     m.k(25, tumble=(0, -10, 0), pelvis=(-4, 2, 0), chest=(-6, 14, 0), headown=0, look=(0, 4, 1.2), legL=(.08, .10, -.62), legR=(.08, -.08, -.60), handL=(.42, .44, .06), handR=(-.44, .38, .0), sink=.36)
-    m.k(28.5, tumble=(0, 0, 0), sink=.54, weight=.52, pelvis=(-10, 30, 0), chest=(-14, 50, 0), handL=(.38, .44, -.12), handR=(-.36, .34, -.18), heelL=16, heelR=24)
+    m.k(29, tumble=(0, 0, 0), sink=.57, weight=.52, pelvis=(-10, 30, 0), chest=(-14, 50, 0), handL=(.38, .44, -.12), handR=(-.36, .34, -.18), heelL=16, heelR=24)
     m.k(33.5, sink=.24, heelL=0, heelR=0, weight=.7, chest=(-22, 24, 0), pelvis=(-16, 10, 0), look=(0, 4, 1.5))
     m.step('R', 32, 37, m.home('R'), lift=.03, heel=10).step('L', 35, 40, m.home('L'), lift=.02, heel=8)
     m.event(13, 'leap', foot='l').event(25, 'land', foot='l').window('immune', 1, 27).cancel(32, 42).cost(10, 0)
