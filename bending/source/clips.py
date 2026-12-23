@@ -18,7 +18,8 @@ import rig                                                        # noqa: E402
 import catalog                                                    # noqa: E402
 import motion                                                     # noqa: E402,F401  (sets the search path)
 import packs                                                      # noqa: E402
-from motion.solve import match, ready, solve                      # noqa: E402
+from motion.drape import hang                                     # noqa: E402
+from motion.solve import match, ready, refresh, solve             # noqa: E402
 
 OUT = os.path.join(rig.ROOT, 'bending')
 _solved = {}
@@ -65,7 +66,8 @@ def get(name, log=None):
                 ends.append((o.rot[what[1] - 1].copy(), o.loc['pelvis'][what[1] - 1].copy()))
             else:                                                 # a pose of its own
                 ends.append(None)
-        _solved[name] = match(s, *ends) if any(e is not None for e in ends) else s
+        s = match(s, *ends) if any(e is not None for e in ends) else s
+        _solved[name] = refresh(hang(s, *(e[0] if e else None for e in ends)))
     return _solved[name]
 
 

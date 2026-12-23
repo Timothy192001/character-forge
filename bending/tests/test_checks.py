@@ -164,7 +164,7 @@ class Finished(unittest.TestCase):
         """The exact test on a finished fighter: points at known depths under the surface of the clothes, and outside of it."""
         import delivered
         delivered.HOME = HOME
-        f, rest = delivered.Fighter('stone'), np.tile(np.eye(4), (65, 1, 1))
+        f, rest = delivered.Fighter('stone'), np.tile(np.eye(4), (len(rig.BONES), 1, 1))
         a, b, c = (f.pose(f.torso, rest[None])[0].astype(float)[f.torso_tri[:, i]] for i in range(3))
         n, mid = np.cross(b - a, c - a), (a + b + c) / 3
         n /= np.maximum(np.linalg.norm(n, axis=1), 1e-12)[:, None]
@@ -210,11 +210,11 @@ class Settled(unittest.TestCase):
                 seat = (at.room > .02) & (at.who.of == 'Trousers')
                 self.assertGreater(seat.sum(), 60)
                 _, same, count = settle.set_back(at, np.zeros(len(seat)))
-                bone = settle.moved(at.who.core, np.eye(4)[None, None].repeat(65, 1))[0]
+                bone = settle.moved(at.who.core, np.eye(4)[None, None].repeat(len(rig.BONES), 1))[0]
                 settle.save('air', at.who, settle.unit(at.who.p - bone) * (.042 * seat)[:, None], same, count)
                 bad = file()
                 who = check_garments.Dressed('air')
-                P, M = check_garments.moved(who.A, np.eye(4)[None, None].repeat(65, 1))[0], np.eye(4)[None].repeat(65, 0)
+                P, M = check_garments.moved(who.A, np.eye(4)[None, None].repeat(len(rig.BONES), 1))[0], np.eye(4)[None].repeat(len(rig.BONES), 0)
                 deep = seat & (at.inside > settle.INSIDE[0] + .07) & (who.p[:, 2] < -.05)
                 P[deep] += settle.unit(who.p - bone)[deep] * .05  # far outside
                 self.assertLess(who.noticed(P, *who.through(P, M))[0], .01)               # the lining has the colour of the coat

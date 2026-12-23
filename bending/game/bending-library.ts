@@ -67,7 +67,8 @@ export type ClipInfo = {
 export type Manifest = {
   version: number
   fps: number
-  rig: { bones: number; scale: number }
+  /** bones: those of the body. cloth_bones: more of them, which only carry robe, sleeves and hood; the clips move them. */
+  rig: { bones: number; cloth_bones?: string[]; scale: number }
   characters: { id: string; name: string; file: string; bends: string[]; scale: number; height: number }[]
   packs: Record<string, { title: string; file: string; clips: string[] }>
   clips: Record<string, ClipInfo>

@@ -9,12 +9,13 @@
 
 A control only moves between its own keys, and everything is in metres and degrees at the size of Athlete V68:
 lat = to the character's left, fwd = forward, up. Yaw + turns left, pitch + leans forward, roll + leans left.
-Frame 1 is the first frame, 30 frames are a second. The solver turns this into 65 bones (solver.py).
+Frame 1 is the first frame, 30 frames are a second. The solver turns this into bones (solver.py).
 """
 import copy
 
 import numpy as np
 
+from motion.alive import enliven
 from ws_channels import (FINE, FLOW_LAG, FLOWING, FOOT_L, FOOT_R, FPS, GUARD, LAG, Move, blur, coast, ease, fan, fingers, flow_slopes,
                          hermite, pchip, shift, spring, swing)
 
@@ -45,6 +46,8 @@ class Clip(Move):
     aliases = ()                                                  # other names for the same motion
     flowing = FLOWING + ('tumble', 'head', 'hips', 'leg', 'knee', 'flex', 'shrug')
     grounded = True                                               # the body only goes where the soles can push it
+    quiet = ()                                                    # spans (first, last frame) without any of that
+    life = .6                                                     # wind-up, follow-through, breath and balance of its own accord (alive.py)
     auto_root = True                                              # the root follows the hips' travel by itself
 
     def __init__(self, name, frames, title='', start=None, loop=False, flow=True):
@@ -318,6 +321,7 @@ class Clip(Move):
         N, F, loop = self.frames, self.fluid, self.loop
         t = np.arange((N - 1) * FINE + 1) / FINE + 1
         c = {n: self._track(n, t) for n in self.keys if n.rstrip('LR') in self.flowing}
+        enliven(self, c, t)
         fade = np.ones((len(t), 1)) if loop else ease(np.minimum((t - 1) / 5., (N - t) / 8.))[:, None]
         rest = np.ones((len(t), 1)) if loop else ease((N - t) / 7.)[:, None]
         around = (lambda fn, y: fn(np.concatenate([y[:-1]] * 2 + [y]))[-len(y):]) if loop else (lambda fn, y: fn(y))

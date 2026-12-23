@@ -193,7 +193,7 @@ def set_back(layers, need):
     far = goal
     for _ in range(12):                                           # no dents: around such a place the cloth goes back a little too
         far = np.minimum(np.maximum(goal, .3 * far + .7 * beside(far)), room)
-    way = unit(moved(who.core, np.eye(4)[None, None].repeat(65, 1))[0] - who.p)[first]
+    way = unit(moved(who.core, np.eye(4)[None, None].repeat(len(rig.BONES), 1))[0] - who.p)[first]
     for _ in range(4):
         way = unit(way + np.stack([beside(way[:, k]) for k in range(3)], 1))
     return (way * far[:, None])[same], same, count

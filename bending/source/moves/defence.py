@@ -15,6 +15,7 @@ def at_once(m, speed=(0., 0.)):
     """The first step comes too early, or a blow lands too hard, for the body to rest over its feet first: it leaves the guard on frame 1,
     already moving at `speed` (lat, fwd) in m/s."""
     m.still[0], m.enter, m.root_seat = False, speed, (GUARD_HIPS, None)
+    m.life = .3                                                   # no time to wind up: only the follow-through and the breath of a surprise
     return m
 
 
@@ -396,6 +397,7 @@ def knockback():
     """A blow that takes him off his feet: chest first, arms and legs left behind. The back slams down, the speed carries him over the right
     shoulder, both feet and a hand bite into the ground, and he scrambles up while he still slides away."""
     m, go = struck('Knockback', 'Knocked back', 42, (0, -4.2)), -3.1
+    m.life = 0                                                    # the blow does everything, he does nothing
     way = ((2, -.21), (5, -.62), (9, -1.13), (13, -1.62), (16, -2.02), (19, -2.40), (22, -2.72), (25, -2.96), (29, -3.10), (35, go - .058))
     track(m, *((f, .02, y) for f, y in way))
     for f, y in way:
@@ -486,6 +488,7 @@ def frozen(m, hurl=0.):
     chin down behind his fists, and only trembles. Two cracks give him a finger's width each; on 22 he coils, on 26 the ice flies apart.
     hurl: how far he leans to his left as it bursts."""
     m.flow(drag=8, alive=0)
+    m.life, m.quiet = .9, ((-9, 21),)
     pinned = ((-.30, .84, .45), (-.92, -.36, .12))
     locked = dict(pelvis=(-21, 1, 0), chest=(-30, 7, 0), look=(0, 2.4, 1.4), nod=6, shrugL=13, shrugR=13, handL=(.25, .30, -.04), handR=(-.17, .29, -.08), elbowL=20, elbowR=22)
     m.k(3, sink=.05, weight=.50, gripL='fist', gripR='fist', poseL=pinned, poseR=pinned, **locked).stop(3, 'handL', 'handR', 'chest', 'pelvis')
@@ -512,7 +515,7 @@ def break_free():
     m = frozen(Clip('Break_Free', 54, 'Breaks out of the ice'))
     m.aliases = ('Bend_R01_BreakFree_v01',)
     m.step('L', 25, 29, (.34, .22, 10), lift=.10, heel=6, stamp=True).step('L', 38, 45, m.home('L'), lift=.04, heel=10)
-    m.k(28, sink=.12, heelR=20, chest=(8, -16, 4), nod=-8, handL=(.62, .02, .18), handR=(-.60, .06, .20))
+    m.k(28, sink=.11, heelR=22, pelvis=(-5, -6, 1), chest=(11, -19, 5), nod=-9, handL=(.62, .02, .18), handR=(-.60, .06, .20))
     m.k(31, sink=.30, weight=.55, heelR=10, pelvis=(-10, 8, 0), chest=(-4, 14, 2), nod=4, look=(0, 4, 1.4), handL=(.56, .16, -.12), handR=(-.52, .12, -.14), elbowL=44, elbowR=48, gripL='balance',
         gripR='balance', poseL='down', poseR='down')
     m.k(35, sink=.30, heelR=0, pelvis=(-15, 13, 0), chest=(-18, 28, 0), handL=(.44, .34, -.16), handR=(-.32, .28, -.24), elbowL=34, elbowR=40, poseL='guard', poseR='guard_rear', gripL='soft', gripR='soft')

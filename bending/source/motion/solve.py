@@ -10,6 +10,7 @@ import envelope
 import rig
 from motion.arms import clear
 from motion.clip import Clip
+from motion.drape import still
 from motion.solver import HEEL, OFF, P0, STAGE, STAND, Body, Track, centre
 from motion.vec import Y, Z, back, dot, rot, smooth, turn, unit, ypr
 from ws_channels import ease
@@ -199,7 +200,7 @@ FADE = np.array([1, .79, .21])
 
 
 def match(s, first=None, last=None, fade=FADE):
-    """Let the clip begin and end exactly in other poses: (rot (65, 4), pelvis place against the root (3,)). A few frames ease over."""
+    """Let the clip begin and end exactly in other poses: (rot (78, 4), pelvis place against the root (3,)). A few frames ease over."""
     for pose, end, step in ((first, 0, 1), (last, -1, -1)):
         if pose is None:
             continue
@@ -222,11 +223,11 @@ _ready = None
 
 
 def ready():
-    """The shared guard, exactly: (rot (65, 4), pelvis place against the root)."""
+    """The shared guard, exactly: (rot (78, 4), pelvis place against the root)."""
     global _ready
     if _ready is None:
         s = solve(Clip('ready', 12, flow=False).guard(12))
-        _ready = s.rot[5].copy(), s.loc['pelvis'][5].copy()
+        _ready = still(s.rot[5].copy(), {b: m[5:6] for b, m in s.D.items()}), s.loc['pelvis'][5].copy()
     return _ready
 
 

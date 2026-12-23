@@ -12,6 +12,7 @@ import rig                                                        # noqa: E402
 import checks                                                     # noqa: E402
 import clips                                                      # noqa: E402
 import motion                                                     # noqa: E402,F401
+from motion import drape                                          # noqa: E402
 from motion.clip import Clip                                      # noqa: E402
 from motion.gait import gait                                      # noqa: E402
 from motion.solve import match, ready, solve                      # noqa: E402
@@ -20,7 +21,7 @@ from moves import _tests                                          # noqa: E402
 
 class Skeleton(unittest.TestCase):
     def test_rest_pose(self):
-        self.assertEqual(len(rig.BONES), 65)
+        self.assertEqual((len(rig.BODY), len(rig.BONES), rig.BONES[:65]), (65, 65 + len(rig.DRAPE), rig.BODY))
         W = rig.pose_world(rig.REST_Q[None])[0]
         self.assertLess(np.abs(W @ rig.IBM - np.eye(4)).max(), 1e-9)
         P = rig.motion_joints()
@@ -41,6 +42,75 @@ class Skeleton(unittest.TestCase):
         self.assertLess(max(np.abs(loc[b] - s.loc[b]).max() for b in loc), 1e-9)
 
 
+class Cloth(unittest.TestCase):
+    """The cloth bones: they swing away from the body, come to rest, and leave everything else alone."""
+    def angles(self, name):
+        s = clips.get(name)
+        return s, {b: np.array([drape.angles_of(q, rig.INDEX[b]) for q in s.rot[:, rig.INDEX[b]]]) for b in drape.CLOTH}
+
+    def test_which_way_is_out(self):
+        for b, sign in (('skirt_front_l', 1), ('skirt_back_l', -1)):                 # forward is +Z in the file
+            rot = rig.REST_Q[None].copy()
+            c = drape.CLOTH[b]
+            drape.write(rot, rig.INDEX[b], np.array([[c.pitch[0] or c.pitch[1], c.side[0] or c.side[1]]], float))
+            M = rig.pose_world(rot)[0] @ rig.IBM
+            p = np.array([.11, .5, 0, 1])
+            moved = (M[rig.INDEX[b]] @ p - p)[:3]
+            self.assertGreater(moved[2] * sign, .05, b + ' swings into the legs')
+            self.assertGreater(moved[0], .02, b + ' swings into the other leg')
+
+    def test_never_into_the_leg_and_never_too_far(self):
+        for name in ('Example_Jab', 'Earth_Slab_Shot_Quick', 'Jog_Forward'):
+            _, a = self.angles(name)
+            for b, c in drape.CLOTH.items():
+                for i, (low, high) in enumerate((c.pitch, c.side)):
+                    self.assertGreaterEqual(a[b][:, i].min(), low - 1e-6, f'{name} {b}')
+                    self.assertLessEqual(a[b][:, i].max(), high + 1e-6, f'{name} {b}')
+            self.assertGreater(np.ptp(a['skirt_back_l'][:, 0]), 3., 'the skirt does not move')
+
+    def test_it_stops_at_the_floor(self):
+        flat, a = np.eye(3)[None].repeat(20, 0), np.tile([-12., 0.], (20, 1))
+        level = flat @ np.array([[1, 0, 0], [0, .2, -.98], [0, .98, .2]])            # a thigh nearly level: swinging out means swinging down
+        for turned, height in ((flat, .9), (level, .9), (level, .2)):
+            P = np.tile([0., 0., height], (20, 1))
+            share = drape.on_the_floor('skirt_front_l', a, P, turned)
+            end = np.array([.05, -.12, -drape.END])
+            hung, swung = (turned[0] @ end + P[0])[2], (turned[0] @ drape.rot((1., 0, 0), a[0, 0] * share[0, 0]) @ end + P[0])[2]
+            self.assertGreaterEqual(swung, min(hung, drape.NEAR) - .01)
+            self.assertTrue(height < .5 or share.min() > .99, 'it is held back in the air')
+
+    def test_it_hangs_the_same_in_every_guard_and_flows_round_a_loop(self):
+        q, _ = ready()
+        s, _ = self.angles('Earth_Slab_Shot_Quick')
+        for b in drape.CLOTH:
+            for i in (0, -1):
+                self.assertGreater(abs(s.rot[i, rig.INDEX[b]] @ q[rig.INDEX[b]]), 1 - 1e-9)
+        _, a = self.angles('Jog_Forward')
+        for b, v in a.items():
+            self.assertLess(np.abs(v[0] - v[-1]).max(), 1e-4, b)          # degrees
+            self.assertLess(np.abs((v[1] - v[0]) - (v[-1] - v[-2])).max(), 4., b)
+
+
+class Life(unittest.TestCase):
+    def test_wind_up_and_follow_through(self):
+        def chest(life):
+            m = Clip('Throw', 40).k(14, chest=(-27, 6.4, 0)).k(20, chest=(30, 6.4, 0)).k(30, chest=(30, 6.4, 0))
+            m.life = life
+            return m.guard(40).fine()[2]['chest'][:, 0]
+        dead, live = chest(0.), chest(1.)
+        self.assertLess(live[13 * 8 - 20:13 * 8 + 12].min(), dead[13 * 8 - 20:13 * 8 + 12].min() - 1., 'no wind-up')
+        self.assertGreater(live[18 * 8:24 * 8].max(), dead[18 * 8:24 * 8].max() + 1., 'no follow-through')
+        self.assertLess(np.abs(live - dead)[[0, -1]].max(), 1e-9)
+
+    def test_the_frozen_stay_frozen(self):
+        m = Clip('Ice', 40)
+        m.quiet = ((-9, 20),)
+        still, t, _ = m.guard(40).fine()
+        n = Clip('Ice', 40)
+        n.life = 0
+        self.assertLess(np.abs(still['chest'] - n.guard(40).fine()[0]['chest'])[:20].max(), 1e-9)
+
+
 class Solver(unittest.TestCase):
     def test_every_trial_clip_keeps_the_limits(self):
         for name in [*_tests.CLIPS, 'Example_Jab']:
@@ -58,7 +128,7 @@ class Solver(unittest.TestCase):
         q, p = ready()
         s = clips.get('Example_Jab')
         for i in (0, -1):
-            keep = np.arange(65) != rig.INDEX['root']
+            keep = np.arange(len(rig.BONES)) != rig.INDEX['root']
             self.assertGreater(np.abs((s.rot[i] * q).sum(1))[keep].min(), 1 - 1e-9)
             self.assertLess(np.abs(s.loc['pelvis'][i] - p).max(), 1e-9)
 

@@ -6,7 +6,7 @@ Five realistic fighters and 100 moves for them, ready for a three.js game.
 
 - **Five fighters:** Stone and Earth (hooded, beige), Water (a hooded dark-blue robe), Fire and Air. Real cloth and leather surfaces, painted skin,
   eyes that catch the light.
-- **One skeleton:** all five have the same 65 bones, so every fighter can play every move. A new fighter gets all the moves
+- **One skeleton:** all five have the same 65 bones, and 13 more that only carry cloth (skirt, hem, sleeves, hood), so every fighter can play every move. A new fighter gets all the moves
   for free, a new move works on all fighters.
 - **100 moves** in six files, 30 frames a second, plus thirteen extras. The full list with lengths and frames: [CLIPS.md](CLIPS.md).
 - **One list for the game:** `animation-manifest.json` says for each move how long it is, on which frame the rock or the
@@ -109,7 +109,7 @@ every move on every fighter, on the finished files:
 | A foot goes under the floor | at most 5 mm |
 | The hem of a robe in the deepest stances | at most 60 mm into the floor (a cloth would lie on the ground there) |
 | An arm goes into the body | not at all (3 mm of measuring blur) |
-| Inner clothes or skin showing through the robe | goal 10 mm, never more than 25 mm (553 of 565 keep the goal; the others, on Air and Fire, miss it for a few frames). Cloth of nearly the same colour is not counted: Earth's, Stone's and Water's trousers can still cross their coats in wide steps and kicks |
+| Inner clothes or skin showing through the robe | goal 10 mm, never more than 25 mm (545 of 565 keep the goal, worst 16.7 mm; the others, on Air and Fire, miss it for a few frames). Cloth of nearly the same colour is not counted: Earth's, Stone's and Water's trousers can still cross their coats in wide steps and kicks |
 | The face | never covered by hood, collar or hair |
 | Loops | end where they begin, no snap |
 | Files | no error in the official glTF check, open in three.js and in Blender |
@@ -134,8 +134,12 @@ Needs Python 3 with numpy and Pillow, a C compiler for the cloth, and Node (`npm
 - V68's own file and the video of 16 December were not at hand when this was made. Stone is a new body on V68's exact
   skeleton, dressed after the descriptions of V68 in this project. The moves follow the written list, the earlier moves in
   `animations/` and the game's own timing table, not the video frame by frame.
-- The robes bend with the body. They are not simulated while the game runs, so a hem swings along with the legs instead of
-  flying on its own.
+- **Robes, sleeves and hoods swing** a moment behind the body and settle after it stops. That swing is worked out beforehand and is
+  part of each move, so it costs the game nothing. A program that plays the files as they are shows it (the page above,
+  `bending-library.ts`, `V68.glb`). The folder reader on the game's branch copies only the 23 body bones it knows: there the
+  moves have their new weight, but the cloth goes stiffly with the body as before.
+- **How lively a move is** can be measured: `python3 bending/source/qa/lifelike.py` prints wind-up, twist between hips and
+  shoulders, travel of the weight and stillness; with `--old <folder>` it compares two versions.
 - In Blender (File > Import > glTF) a fighter stands upright on Z and looks along −Y, like V68. Each move arrives as an action
   with its name (Blender adds `_Armature` behind it). Set the scene to 30 frames a second first.
 - Rocks, water, fire and wind are the game's part. The moves say where and when.

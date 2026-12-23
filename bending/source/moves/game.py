@@ -12,7 +12,7 @@ def rock_gauntlets():
     """Both fists go into the ground and come out in rock; the right one goes on into an uppercut, the left one falls like a hammer."""
     m = earth('Bend_E04_RockGauntlets_v01', 58, 'Rock gauntlets', drag=5)
     m.step('L', 2, 9, (.30, .40, 10), lift=.10, heel=-10)
-    key(m, 5, both=(.42, .24, .14), pose=AXE, grip='fist', elbow=66, weight=.3)
+    key(m, 5.2, both=(.40, .20, .24), pelvis=(-22, -5, 0), chest=(-30, -12, 0), pose=AXE, grip='fist', elbow=66, weight=.3)
     drop(m, 3, 12, .52, .03, give=.02)
     strike(m, 13, 1, jolt=1.2, weight=.55, pelvis=(-12, 42, 0), chest=(-14, 82, 0), look=(0, 2.4, .4), both=(.262, .175, -.55), pose=DOWN, elbow=42)
     key(m, 17, sink=.50, chest=(-24, 74, -6), pelvis=(-24, 36, 0), handL=(.24, .20, -.48), handR=(-.24, .06, -.55), pose=DOWN, elbow=30, weight=.45)
@@ -26,7 +26,8 @@ def rock_gauntlets():
     m.step('L', 33, 40, (.24, .66, 4), lift=.16, heel=-12, stamp=True)
     strike(m, 41, 1.5, jolt=1.6, weight=.82, lean=(0, .02), sink=.40, pelvis=(-2, 24, 0), chest=(-12, 48, 6), look=(0, 3, .8), handL=(.05, .50, -.16), handR=(-.32, -.08, -.24),
            poseL=((-.05, .85, -.55), (-1., .0, .1)), poseR=CHAMBER, grip='fist', elbowL=44, elbowR=26, heelR=34)
-    key(m, 45, sink=.37, chest=(-12, 42, 5), handL=(.06, .48, -.20), handR=(-.32, -.06, -.24))
+    key(m, 43, sink=.42, chest=(-16, 54, 5), pelvis=(-5, 26, 0), handL=(.05, .50, -.21), handR=(-.32, -.11, -.22))
+    key(m, 46, sink=.35, chest=(-13, 39, 4), pelvis=(-6, 20, 0), handL=(.08, .46, -.20), handR=(-.32, -.02, -.24))
     m.step('L', 46, 53, (.175, .15, 0), lift=.06, heel=14)
     key(m, 49.5, weight=.35, sink=.16, pelvis=(-16, 6, 0), chest=(-22, 10, 0), look=(0, 4, 1.6), both=(.52, .26, -.26), pose=((.55, .55, -.6), (0, .5, -.85)), grip='splay', elbow=56, heelR=6)
     key(m, 53, sink=.05, both=(.42, .34, -.16), pose='guard', grip='soft', elbow=36, heelR=0)

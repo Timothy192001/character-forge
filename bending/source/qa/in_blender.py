@@ -2,7 +2,7 @@
 
   blender -b --factory-startup -P bending/source/qa/in_blender.py -- [FILE.glb ...]        (no files: fighters, packs and the one-file version)
 
-Checks what an animator relies on: 65 bones, +Z up, the fighter looks along -Y with the left hand on +X, soles on the floor, 30 fps, every clip
+Checks what an animator relies on: 65 bones and the 13 that carry cloth, +Z up, the fighter looks along -Y with the left hand on +X, soles on the floor, 30 fps, every clip
 an action with its exact name (plus Blender's own ending "_Armature") and length, and every part of the fighter bound to the skeleton. Exit code 1 if anything is wrong.
 """
 import json
@@ -30,8 +30,8 @@ def look(path, manifest):
     if len(rigs) != 1:
         return [f'{name}: {len(rigs)} skeletons instead of 1'], ''
     rig = rigs[0]
-    if len(rig.data.bones) != 65:
-        bad.append(f'{len(rig.data.bones)} bones instead of 65')
+    if len(rig.data.bones) != 65 + len(manifest['rig']['cloth_bones']):
+        bad.append(f"{len(rig.data.bones)} bones instead of 65 + {len(manifest['rig']['cloth_bones'])}")
     clips = {**manifest['clips'], **manifest['extra_clips']}
     clips |= {a: c for c in list(clips.values()) for a in c.get('aliases', [])}
     want = None
