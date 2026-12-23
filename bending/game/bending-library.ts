@@ -5,6 +5,7 @@
 //   scene.add(fighter.root)
 //   const other = await lib.spawn('stone', 'battlegear')         // the same fighter without the robe; every move plays on both
 //   await other.wear('forged', 'menpo', 'cape')                  // gear over any outfit; wear() takes it all off again
+//   await other.look({ skin: 'olive', hair: 'locs', hairColour: 'auburn' })      // in any outfit; look({}) is the fighter as made
 //   await lib.pack('earth_stone')                                // packs load when a clip is first used, or ahead of time like this
 //   fighter.on.fx = (fx) => spawnEffect(fx.name, fighter.place(fx))
 //   fighter.on.hit = (box, first) => first && strike(fighter.place(box), box.radius, box.damage)
@@ -15,10 +16,14 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
+import { hairMaterial, maskTexture, pressHair, skinMaterial, type HairColour, type HairTable, type Look, type Masks, type Rgb, type SkinTable } from './looks.ts'
+
+export type { HairColour, HairStyle, Look, Rgb, SkinColours, SkinTone } from './looks.ts'
 
 export type FighterName = 'earth' | 'stone' | 'water' | 'fire' | 'air'
-/** What a fighter wears: the robe, close-fitting battlegear, or laced samurai armour. Same body, same bones, same moves. */
-export type Outfit = 'robe' | 'battlegear' | 'samurai'
+/** What a fighter wears: the robe, close-fitting battlegear, laced samurai armour, bare chest and sash (the women wear a chest wrap), a
+    sleeveless gi, a desert wanderer's scarf and tunic, a plate carrier with combat trousers, or ceremonial silk. Same bones, same moves. */
+export type Outfit = 'robe' | 'battlegear' | 'samurai' | 'warrior' | 'monk' | 'wanderer' | 'soldier' | 'royal'
 /** What goes on over an outfit. Of gear for the same place (arms, face, head, shoulders, back) only one can be on. */
 export type Gear = 'forged' | 'kote' | 'wraps' | 'menpo' | 'headband' | 'pauldrons' | 'cape'
 export type Place = [left: number, up: number, forward: number]
@@ -75,11 +80,19 @@ export type Manifest = {
   fps: number
   /** bones: those of the body. cloth_bones: more of them, which only carry robe, sleeves and hood; the clips move them. */
   rig: { bones: number; cloth_bones?: string[]; scale: number }
-  characters: { id: string; name: string; file: string; bends: string[]; scale: number; height: number }[]
+  characters: { id: string; name: string; file: string; bends: string[]; scale: number; height: number; hood?: boolean }[]
   /** The fighters again in other clothes; `of` says who it is. */
-  outfits?: { id: string; name: string; of: string; file: string; scale: number; height: number }[]
-  /** hides: parts of the outfit whose names begin like this make room for the item. files: by fighter, all items for all outfits in one. */
-  gear?: { items: Record<Gear, { name: string; slot: string; hides: string[] }>; files: Record<FighterName, string> }
+  outfits?: { id: string; name: string; of: string; file: string; scale: number; height: number; hood?: boolean }[]
+  /** hides: parts of the outfit whose names begin like this make room for the item. files: by fighter, all items for robe, battlegear and
+      samurai armour in one; more: the same items for the other outfits. */
+  gear?: {
+    items: Record<Gear, { name: string; slot: string; hides: string[] }>
+    files: Record<FighterName, string>
+    more?: { outfits: Outfit[]; files: Record<FighterName, string> }
+  }
+  /** Skin tones and hairstyles for `Bender.look`; see looks.ts. */
+  skins?: SkinTable
+  hair?: HairTable
   packs: Record<string, { title: string; file: string; clips: string[] }>
   clips: Record<string, ClipInfo>
   extra_clips: Record<string, ClipInfo>
@@ -89,6 +102,7 @@ type Travel = { x: Float32Array; z: Float32Array; yaw: Float32Array }
 /** fx: the effects in the order in which they come. */
 type Ready = { clip: T.AnimationClip; travel: Travel; info: ClipInfo; fx: Fx[] }
 type Open = (file: string) => Promise<{ scene: T.Group; animations: T.AnimationClip[] }>
+type OpenPicture = (file: string) => Promise<T.Texture>
 
 const up = new T.Vector3(0, 1, 0)
 
@@ -136,12 +150,17 @@ export class BendingLibrary {
   private names = new Map<string, string>()
   private all: Record<string, ClipInfo>
   private open: Open
+  private openPicture: OpenPicture
+  private hairs = new Map<string, Promise<T.SkinnedMesh[]>>()
+  private masks = new Map<string, Promise<Masks>>()
+  private made = new WeakMap<T.Material, Map<string, T.Material>>()
   readonly manifest: Manifest
 
-  /** open: how a file becomes a scene; tests give their own. */
-  constructor(manifest: Manifest, open: Open) {
+  /** open, openPicture: how a file becomes a scene or a picture; tests give their own. */
+  constructor(manifest: Manifest, open: Open, openPicture: OpenPicture = (file) => new T.TextureLoader().loadAsync(file)) {
     this.manifest = manifest
     this.open = open
+    this.openPicture = openPicture
     this.all = { ...manifest.clips, ...manifest.extra_clips }
     for (const [name, info] of Object.entries(this.all)) for (const n of [name, info.role ?? name, ...(info.aliases ?? [])]) this.names.set(n, name)
   }
@@ -150,7 +169,7 @@ export class BendingLibrary {
     const answer = await fetch(base + 'animation-manifest.json')
     if (!answer.ok) throw Error('No animation-manifest.json in ' + base)
     const loader = new GLTFLoader()
-    return new BendingLibrary(await answer.json(), (file) => loader.loadAsync(base + file))
+    return new BendingLibrary(await answer.json(), (file) => loader.loadAsync(base + file), (file) => new T.TextureLoader().loadAsync(base + file))
   }
 
   /** What the manifest says about a clip. Its role ('earth.wall') and its name in the game's first version (Bend_...) work too. */
@@ -176,14 +195,42 @@ export class BendingLibrary {
     return new Bender(this, clone(model) as T.Group, name, outfit)
   }
 
-  /** The meshes of all gear of a fighter; each says in `userData` which item it is and for which outfit it is made. */
-  gear(name: FighterName): Promise<T.SkinnedMesh[]> {
-    return this.once(this.gears, name, async () => {
-      const out: T.SkinnedMesh[] = []
-      const { scene } = await this.open(this.manifest.gear!.files[name])
-      scene.traverse((o) => o instanceof T.SkinnedMesh && out.push(o))
-      return out
+  /** The meshes of all gear of a fighter for an outfit (and for those that share its file); each says in `userData` which item it is and
+      for which outfit it is made. */
+  gear(name: FighterName, outfit: Outfit = 'robe'): Promise<T.SkinnedMesh[]> {
+    const { files, more } = this.manifest.gear!
+    const file = (more?.outfits.includes(outfit) ? more.files : files)[name]
+    return this.once(this.gears, file, () => this.meshes(file))
+  }
+
+  /** The meshes of all hairstyles of a fighter; `userData` says of which style, and whether it is `loose` (not worn under a hood). */
+  hair(name: FighterName): Promise<T.SkinnedMesh[]> {
+    return this.once(this.hairs, name, () => this.meshes(this.manifest.hair!.files[name]))
+  }
+
+  private async meshes(file: string) {
+    const out: T.SkinnedMesh[] = []
+    const { scene } = await this.open(file)
+    scene.traverse((o) => o instanceof T.SkinnedMesh && out.push(o))
+    return out
+  }
+
+  /** Where hairs, lips, palms and nails are on the skin picture of a fighter. */
+  skinMasks(name: FighterName): Promise<Masks> {
+    return this.once(this.masks, name, async () => {
+      const { ink, zones } = this.manifest.skins!.of[name].masks
+      const [a, b] = await Promise.all([this.openPicture(ink), this.openPicture(zones)])
+      return { ink: maskTexture(a), zones: maskTexture(b) }
     })
+  }
+
+  /** The same change of a material is made only once, however many fighters have it. */
+  variant(from: T.Material, key: string, make: () => T.Material): T.Material {
+    let all = this.made.get(from)
+    if (!all) this.made.set(from, (all = new Map()))
+    let m = all.get(key)
+    if (!m) all.set(key, (m = make()))
+    return m
   }
 
   pack(name: string): Promise<Map<string, Ready>> {
@@ -240,6 +287,12 @@ export class Bender {
   private clothes: T.SkinnedMesh[] = []
   private extra: T.SkinnedMesh[] = []
   private dressing = 0
+  /** Skin tone and hair as they are now; empty: as the fighter was made. */
+  looks: Look = {}
+  private styled: T.SkinnedMesh[] = []
+  private original = new Map<T.SkinnedMesh, T.Material>()
+  private gearHides: string[] = []
+  private styling = 0
 
   constructor(lib: BendingLibrary, model: T.Group, name: FighterName, outfit: Outfit = 'robe') {
     this.lib = lib
@@ -253,6 +306,7 @@ export class Bender {
         o.frustumCulled = false // the box of the rest pose says nothing about a leap
         o.castShadow = o.receiveShadow = true
         this.clothes.push(o)
+        this.original.set(o, o.material as T.Material)
       }
     })
     this.root.add(model)
@@ -266,25 +320,70 @@ export class Bender {
     const items = this.lib.manifest.gear?.items
     for (const g of gear) if (!items?.[g]) throw Error('No gear called ' + g)
     const on = gear.filter((g, i) => !gear.slice(i + 1).some((later) => items![later].slot === items![g].slot))
-    const all = on.length ? await this.lib.gear(this.name) : []
+    const all = on.length ? await this.lib.gear(this.name, this.outfit) : []
     if (mine !== this.dressing) return false
     for (const o of this.extra) o.removeFromParent()
-    const beside = this.clothes[0]
-    this.extra = all
-      .filter((o) => o.userData.outfit === this.outfit && on.includes(o.userData.item))
-      .map((from) => {
-        const o = new T.SkinnedMesh(from.geometry, from.material)
-        o.name = from.name
-        o.userData = from.userData
-        o.bind(beside.skeleton, from.bindMatrix)
-        o.frustumCulled = false
-        o.castShadow = o.receiveShadow = true
-        beside.parent!.add(o)
-        return o
-      })
-    const hides = on.flatMap((g) => items![g].hides)
-    for (const o of this.clothes) o.visible = !hides.some((h) => o.name.startsWith(h))
+    this.extra = all.filter((o) => o.userData.outfit === this.outfit && on.includes(o.userData.item)).map((o) => this.join(o))
+    this.gearHides = on.flatMap((g) => items![g].hides)
     this.worn = on
+    this.arrange()
+    return true
+  }
+
+  /** A mesh from another file on this fighter's own skeleton. */
+  private join(from: T.SkinnedMesh, material = from.material) {
+    const beside = this.clothes[0]
+    const o = new T.SkinnedMesh(from.geometry, material)
+    o.name = from.name
+    o.userData = from.userData
+    if (from.morphTargetDictionary) {
+      o.morphTargetDictionary = from.morphTargetDictionary
+      o.morphTargetInfluences = from.morphTargetInfluences!.map(() => 0)
+    }
+    o.bind(beside.skeleton, from.bindMatrix)
+    o.frustumCulled = false
+    o.castShadow = o.receiveShadow = true
+    beside.parent!.add(o)
+    return o
+  }
+
+  /** What is hidden by gear or by another hairstyle, and how hair gives way to hood and headband. */
+  private arrange() {
+    const hides = this.gearHides
+    for (const o of this.clothes) o.visible = !hides.some((h) => o.name.startsWith(h)) && !(this.looks.hair && o.name === 'Hair')
+    for (const o of this.styled) pressHair(o, this.hooded, this.worn.includes('headband'))
+  }
+
+  /** Does this outfit have a raised hood? */
+  get hooded() {
+    const { characters, outfits } = this.lib.manifest
+    const id = this.outfit === 'robe' ? this.name : `${this.name}_${this.outfit}`
+    return !![...characters, ...(outfits ?? [])].find((c) => c.id === id)?.hood
+  }
+
+  /** Give the fighter exactly this look: skin tone, hairstyle, hair colour; what is left out is as the fighter was made. Works in every
+      outfit and with all gear, at any moment. False if another look was asked for while a file was still loading. */
+  async look(look: Look = {}): Promise<boolean> {
+    const mine = ++this.styling
+    const { skins, hair } = this.lib.manifest
+    if (typeof look.skin === 'string' && !skins?.tones[look.skin]) throw Error('No skin tone called ' + look.skin)
+    if (look.hair && !hair?.styles[look.hair]) throw Error('No hairstyle called ' + look.hair)
+    if (typeof look.hairColour === 'string' && !hair?.colours[look.hairColour]) throw Error('No hair colour called ' + look.hairColour)
+    const any = !!(look.skin || look.hair || look.hairColour)
+    const [masks, styles] = await Promise.all([any ? this.lib.skinMasks(this.name) : null, look.hair || look.hairColour ? this.lib.hair(this.name) : []])
+    if (mine !== this.styling) return false
+    const colour = look.hairColour ?? skins?.of[this.name].hair
+    const tinted = (m: T.Material) => this.lib.variant(m, 'hair ' + colour, () => hairMaterial(m, colour as HairColour | Rgb, hair!))
+    const key = JSON.stringify([look.skin, look.hair, look.hairColour])
+    for (const [o, own] of this.original) {
+      if (any && own.name.startsWith('skin')) o.material = this.lib.variant(own, key, () => skinMaterial(own, this.name, look, skins!, hair!, own.name === 'skin' ? masks : null))
+      else if (look.hairColour && own.name === 'hair') o.material = tinted(styles[0].material as T.Material)
+      else o.material = own
+    }
+    for (const o of this.styled) o.removeFromParent()
+    this.styled = look.hair ? styles.filter((o) => o.userData.style === look.hair).map((o) => this.join(o, tinted(o.material as T.Material))) : []
+    this.looks = { ...look }
+    this.arrange()
     return true
   }
 

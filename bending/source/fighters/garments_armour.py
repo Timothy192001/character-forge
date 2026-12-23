@@ -447,6 +447,8 @@ class Fitted:
 
     def grip(self, points, *names):
         some = [q for n in names for q in self.meshes.get(n, ())]
+        if not some:                                              # nothing but skin there
+            return self.field.near(points, 'trunk')
         k = np.r_[0, np.cumsum([len(p) for p, _, _ in some])]
         p, w = np.concatenate([q[0] for q in some]), np.concatenate([q[2] for q in some])
         t = np.concatenate([q[1] + a for q, a in zip(some, k)])

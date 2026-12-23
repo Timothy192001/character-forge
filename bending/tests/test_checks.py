@@ -254,5 +254,34 @@ class Settled(unittest.TestCase):
                         np.testing.assert_array_equal(bad.array(i)[face], new.array(i_new)[face])
 
 
+class Looks(unittest.TestCase):
+    """source/qa/check_looks.py: hair in the face, through a hood, below a headband and in the shoulder has to be noticed."""
+
+    def test_hair_in_the_wrong_place_is_found(self):
+        sys.path[:0] = [os.path.join(rig.HERE, 'qa')]
+        import check_looks as looks
+        normal = looks.points
+
+        def moved(by):
+            def points_(g, p, shape=None):
+                out = normal(g, p, shape)
+                return out + by if 'style' in g.j['meshes'][0].get('extras', {}) else out
+            return points_
+        try:
+            find = lambda by: (setattr(looks, 'points', moved(np.array(by))), looks.measure(('water', ['swept'], 60, ['locomotion']))['water', 'swept'])[1]
+            good = find([0, 0, 0])
+            for k, limit in looks.LIMIT.items():
+                self.assertLessEqual(good[k][0], limit, k)
+            low = find([0, -.05, .05])                            # a wig that has slipped over the eyes
+            self.assertGreater(low['face'][0], 0)
+            self.assertGreater(low['skin'][0], 0)
+            high = find([0, .04, -.03])                           # one that stands off at the top and the back
+            self.assertGreater(high['hood'][0], looks.LIMIT['hood'])
+            self.assertGreater(high['band'][0], looks.LIMIT['band'])
+            self.assertGreater(find([0, -.10, .03])['back'][0], looks.LIMIT['back'])
+        finally:
+            looks.points = normal
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=1)

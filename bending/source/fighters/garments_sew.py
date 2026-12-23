@@ -70,11 +70,30 @@ def light(w):
     return seen
 
 
+def below_shirt(w, close=.002, deep=.05):
+    """Skin right below a shirt with short or no sleeves, farther from its rims than `close`: in a pose it would come up through the cloth."""
+    _, x, _ = w.cloth['tunic']
+    t = w.layers['tunic'][1]
+    rim, used = np.zeros(len(x), bool), np.unique(t)
+    rim[np.unique(border(t))] = True
+    away = lambda p, q: np.sqrt(np.maximum((p ** 2).sum(1)[:, None] + (q ** 2).sum(1) - 2 * p @ q.T, 0))
+    inner = away(x[used], x[rim]).min(1) > close
+    out = np.zeros(len(w.body.design), bool)
+    mine = np.unique(w.body.tris)
+    for part in np.array_split(mine, 12):
+        d = away(w.body.design[part], x[used])
+        k = d.argmin(1)
+        out[part] = (d.min(1) < deep) & inner[k]
+    return out & ~w.body.regions['head']
+
+
 def make(body, recipe, mark):
     """Sew the outfit of one fighter and write its cache."""
     w = sew(body, recipe['outfit']['wear'])
     out, info = dict(mark=mark, covered=hidden_skin(body, w.pieces, 'hood' in w.cloth and not w.cloth['hood'][2]['down'],
                                                snug=None if w.solid else .022)), []
+    if recipe.get('bare') and 'tunic' in w.cloth:
+        out['covered'] = out['covered'] | below_shirt(w)
     for k, (m, bright) in enumerate(zip(w.pieces, light(w))):
         edge = np.zeros(len(m['p']), bool)
         edge[np.unique(border(m['t']))] = True

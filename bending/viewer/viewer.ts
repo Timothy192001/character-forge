@@ -3,10 +3,11 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import { type Bender, BendingLibrary, type ClipInfo, type FighterName, type Fx, type Gear, type Hitbox, type Outfit } from '../game/bending-library.ts'
+import { type Bender, BendingLibrary, type ClipInfo, type FighterName, type Fx, type Gear, type HairColour, type HairStyle, type Hitbox, type Look, type Outfit, type Rgb, type SkinTone } from '../game/bending-library.ts'
 
 const $ = <E extends HTMLElement>(id: string) => document.getElementById(id) as E
 const FIGHTERS: [FighterName, string, number][] = [['stone', 'Stone', 0x9a8f80], ['earth', 'Earth', 0x7d9a4e], ['water', 'Water', 0x3f8fd0], ['fire', 'Fire', 0xe0592a], ['air', 'Air', 0xe8c777]]
+const OUTFITS: [Outfit, string][] = [['robe', 'Robe'], ['battlegear', 'Battlegear'], ['samurai', 'Samurai'], ['warrior', 'Shirtless'], ['monk', 'Monk gi'], ['wanderer', 'Wanderer'], ['soldier', 'Soldier'], ['royal', 'Royal']]
 const TINT: Record<string, number> = { earth_stone: 0xd09a5a, water_ice: 0x6ccbff, fire: 0xff8a3a, air: 0xe9f4ff, defence: 0xffe08a, locomotion: 0xffffff }
 const HOME_CLIP: Record<FighterName, string> = { stone: 'Earth_Splitstone', earth: 'Earth_Boulder_Hurl', water: 'Water_Whip_1', fire: 'Fire_Spin_Kick', air: 'Air_Cyclone_Spin' }
 
@@ -79,6 +80,7 @@ scene.add(blow)
 // ---- what is on
 let fighter: Bender | undefined, who: FighterName = 'stone', outfit: Outfit = 'robe', clip = '', info: ClipInfo | undefined
 const gear = new Set<Gear>()
+const look: Look = {}
 let running = true, rest = 0, ticket = 0, bones: T.SkeletonHelper | undefined
 const checked = (id: string) => $<HTMLInputElement>(id).checked
 
@@ -89,7 +91,7 @@ async function pickFighter(name: FighterName, first = '') {
   document.querySelectorAll<HTMLButtonElement>('#outfits button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.outfit === outfit)))
   busy.textContent = 'Loading ' + name
   const next = await lib.spawn(name, outfit)
-  await next.wear(...gear)
+  await Promise.all([next.wear(...gear), next.look(look)])
   if (mine !== ticket) return
   fighter?.root.removeFromParent()
   bones?.removeFromParent()
@@ -101,6 +103,7 @@ async function pickFighter(name: FighterName, first = '') {
       spark(p, 0.32, 0.4, TINT[info!.pack] ?? 0xffffff)
     },
   }
+  showLook()
   bones = new T.SkeletonHelper(fighter.root)
   bones.visible = checked('bones')
   scene.add(fighter.root, bones)
@@ -120,11 +123,30 @@ async function pickClip(name: string) {
   note()
 }
 
-/** The address of the page says what is shown: #fire/Fire_Fireball/samurai/forged+cape */
+/** The address of the page says what is shown: #fire/Fire_Fireball/samurai/forged+cape/skin=olive+hair=locs+hairColour=auburn */
 function note() {
-  const on = [...gear].join('+')
-  history.replaceState(null, '', `#${who}/${clip}${outfit === 'robe' && !on ? '' : '/' + outfit}${on && '/' + on}`)
+  const on = [...gear].join('+'), own = Object.entries(look).map(([k, v]) => `${k}=${v}`).join('+')
+  history.replaceState(null, '', '#' + [who, clip, outfit === 'robe' && !on && !own ? '' : outfit, on, own].join('/').replace(/\/+$/, ''))
 }
+
+/** Another skin tone, hairstyle or hair colour; undefined: the fighter's own. */
+async function restyle(what: keyof Look, value?: string) {
+  if (value) (look as Record<string, string>)[what] = value
+  else delete look[what]
+  showLook()
+  note()
+  const mine = ticket
+  busy.textContent = 'Loading looks'
+  await fighter?.look(look)
+  if (mine === ticket) busy.textContent = ''
+}
+function showLook() {
+  $('looks').querySelectorAll('button').forEach((b) => {
+    b.setAttribute('aria-pressed', String((look as Record<string, string>)[b.dataset.what!] === (b.dataset.value || undefined)))
+    if (b.classList.contains('own')) b.style.setProperty('--c', css(b.dataset.what === 'skin' ? lib.manifest.skins!.of[who].tone : lib.manifest.skins!.of[who].hair))
+  })
+}
+const css = (c: Rgb) => `rgb(${c.join(' ')})`
 
 /** Put a piece of gear on or take it off; another one for the same place makes room. */
 async function toggle(item: Gear) {
@@ -227,9 +249,35 @@ for (const [name, title, tint] of FIGHTERS) {
   b.onclick = () => pickFighter(name)
   $('fighters').append(b)
 }
-document.querySelectorAll<HTMLButtonElement>('#outfits button').forEach((b) => {
-  b.onclick = () => ((outfit = b.dataset.outfit as Outfit), pickFighter(who, clip))
-})
+for (const [id, title] of OUTFITS) {
+  const b = document.createElement('button')
+  b.textContent = title
+  b.dataset.outfit = id
+  b.onclick = () => ((outfit = id), pickFighter(who, clip))
+  $('outfits').append(b)
+}
+const { skins, hair } = lib.manifest
+if (skins && hair)
+  for (const [title, what, choices] of [
+    ['Skin', 'skin', Object.entries(skins.tones).map(([id, t]) => [id, t.name, css(t.tone)])],
+    ['Hair', 'hair', Object.entries(hair.styles).map(([id, h]) => [id, h.name.split(/,| with/)[0].replace('Shoulder length', 'Shoulder-length')])],
+    ['Colour', 'hairColour', Object.entries(hair.colours).map(([id, c]) => [id, c.name, css(c.rgb)])],
+  ] as [string, keyof Look, [string, string, string?][]][]) {
+    const label = document.createElement('span'), row = document.createElement('div')
+    label.textContent = title
+    for (const [id, name, colour] of [['', 'Own', what === 'hair' ? undefined : '#888'] as [string, string, string?], ...choices]) {
+      const b = document.createElement('button')
+      if (colour) b.classList.add('swatch'), b.style.setProperty('--c', colour), id || b.classList.add('own')
+      else b.textContent = name
+      b.title = name
+      b.setAttribute('aria-label', `${title}: ${name}`)
+      b.dataset.what = what
+      b.dataset.value = id
+      b.onclick = () => restyle(what, id)
+      row.append(b)
+    }
+    $('looks').append(label, row)
+  }
 for (const [title, slots] of [['Gauntlets', ['arms']], ['Accessories', ['face', 'head', 'shoulders', 'back']]] as [string, string[]][]) {
   const label = document.createElement('span'), row = document.createElement('div')
   label.textContent = title
@@ -331,10 +379,15 @@ function frame() {
   rim.target.position.copy(orbit.target)
   renderer.render(scene, camera)
 }
-const [start, first, worn, extra] = location.hash.slice(1).split('/')
-if (worn === 'battlegear' || worn === 'samurai') outfit = worn
+const [start, first, worn, extra, own] = location.hash.slice(1).split('/')
+if (OUTFITS.some(([o]) => o === worn)) outfit = worn as Outfit
+for (const [k, v] of (own ?? '').split('+').map((x) => x.split('='))) {
+  if (k === 'skin' && skins && v in skins.tones) look.skin = v as SkinTone
+  if (k === 'hair' && hair && v in hair.styles) look.hair = v as HairStyle
+  if (k === 'hairColour' && hair && v in hair.colours) look.hairColour = v as HairColour
+}
 for (const g of (extra ?? '').split('+')) if (lib.manifest.gear && g in lib.manifest.gear.items) gear.add(g as Gear)
 showGear()
 await pickFighter(FIGHTERS.some(([n]) => n === start) ? (start as FighterName) : 'stone', first)
 frame()
-;(window as any).viewer = { lib, go, pickClip, pickFighter, get fighter() { return fighter } }
+;(window as any).viewer = { lib, go, pickClip, pickFighter, restyle, get fighter() { return fighter } }

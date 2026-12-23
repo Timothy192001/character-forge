@@ -19,7 +19,15 @@ from glb_pack import Glb                                          # noqa: E402
 
 HOME = os.environ.get('FORGE_BENDING', os.path.join(rig.ROOT, 'bending'))
 FIGHTERS = ('earth', 'stone', 'water', 'fire', 'air')
-OUTFITS = tuple(f'{f}_{o}' for o in ('battlegear', 'samurai') for f in FIGHTERS)               # the same people without robes
+CLOTHES = 'battlegear', 'samurai', 'warrior', 'monk', 'wanderer', 'soldier', 'royal'
+OUTFITS = tuple(f'{f}_{o}' for o in CLOTHES for f in FIGHTERS)    # the same people without their robes
+# what every outfit is made of; what a robe has (coat, hood, pendant) is in none of the first two
+PARTS = {'battlegear': {'Tunic', 'Trousers', 'Boots', 'Bracers', 'ShoulderGuard', 'Sash', 'Belt'},
+         'samurai': {'Tunic', 'Trousers', 'Boots', 'Bracers', 'ShoulderGuard', 'Sash', 'Belt', 'Cuirass', 'Tassets', 'Greaves', 'Plates'},
+         'warrior': {'SkinBody', 'Trousers', 'Boots', 'Sash', 'Belt'}, 'monk': {'Tunic', 'Trousers', 'Boots', 'Sash', 'Belt'},
+         'wanderer': {'Trousers', 'Boots', 'Sash', 'Belt'}, 'soldier': {'Tunic', 'Vest', 'Trousers', 'Boots', 'Belt'}, 'royal': {'Coat', 'Trousers', 'Boots', 'Sash', 'Belt'}}
+TONES = 'fair', 'beige', 'olive', 'golden', 'brown', 'ebony'
+STYLES = 'shaved', 'buzz', 'crop', 'topknot', 'swept', 'braids', 'locs', 'ponytail'
 GEAR = dict(forged='arms', kote='arms', wraps='arms', menpo='face', headband='head', pauldrons='shoulders', cape='back')      # what goes over any outfit
 # The counts that were asked for, with the moves an element has beyond the 100, and the clips in packs of their own: thirteen extras, six of the double jump.
 COUNT = dict(locomotion=22, defence=20, earth_stone=22, water_ice=18, fire=21, air=21, extras=13, acrobatics=6)
@@ -89,7 +97,7 @@ class Library(unittest.TestCase):
     def test_no_two_files_have_the_same_name(self):
         """The game takes files of the same name in different folders for one file."""
         names = [os.path.basename(p['file']) for p in self.m['packs'].values()] + [os.path.basename(c['file']) for c in self.m['characters'] + self.m['outfits']]
-        names += [os.path.basename(f) for f in self.m['gear']['files'].values()]
+        names += [os.path.basename(f) for t in (self.m['gear'], self.m['gear']['more'], self.m['hair']) for f in t['files'].values()]
         self.assertEqual(len(set(names)), len(names))
 
     def test_the_five_characters_are_listed(self):
@@ -98,7 +106,7 @@ class Library(unittest.TestCase):
             self.assertTrue(os.path.exists(os.path.join(HOME, c['file'])))
             self.assertTrue(c['name'] and c['bends'] and 1.5 < c['height'] < 2.1 and .8 < c['scale'] < 1.2)
 
-    def test_every_fighter_has_battlegear_and_armour(self):
+    def test_every_fighter_has_every_outfit(self):
         self.assertEqual({c['id']: c['of'] for c in self.m['outfits']}, {n: n.split('_')[0] for n in OUTFITS})
         person = {c['id']: c for c in self.m['characters']}
         for c in self.m['outfits']:
@@ -267,7 +275,12 @@ class Library(unittest.TestCase):
         with open(os.path.join(HOME, 'gear', 'gear.json')) as f:
             table = json.load(f)
         size = {c['id']: c['scale'] for c in self.m['characters']}
-        for who, file in gear['files'].items():
+        more = gear['more']
+        self.assertEqual(set(more['files']), set(FIGHTERS))
+        self.assertEqual(('robe', 'battlegear', 'samurai', *more['outfits']), ('robe', *CLOTHES))
+        jobs = [(who, f, ('robe', 'battlegear', 'samurai'), table[who]) for who, f in gear['files'].items()]
+        jobs += [(who, f, tuple(more['outfits']), table[who]['more']) for who, f in more['files'].items()]
+        for who, file, outfits, entry in jobs:
             path = os.path.join(HOME, file)
             g = Glb(path)
             skin = g.j['skins'][0]
@@ -290,8 +303,8 @@ class Library(unittest.TestCase):
                     if x['item'] != 'cape':
                         used = g.array(a['JOINTS_0'])[g.array(a['WEIGHTS_0']) > .01]
                         self.assertLess(used.max(), len(rig.BODY), f"{m['name']} hangs on the bones of the robe")
-            self.assertEqual(set(count), {(i, o) for i in GEAR for o in ('robe', 'battlegear', 'samurai')})
-            self.assertEqual(count, {(i, o): n for i, v in table[who]['items'].items() for o, n in v['triangles'].items()})
+            self.assertEqual(set(count), {(i, o) for i in GEAR for o in outfits})
+            self.assertEqual(count, {(i, o): n for i, v in entry['items'].items() for o, n in v['triangles'].items()})
             self.assertLessEqual(max(count.values()), 9000)
         for name in FIGHTERS + OUTFITS:                           # nothing is left on the arms below other gauntlets
             g = Glb(os.path.join(HOME, 'fighters', f'{name}.glb'))
@@ -299,6 +312,65 @@ class Library(unittest.TestCase):
             self.assertTrue([n for n in names if n.startswith(tuple(gear['items']['forged']['hides']))], name)
             if 'ShoulderGuard' in names:
                 self.assertIn('ShoulderGuard', gear['items']['pauldrons']['hides'])
+
+    def test_the_hairstyles_hang_on_the_head(self):
+        """Every style for every head, on the same bones; what lies on the skull moves with the head alone and has a shape for hood and headband."""
+        hair, size = self.m['hair'], {c['id']: c['scale'] for c in self.m['characters']}
+        self.assertEqual(set(hair['styles']), set(STYLES))
+        self.assertGreaterEqual(len(hair['colours']), 6)
+        for c in hair['colours'].values():
+            self.assertTrue(c['name'] and len(c['rgb']) == 3 and all(0 <= x <= 255 for x in c['rgb']))
+        self.assertEqual(set(hair['files']), set(FIGHTERS))
+        for who, file in hair['files'].items():
+            g = Glb(os.path.join(HOME, file))
+            skin = g.j['skins'][0]
+            self.assertEqual([g.j['nodes'][n]['name'] for n in skin['joints']], rig.BONES)
+            ibm = np.swapaxes(g.array(skin['inverseBindMatrices']).reshape(-1, 4, 4), 1, 2)
+            self.assertLess(np.abs(ibm - rig.IBM).max(), 2e-4)
+            self.assertEqual(g.j['nodes'][0]['scale'], [size[who]] * 3)
+            self.assertLess(os.path.getsize(os.path.join(HOME, file)), 5e6)
+            self.assertEqual(len(g.j['materials']), 1)
+            count = {}
+            for m in g.j['meshes']:
+                with self.subTest(fighter=who, mesh=m['name']):
+                    x = m['extras']
+                    for p in m['primitives']:
+                        a = p['attributes']
+                        w = g.array(a['WEIGHTS_0'])
+                        used = {rig.BONES[k] for k in np.unique(g.array(a['JOINTS_0'])[w > .001])}
+                        count[x['style']] = count.get(x['style'], 0) + g.j['accessors'][p['indices']]['count'] // 3
+                        self.assertLess(np.abs(w.sum(1) - 1).max(), 1e-4)
+                        self.assertTrue(np.isfinite(g.array(a['POSITION'])).all())
+                        self.assertLess(np.abs(np.linalg.norm(g.array(a['NORMAL']), axis=1) - 1).max(), 1e-3)
+                        if x.get('loose'):
+                            self.assertLessEqual(used, {'Head', 'neck_01', 'spine_03', 'clavicle_l', 'clavicle_r'})
+                        else:
+                            self.assertEqual(used, {'Head'})
+                            self.assertEqual(m['extras']['targetNames'], ['hood', 'band'])
+                            self.assertEqual(len(p['targets']), 2)
+            self.assertEqual(set(count), set(STYLES) - {'shaved'})
+            self.assertLessEqual(max(count.values()), 11000)
+
+    def test_the_skin_tones(self):
+        """Six tones from light to deep for everyone, without a second fighter: two small pictures say what is lips, palms, nails and painted hair."""
+        light = lambda c: float(np.dot(np.array(c) / 255, (.2126, .7152, .0722)))
+        skins = self.m['skins']
+        self.assertEqual(tuple(skins['tones']), TONES)
+        for t in skins['tones'].values():
+            self.assertTrue(t['name'] and t['tone'][0] > t['tone'][1] > t['tone'][2] > 0, 'not a colour of skin')
+        steps = [light(skins['tones'][t]['tone']) for t in TONES]
+        self.assertTrue(all(a > b + .03 for a, b in zip(steps, steps[1:])), 'the tones do not go from light to deep')
+        self.assertEqual(set(skins['of']), set(FIGHTERS))
+        for who, own in skins['of'].items():
+            files = [os.path.join(HOME, own['masks'][k]) for k in ('ink', 'zones')]
+            self.assertLess(sum(map(os.path.getsize, files)), 4e5)
+            self.assertLess(own['fade'][0], own['fade'][1])
+        for name in OUTFITS:                                      # the bare trunk is a part of its own, with the same shading as the face
+            if name.endswith('_warrior'):
+                g = Glb(os.path.join(HOME, 'fighters', f'{name}.glb'))
+                p = next(m for m in g.j['meshes'] if m['name'] == 'SkinBody')['primitives'][0]
+                m = g.j['materials'][p['material']]
+                self.assertTrue({'normalTexture'} <= set(m) and {'baseColorTexture', 'metallicRoughnessTexture'} <= set(m['pbrMetallicRoughness']), 'no full set of pictures')
 
     def test_fighters_share_the_skeleton(self):
         with open(os.path.join(HOME, 'fighters', 'fighters.json')) as f:
@@ -322,11 +394,17 @@ class Library(unittest.TestCase):
                 if name in FIGHTERS:
                     self.assertTrue({'Coat', 'SashEnds'} <= cloth, 'the robe has lost its cloth bones')
                 else:
-                    self.assertIn('SashEnds', cloth, 'the sash has lost its cloth bones')
-                    self.assertFalse({'Coat', 'Hood', 'Pendant'} & set(worn), 'part of a robe')
-                    self.assertTrue({'Tunic', 'Trousers', 'Boots', 'Bracers', 'ShoulderGuard', 'Sash', 'Belt'} <= set(worn))
-                if name.endswith('_samurai'):
-                    self.assertTrue({'Cuirass', 'Tassets', 'Greaves', 'Plates'} <= set(worn), 'part of the armour is missing')
+                    outfit = name.split('_')[1]
+                    self.assertTrue(PARTS[outfit] <= set(worn), f'{PARTS[outfit] - set(worn)} missing')
+                    if outfit != 'soldier':
+                        self.assertIn('SashEnds', cloth, 'the sash has lost its cloth bones')
+                    if outfit in ('battlegear', 'samurai', 'warrior', 'soldier'):
+                        self.assertFalse({'Coat', 'Hood', 'Pendant'} & set(worn), 'part of a robe')
+                    else:
+                        self.assertIn('Coat', cloth, 'the skirt has lost its cloth bones')
+                    if outfit == 'warrior':                       # bare above the belt: the men entirely, the women with a wrap around the chest
+                        self.assertNotIn('Tunic', worn)
+                        self.assertEqual('ChestWrap' in worn, name.split('_')[0] in ('water', 'air'))
                 self.assertLessEqual(len(g.j['materials']), 10)
                 self.assertLessEqual(sum(g.j['accessors'][p['indices']]['count'] // 3 for m in g.j['meshes'] for p in m['primitives']), 45000)
                 self.assertLess(os.path.getsize(os.path.join(HOME, 'fighters', f'{name}.glb')), 8e6)

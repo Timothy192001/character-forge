@@ -3,13 +3,14 @@
 //   node bending/source/preview/shoot.mjs --out sheet.png [--fighter F.glb] [--pack P.glb --clip NAME]
 //        [--frames 1,8,20 | --count 12 | --every 4] [--views quarter,side] [--cell 300x400] [--columns 6]
 //        [--gear forged,menpo,cape]                       (put on over the fighter's outfit, see bending/gear/)
+//        [--skin olive] [--hair locs] [--hair-colour auburn]     (another look, see bending/game/looks.ts)
 //        [--trail hand_l,hand_r] [--clay] [--light studio|outdoor|room] [--fixed] [--zoom 1.2] [--turn 30] [--bones] [--quality 2] [--plain] [--fit]
 //
-// Frames count from 1. Each row of the sheet is one view. Views: front, quarter, quarter2, side, side2, back, top, low, face, face34,
+// Frames count from 1. Each row of the sheet is one view. Views: front, quarter, quarter2, side, side2, back, top, low, face, face34, nape,
 // profile, hands, hand_l, hand_r, palm_l, palm_r, bust, feet. The camera follows the fighter's travel unless --fixed is given. Grid lines are 0.5 m apart.
 import { createServer } from 'node:http'
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
+import { createRequire, stripTypeScriptTypes } from 'node:module'
 import { dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -46,9 +47,16 @@ const config = {
 }
 if (arg.gear) { // whose it is and what he wears: from the name of the file
   const [who, outfit = 'robe'] = fighter.split('/').pop().replace('.glb', '').split('_')
-  const folder = join(dirname(resolve(fighter)), '../gear'), { file, items } = JSON.parse(readFileSync(join(folder, 'gear.json'), 'utf8'))[who]
+  const folder = join(dirname(resolve(fighter)), '../gear'), { file: first, items, more } = JSON.parse(readFileSync(join(folder, 'gear.json'), 'utf8'))[who]
+  const file = more?.outfits.includes(outfit) ? more.file : first
   const worn = String(arg.gear).split(',')
   config.gear = { file: give(join(folder, file.split('/').pop())), outfit, items: worn, hides: worn.flatMap((i) => items[i].hides) }
+}
+if (arg.skin || arg.hair || arg['hair-colour']) {
+  const id = fighter.split('/').pop().replace('.glb', ''), who = id.split('_')[0], home = join(ROOT, 'bending')
+  const { skins, hair, characters, outfits } = JSON.parse(readFileSync(join(home, 'animation-manifest.json'), 'utf8')), { ink, zones } = skins.of[who].masks
+  config.look = { who, skins, hair, hooded: !![...characters, ...outfits].find((c) => c.id === id)?.hood, look: { skin: arg.skin, hair: arg.hair, hairColour: arg['hair-colour'] },
+    files: { ink: give(join(home, ink)), zones: give(join(home, zones)), hair: give(join(home, hair.files[who])) } }
 }
 const server = createServer((q, r) => {
   const url = decodeURI(q.url.split('?')[0])
@@ -57,6 +65,7 @@ const server = createServer((q, r) => {
   if (!p && url.startsWith('/root/')) p = join(ROOT, url.slice(6))
   if (!p || !existsSync(p) || !statSync(p).isFile()) return (r.statusCode = 404), r.end()
   r.setHeader('content-type', TYPES[extname(p)] ?? 'application/octet-stream')
+  if (p.endsWith('.ts')) return r.setHeader('content-type', 'text/javascript'), r.end(stripTypeScriptTypes(readFileSync(p, 'utf8')))
   r.end(readFileSync(p))
 })
 await new Promise((ok) => server.listen(0, '127.0.0.1', ok))

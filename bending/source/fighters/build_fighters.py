@@ -1,9 +1,10 @@
 """Put the fighters together, from the repository alone and with one command:
 
-python3 bending/source/fighters/build_fighters.py [stone earth water fire air ...]    (no names: all five; `battlegear` or `samurai`: all
-of them in that outfit)
+python3 bending/source/fighters/build_fighters.py [stone earth water fire air ...]    (no names: all five; `battlegear`, `warrior` ...:
+all of them in that outfit)
 
-recipes.json says who they are, battlegear.json and samurai.json what they wear instead of the robe (stone_battlegear, water_samurai ...). Body, skin, eyes and hair come from the modules in this folder, the clothes from garments.py. The
+recipes.json says who they are, battlegear.json, samurai.json, warrior.json ... what they wear instead of the robe (stone_battlegear,
+water_samurai ...; recipes.OUTFITS has them all). Body, skin, eyes and hair come from the modules in this folder, the clothes from garments.py. The
 result is bending/fighters/<name>.glb, ready for any glTF reader, and one line per fighter in bending/fighters/fighters.json.
 Needs numpy and Pillow; about a minute per fighter, a few seconds if only the clothes changed.
 """
@@ -25,6 +26,7 @@ import head                                                       # noqa: E402
 import recipes as book                                            # noqa: E402
 import rig                                                        # noqa: E402
 import skin                                                       # noqa: E402
+import skin_body                                                  # noqa: E402
 from parts import Material, Part, write_fighter                   # noqa: E402
 
 OUT = os.path.join(rig.ROOT, 'bending', 'fighters')
@@ -42,11 +44,12 @@ def suit(person):
         'suit': Material(base=(.03, .03, .035, 1), roughness=.9)}
 
 
-def tucked(person, covered, clothes):
+def tucked(person, covered, clothes, bare=False):
     """The same person with the skin under the clothes a little deeper than it really is: raised arms lift the collarbones more
     than the cloth that lies on them, and skin would come through. What is in sight stays, and so does the neck inside a hood."""
     use, piece, _ = skin.layout()
-    near = np.unique(human.skin_faces()[0][use[np.isin(piece, (skin.NECK, skin.WRIST))]])
+    use = use[np.isin(piece, (skin.NECK, skin.WRIST))]
+    near = np.unique(human.skin_faces()[0][np.r_[use, skin_body.layout()[0]] if bare else use])
     p, n = person.design[near], person.design_normals[near]
     middles = lambda q, t: ((q[t[:, k]] + q[t[:, k - 1]]) / 2 for k in range(3))
     cloth = np.concatenate([x for q, t, *_ in clothes for x in (q, q[t].mean(1), *middles(q, t))])
@@ -63,6 +66,23 @@ def tucked(person, covered, clothes):
     person = copy.copy(person)
     person.points = person.points - deep[:, None] * person.normals
     return person
+
+
+def lighter(table):
+    """The same materials with smaller pictures: with seven outfits for each fighter every megabyte counts. The face stays as it is."""
+    from PIL import Image
+    for name, m in table.items():
+        if name in ('eyes', 'hair'):
+            continue
+        most = 2048 if name.startswith('skin') else 1024 if name in ('trim', 'armour') else 704
+        for k in ('color', 'normal', 'orm'):
+            im = getattr(m, k)
+            if im is None:
+                continue
+            im = Image.open(im) if isinstance(im, (str, os.PathLike)) else Image.fromarray(im) if isinstance(im, np.ndarray) else im
+            n = min(most // 2 if k == 'orm' and name.startswith('skin') else most, im.width)
+            setattr(m, k, im.convert('RGB').resize((n, n), Image.LANCZOS) if n < im.width else im)
+        m.quality, m.relief = (88 if name == 'skin' else 84), 86
 
 
 def shadowed(person, parts, strength):
@@ -93,13 +113,18 @@ def make(name, recipe):
     pieces = [head.build(person, recipe['eyes']), hair.build(person, recipe['hair'], recipe['skin'], [d[:2] for d in draped]),
               (clothes, materials)]
     rest = sum(len(p.tris) for some, _ in pieces for p in some)
-    inner = person if covered is None else tucked(person, covered, draped)
+    inner = person if covered is None else tucked(person, covered, draped, recipe.get('bare'))
+    if recipe.get('bare'):
+        pieces.insert(0, skin_body.build(inner, recipe['skin'], covered, draped))
+        rest += len(pieces[0][0][0].tris)
     pieces.insert(0, skin.build(inner, recipe['skin'], covered, draped, int(np.clip(TRIANGLES - rest, 6000, 8600))))
     if recipe.get('hooded'):
         shadowed(person, [p for some, _ in pieces for p in some if p.name in ('Skin', 'Eyes', 'Hair', 'Brows', 'Lashes', 'Tunic', 'TunicTrim',
                                                                        'Coat', 'CoatTrim')], recipe['hooded'])
     parts = [drape.loosen(p) for some, _ in pieces for p in some]
     table = {k: m for _, some in pieces for k, m in some.items()}
+    if recipe.get('light'):
+        lighter(table)
     up = lambda p: round(float(p[1] + rig.SOLE) * person.scale, 4)
     entry = dict(title=recipe['title'], element=recipe['element'], file=f'fighters/{name}.glb', scale=person.scale,
                  height=up(person.rest_landmarks['crown']),

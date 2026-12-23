@@ -7,7 +7,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as T from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { Bender, BendingLibrary, type FighterName, type Fx, type Hitbox, type Manifest, type Outfit } from '../game/bending-library.ts'
+import { Bender, BendingLibrary, type FighterName, type Fx, type HairColour, type HairStyle, type Hitbox, type Manifest, type Outfit, type SkinTone } from '../game/bending-library.ts'
 
 const HOME = process.env.FORGE_BENDING ?? resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const g = globalThis as any
@@ -232,8 +232,10 @@ await test('a file that did not come is asked for again, and nothing is paid for
   assert.equal(other.stamina, 100 - manifest.clips.Air_Gale_Push.stamina, 'stamina after two moves of which one played')
 })
 
-await test('battlegear and samurai armour: the same person on the same bones, so every move puts them in the same place', async () => {
-  for (const outfit of ['battlegear', 'samurai'] as Outfit[]) for (const who of ['stone', 'earth', 'water', 'fire', 'air'] as FighterName[]) {
+const CLOTHES: Outfit[] = ['battlegear', 'samurai', 'warrior', 'monk', 'wanderer', 'soldier', 'royal']
+const PEOPLE: FighterName[] = ['stone', 'earth', 'water', 'fire', 'air']
+await test('all outfits: the same person on the same bones, so every move puts them in the same place', async () => {
+  for (const outfit of CLOTHES) for (const who of PEOPLE) {
     const robe = await lib.spawn(who), gear = await lib.spawn(who, outfit)
     const bones = (b: Bender) => {
       const out: T.Bone[] = []
@@ -262,7 +264,7 @@ await test('gear: goes on over every outfit, takes the place of what it replaces
     b.root.traverse((o) => { if ((o as T.SkinnedMesh).isSkinnedMesh) out.push(o as T.SkinnedMesh) })
     return out
   }
-  for (const who of ['stone', 'earth', 'water', 'fire', 'air'] as FighterName[]) for (const outfit of ['robe', 'battlegear', 'samurai'] as Outfit[]) {
+  for (const who of PEOPLE) for (const outfit of ['robe', ...CLOTHES] as Outfit[]) {
     const f = await lib.spawn(who, outfit), other = await lib.spawn(who, outfit)
     const before = meshes(f)
     await f.play('Fire_Jab_Left', { fade: 0 })
@@ -287,6 +289,54 @@ await test('gear: goes on over every outfit, takes the place of what it replaces
   const f = await lib.spawn('air')
   const [first, second] = await Promise.all([f.wear('cape'), f.wear('menpo')])
   assert.deepEqual([first, second, f.worn], [false, true, ['menpo']], 'the later wish counts')
+})
+
+await test('looks: skin tones, hairstyles and hair colours change one fighter only, go with every outfit, hood and headband, and come off again', async () => {
+  const pictures: string[] = []
+  const own = new BendingLibrary(manifest, (file) => parse(join(HOME, file)), async (file) => (assert(existsSync(join(HOME, file)), file), pictures.push(file), new T.Texture()))
+  const meshes = (b: Bender) => {
+    const out: T.SkinnedMesh[] = []
+    b.root.traverse((o) => { if ((o as T.SkinnedMesh).isSkinnedMesh) out.push(o as T.SkinnedMesh) })
+    return out
+  }
+  const styles = Object.keys(manifest.hair!.styles) as HairStyle[], tones = Object.keys(manifest.skins!.tones) as SkinTone[], colours = Object.keys(manifest.hair!.colours) as HairColour[]
+  assert(styles.length >= 6 && tones.length >= 6 && colours.length >= 6)
+  for (const who of PEOPLE) for (const outfit of ['robe', ...CLOTHES] as Outfit[]) {
+    const f = await own.spawn(who, outfit), other = await own.spawn(who, outfit)
+    const before = meshes(f), materials = before.map((o) => o.material), hood = before.some((o) => o.name === 'Hood') && f.hooded
+    for (const [i, hair] of styles.entries()) {
+      const skin = tones[i % tones.length], hairColour = colours[i % colours.length]
+      assert(await f.look({ skin, hair, hairColour }))
+      assert.deepEqual(f.looks, { skin, hair, hairColour })
+      const on = meshes(f).filter((o) => !before.includes(o))
+      assert.equal(on.length > 0, hair !== 'shaved')
+      assert(on.every((o) => o.userData.style === hair && o.skeleton === before[0].skeleton), 'only this style, on the same bones')
+      for (const o of on) {
+        if (o.userData.loose) assert.equal(o.visible, !hood, `${who} ${outfit}: hanging hair and the hood`)
+        else assert.equal(o.morphTargetInfluences![o.morphTargetDictionary!.hood], hood ? 1 : 0)
+      }
+      for (const [k, o] of before.entries()) {
+        assert.equal(o.visible, o.name !== 'Hair', 'the own hair makes room')
+        if ((materials[k] as T.Material).name.startsWith('skin')) assert.notEqual(o.material, materials[k])
+      }
+      assert(meshes(other).every((o, k) => o.visible && o.material === materials[k]), 'another fighter keeps what it has')
+    }
+    await f.look({ hair: 'locs' })
+    await f.wear('headband')
+    const lying = meshes(f).find((o) => o.userData.style === 'locs' && !o.userData.loose)!
+    assert.equal(lying.morphTargetInfluences![lying.morphTargetDictionary!.band], hood ? 0 : 1, 'the headband presses the hair down')
+    await f.wear()
+    assert.equal(lying.morphTargetInfluences![lying.morphTargetDictionary!.band], 0)
+    assert(await f.look())
+    assert.equal(meshes(f).length, before.length)
+    before.forEach((o, k) => assert(o.visible && o.material === materials[k], 'everything is as it was'))
+  }
+  assert.equal(pictures.length, 2 * PEOPLE.length, 'two small pictures per person, loaded once')
+  const f = await own.spawn('water'), [first, second] = await Promise.all([f.look({ hair: 'crop' }), f.look({ hair: 'braids' })])
+  assert.deepEqual([first, second, f.looks.hair], [false, true, 'braids'], 'the later wish counts')
+  await assert.rejects(() => f.look({ skin: 'green' as any }))
+  await assert.rejects(() => f.look({ hair: 'wig' as any }))
+  assert(await f.look({ skin: { tone: [120, 90, 70], palm: [150, 110, 90], lips: [120, 70, 60], nails: [150, 110, 95] }, hairColour: [90, 20, 120] }), 'own colours')
 })
 
 console.log(`${checked} groups of tests passed`)

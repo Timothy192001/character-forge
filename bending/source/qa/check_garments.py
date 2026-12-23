@@ -34,9 +34,9 @@ from glb_pack import Glb                                          # noqa: E402
 
 LIMIT = dict(through=25., face=0)
 GOAL = 10.                                                        # what every clip should keep; those that do not are listed
-SMALL = ('Buckles', 'Straps', 'Trim', 'Lining', 'Panels')                             # parts of a garment have its name and one of these
+SMALL = ('Buckles', 'Straps', 'Trim', 'Lining', 'Panels', 'Body')                             # parts of a garment have its name and one of these
 COVERS = ('Trousers', 'Tunic', 'Coat', 'Hood', 'Boots', 'Bracers', 'Wraps', 'ShinWraps', 'HandWraps', 'Belt', 'Sash', 'Strap',
-          'ShoulderGuard', 'Cuirass', 'Tassets', 'Greaves', 'Mask', 'Headband', 'Cape')
+          'ShoulderGuard', 'Cuirass', 'Tassets', 'Greaves', 'Mask', 'Headband', 'Cape', 'ChestWrap', 'Vest')
 INNER = ('Skin', 'Hair') + COVERS[:9]
 NEAR = .040                                                       # layers that lie on each other are closer than this
 # square metres; difference of two colours that is clearly seen (CIE Lab)

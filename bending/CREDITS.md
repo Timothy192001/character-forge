@@ -10,6 +10,8 @@ Everything third-party in the fighters and moves is CC0 (public domain: free for
 | Weave and grain of the clothes: wool `poly_wool_herringbone`, felt `caban`, linen `rough_linen`, twill `terlenka`, cotton `stretch_poplin`, gauze `hessian_380`, leather `brown_leather` | Scans of real cloth from Poly Haven, <https://polyhaven.com/textures>, recoloured and made smaller by `bending/source/fighters/textures/make_tiles.py` | CC0 1.0 (<https://polyhaven.com/license>) |
 
 The armour, gauntlets and accessories are drawn and shaped by `bending/source/fighters/garments_armour.py` and `materials.py`.
+The further outfits, the bare torso, all hairstyles and the skin tones come from `garments_outfits.py`, `skin_body.py`, `hair_styles.py` and `looks.py` beside them; no picture or mesh
+from others was added for them.
 The knit and the ripstop of the battlegear are drawn by `bending/source/fighters/textures/make_tech_tiles.py`; no picture from others is in them.
 Eyes, hair, brows, lashes and all skin details (stubble, hairlines, scars, nails, knuckles) are made by the programs in `bending/source/fighters`.
 The cut and the folds of the clothes come from our own small cloth simulator (`garments_cloth.c`), belts, buckles, plates and boots from the programs beside it.

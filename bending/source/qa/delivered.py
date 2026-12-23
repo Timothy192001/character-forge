@@ -30,7 +30,7 @@ HOME = os.environ.get('FORGE_BENDING', os.path.join(rig.ROOT, 'bending'))      #
 N4 = 4 * len(rig.BONES)
 LIMIT = dict(slide=20., under=5., arm=3., hem=60.)
 ROBED = ('earth', 'stone', 'water', 'fire', 'air')
-OUTFITS = 'battlegear', 'samurai'                                 # what the same five can wear instead of their robes
+OUTFITS = 'battlegear', 'samurai', 'warrior', 'monk', 'wanderer', 'soldier', 'royal'        # what the same five can wear instead of their robes
 # gear over the outfits: every item is in one of these sets, and the sets go over every outfit
 SETS = 'forged+menpo+pauldrons+cape', 'kote+headband+cape', 'wraps+menpo+headband+pauldrons'
 DRESSED = (*ROBED, *(f'{n}_{o}' for o in OUTFITS for n in ROBED))
@@ -70,11 +70,12 @@ class Dress:
         self.path = os.path.join(HOME, 'fighters', f'{name}.glb')
         self.glb = g = Glb(self.path)
         who, outfit = (name.split('_') + ['robe'])[:2]
-        self.gear = os.path.join(HOME, 'gear', f'{who}_gear.glb') if gear else None
-        hides, files = (), [(g, None)]
+        self.gear, hides, files = None, (), [(g, None)]
         if gear:
             with open(os.path.join(HOME, 'gear', 'gear.json')) as f:
-                items = json.load(f)[who]['items']
+                table = json.load(f)[who]
+            items, more = table['items'], table.get('more', {})
+            self.gear = os.path.join(HOME, (more if outfit in more.get('outfits', ()) else table)['file'])
             hides = tuple(h for i in gear for h in items[i]['hides'])
             files.append((Glb(self.gear), {(i, outfit) for i in gear}))
         self.meshes = []

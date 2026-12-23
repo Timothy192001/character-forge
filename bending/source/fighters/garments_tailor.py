@@ -401,7 +401,7 @@ class Wardrobe:
         seen[self.within.get(name, [])] = False
         neck = self.form.j['neck_01']
         aside, high = np.hypot(x[:, 0], x[:, 2] - neck[2]), x[:, 1] - neck[1]
-        if name == 'tunic' and self.fitted:                       # below the collar and well inside of the coat's sleeves: never seen
+        if name == 'tunic' and self.fitted and 'coat' in self.cloth:              # below the collar and well inside of the coat's sleeves: never seen
             e, inside = self.cloth[name][2], high < -.12
             for s in 'lr':
                 arm = e['sleeve_' + s]

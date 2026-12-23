@@ -6,7 +6,9 @@ Five realistic fighters and more than a hundred moves for them, ready for a thre
 
 - **Five fighters:** Stone and Earth (hooded, beige), Water (a hooded dark-blue robe), Fire and Air. Real cloth and leather surfaces, painted skin,
   eyes that catch the light.
-- **Three outfits each:** the robe, [battlegear](#battlegear-the-outfits-without-robes) without any robe, and [samurai armour](#samurai-armour). Every move plays on all three.
+- **Eight outfits each:** the robe, [battlegear](#battlegear-the-outfits-without-robes), [samurai armour](#samurai-armour), and [five more](#shirtless-and-four-more-outfits):
+  shirtless warrior, monk gi, desert wanderer, soldier and royal robes. Every move plays on all of them.
+- **[Skin tones, hairstyles, hair colours](#skin-tones-and-hair):** six tones, eight styles, eight colours, on any fighter in any outfit.
 - **Gear to swap:** three kinds of gauntlets and four [accessories](#gauntlets-and-accessories), over any outfit.
 - **One skeleton:** all of them have the same 65 bones, and 13 more that only carry cloth (skirt, hem, sleeves, hood), so every fighter can play every move. A new fighter gets all the moves
   for free, a new move works on all fighters.
@@ -66,6 +68,60 @@ thighs, shin greaves over the boots, and a wound sash with a belt.
 
 The files are `fighters/stone_samurai.glb` and so on. In your own game: `library.spawn('fire', 'samurai')`.
 
+## Shirtless, and four more outfits
+
+![The warrior outfit on all five, from in front and behind](pictures/shirtless.jpg)
+
+**Shirtless warrior** (`warrior`): a bare, trained torso with its own skin picture (muscles, veins, pores), wide trousers with a sash and belt, and wrapped
+forearms and shins. The two women wear a chest wrap.
+
+![A move in each](pictures/shirtless_moves.jpg)
+
+![Warrior, monk, wanderer, soldier and royal, each on all five fighters](pictures/outfits.jpg)
+
+| | In the code | |
+| --- | --- | --- |
+| Shirtless warrior | `warrior` | bare torso, sash, wide trousers, forearm and shin wraps, an armband |
+| Monk gi | `monk` | sleeveless crossed shirt, a long wrap skirt, layered belt, prayer beads |
+| Desert wanderer | `wanderer` | weathered tunic, a scarf-like mantle around the shoulders, wrapped forearms, pouches |
+| Soldier bender | `soldier` | armoured vest with pockets, short-sleeved combat shirt, cargo trousers with knee pads, boots |
+| Royal robes | `royal` | patterned silk with ornate borders, structured shoulders, a wide sash and a pendant |
+
+The colours are those of the element. The files are `fighters/fire_warrior.glb` and so on; in your own game: `library.spawn('fire', 'warrior')`. All gear below goes over them too.
+
+## Skin tones and hair
+
+![Six skin tones on one and the same file](pictures/skin_tones.jpg)
+
+![The same faces from close up](pictures/skin_faces.jpg)
+
+![Eight hairstyles from in front and behind](pictures/hairstyles.jpg)
+
+![Hair in a hood and below a headband](pictures/hair_and_hoods.jpg)
+
+```ts
+await fighter.look({ skin: 'olive', hair: 'locs', hairColour: 'auburn' })   // what is left out stays the fighter's own
+await fighter.look()                                                          // back to how the fighter was made
+```
+
+| | |
+| --- | --- |
+| `skin` | `fair`, `beige`, `olive`, `golden`, `brown`, `ebony` |
+| `hair` | `shaved`, `buzz`, `crop`, `topknot`, `swept`, `braids`, `locs`, `ponytail` |
+| `hairColour` | `black`, `espresso`, `chestnut`, `auburn`, `copper`, `blond`, `ash`, `white` |
+
+It works at any time and in every outfit. A colour of your own is fine too: `hairColour: [90, 20, 120]`.
+
+- **No extra fighter files.** A tone is worked out while drawing, from the fighter's one skin picture and two small ones in `skins/` (130 to 200 kB together for a fighter). Lips,
+  palms and nails get their own shade; brows and stubble take the colour of the hair.
+- **Hair is one file for each fighter**, `hair/fire_hair.glb` and so on (1.6 MB), fitted to that head and loaded when it is first needed. It hangs on the head bone. Long hair also follows the
+  neck and shoulders, but does not swing by itself.
+- **Hoods and headbands:** under a raised hood hair lies flat and what hangs free is hidden. Under a headband it is pressed down. `look()` and `wear()` see to that.
+- **For a character designer:** `library.manifest.skins.tones`, `library.manifest.hair.styles` and `library.manifest.hair.colours` have the names to show and the colours for buttons.
+  `library.manifest.outfits` lists the outfits.
+
+In the viewer the outfit is called **Shirtless**, and the rows **Skin**, **Hair** and **Colour** are below the outfits.
+
 ## Gauntlets and accessories
 
 ![Gauntlets, masks, headbands, pauldrons and capes over the three outfits](pictures/gear.jpg)
@@ -93,7 +149,8 @@ await fighter.wear()                              // nothing
 ```
 
 It works at any time, in the middle of a move too. Gauntlets take the place of the outfit's own bracers, pauldrons of its shoulder guards; both come back when the gear
-comes off. Each fighter has one file with everything, `gear/fire_gear.glb` and so on. It is loaded once, when it is first needed. Gear costs triangles on
+comes off. Each fighter has two files: `gear/fire_gear.glb` for robe, battlegear and samurai armour, `gear/fire_gear_more.glb` for the other
+outfits. Only the one that is needed is loaded, once. Gear costs triangles on
 top of the outfit: up to 6,500 an item, so a fighter in full gear can come to about 60,000.
 
 ## Put it into Elemental Bastions
@@ -102,8 +159,9 @@ Double-click **Copy Bending Library to the Game.command** in the main folder. It
 in Downloads (or asks you to drag it in), copies the files to `public/models/forge/` and lets the game check them. What lay
 there before is kept in `_to_delete/`.
 
-**Battlegear, samurai armour and gear are not copied.** The game takes every fighter file in that folder for one more fighter of its element, and cannot choose
-clothes yet; it could show armour in place of a robe by chance. First the game needs a way to choose.
+**The other outfits, gear, hairstyles and skin tones are not copied.** The game takes every fighter file in that folder for one more fighter of its element, and cannot choose
+clothes yet; it could show armour in place of a robe by chance. First the game needs a way to choose (its Character Designer); everything it needs for that is in the manifest and in
+`game/bending-library.ts` with `game/looks.ts`.
 
 **The game has to be able to read that folder.** Its `main` can since December 2026. Nothing else has to be changed: each of the 100 moves carries the name of the
 job it does in the game (`role`), and all 100 jobs are filled.
@@ -114,7 +172,7 @@ folder as well, or the game would load every move twice.
 
 ## Use it in another three.js game
 
-Copy `fighters/`, `gear/`, `packs/`, `animation-manifest.json` and `game/bending-library.ts`:
+Copy `fighters/`, `gear/`, `hair/`, `skins/`, `packs/`, `animation-manifest.json`, `game/bending-library.ts` and `game/looks.ts`:
 
 ```ts
 import { BendingLibrary } from './bending-library.ts'
@@ -137,12 +195,14 @@ in use.
 
 | | |
 | --- | --- |
-| `fighters/` | `stone.glb`, `earth.glb`, `water.glb`, `fire.glb`, `air.glb`, the same names with `_battlegear` and `_samurai`, and `fighters.json` with their sizes and parts |
-| `gear/` | gauntlets and accessories, one file for each fighter, and `gear.json` with their sizes |
+| `fighters/` | `stone.glb`, `earth.glb`, `water.glb`, `fire.glb`, `air.glb`, the same names with `_battlegear`, `_samurai`, `_warrior`, `_monk`, `_wanderer`, `_soldier` and `_royal`, and `fighters.json` with their sizes and parts |
+| `hair/` | the hairstyles, one file for each fighter, and `hair.json` |
+| `skins/` | two small pictures for each fighter that say where skin, lips, nails and painted hair are, and `skins.json` with the tones |
+| `gear/` | gauntlets and accessories, two files for each fighter, and `gear.json` with their sizes |
 | `packs/` | the moves without a body: `locomotion`, `defence`, `earth_stone`, `water_ice`, `fire_bending`, `air_bending`, `extras`, `acrobatics` |
 | `animation-manifest.json` | the list for the game |
 | `CLIPS.md` | the same list, to read |
-| `game/` | `bending-library.ts` (the loader above) and `V68.glb` (all in one file) |
+| `game/` | `bending-library.ts` (the loader above), `looks.ts` (skin tones and hair) and `V68.glb` (all in one file) |
 | `viewer/` | the page that shows it all |
 | `source/` | the programs that make everything |
 | `tests/` | the checks |
@@ -215,6 +275,7 @@ every move on every fighter in every outfit, and every piece of gear over every 
 | An arm goes into the body | not at all (3 mm of measuring blur) |
 | Inner clothes or skin showing through the robe | goal 10 mm, never more than 25 mm (battlegear keeps the goal in all 715 runs, robes in 714, worst 10.7 mm; samurai armour in 685 of 715, worst 14.7 mm, where trousers show between the thigh plates in deep kicks; gauntlets and accessories: worst 17.8 mm). Cloth of nearly the same colour is not counted: Earth's, Stone's and Water's trousers can still cross their coats in wide steps and kicks (up to 73 mm). With every colour counted, battlegear stays under 14 mm and the armour under 42 mm |
 | The face | never covered by hood, collar, hair, headband or cape; shoulder guards count from the front only |
+| Hairstyles | eyes and brows always free, no hair in the face, at most 3 mm out of a hood or headband, long hair at most 10 mm into neck or shoulders |
 | Loops | end where they begin, no snap |
 | Files | no error in the official glTF check, open in three.js and in Blender |
 
@@ -230,6 +291,10 @@ Ask Claude; these are the ways in:
   `python3 bending/source/fighters/build_fighters.py water` and `python3 bending/source/fighters/settle.py water`. The second one plays
   every move and sets trousers and sleeves back where they would come out through the coat; what lies deep under it gets the coat's cloth.
 - **Battlegear:** `source/fighters/battlegear.json`, then `python3 bending/source/fighters/build_fighters.py battlegear`. It needs no `settle.py`.
+- **Shirtless, monk, wanderer, soldier, royal:** `source/fighters/warrior.json` and so on, then `build_fighters.py warrior`. Monk, wanderer and royal have a skirt and need
+  `settle.py fire_monk ...` after it.
+- **Hairstyles:** `source/fighters/hair_styles.py`, then `python3 bending/source/fighters/build_hair.py`.
+- **Skin tones:** `source/fighters/looks.py` has the colours; run it afterwards.
 - **Samurai armour:** `source/fighters/samurai.json`, then the same with `samurai`.
 - **Gauntlets and accessories:** `source/fighters/garments_armour.py`, then `python3 bending/source/fighters/build_gear.py fire`. It fits them over the
   outfits that were built last, so run it after changing an outfit.

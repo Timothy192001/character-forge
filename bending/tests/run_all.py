@@ -21,6 +21,7 @@ TESTS = {
     'delivered': ('feet, floor and arms: every clip on every fighter', [sys.executable, QA + 'delivered.py', '--jobs', '2'], True),
     'garments': ('robes, armour and faces: every clip on every fighter in every outfit', [sys.executable, QA + 'check_garments.py'], True),
     'gear': ('gauntlets and accessories: every clip, over every outfit', [sys.executable, QA + 'check_garments.py', '--gear'], True),
+    'looks': ('hairstyles: faces stay free, nothing comes out of hoods and headbands, every clip', [sys.executable, QA + 'check_looks.py', '--every', '8'], True),
     'motion': ('the motion solver keeps its promises', [sys.executable, 'bending/tests/test_motion.py'], False),
     'checks': ('the checks find what they should find', [sys.executable, 'bending/tests/test_checks.py'], False),
     'library': ('the files are what the manifest says', [sys.executable, 'bending/tests/test_library.py'], False),

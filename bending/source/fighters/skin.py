@@ -27,6 +27,7 @@ SIZE = 2048
 SOURCE = Path(__file__).read_bytes()                            # finished pictures are kept until this program changes
 SKINS = os.path.join(human.rig.ROOT, 'assets', 'makehuman', 'system', 'skins')
 HEAD, EAR, HAND, NECK, WRIST = range(5)
+BODY = 5                                                          # trunk and arms: pictures of their own, see skin_body.py
 # MakeHuman's picture: mirror line of the head, sum of both hands' u
 MIDDLE_V, HAND_U = .4833, 1.1245
 EAR_AT, EAR_R = np.array([.846, .625]), .0225
@@ -245,12 +246,12 @@ class Canvas:
     head or hand, dm), `P` (place on this person, m), `uv` (place in MakeHuman's picture), `shade` (0 open .. 1 hidden), `right`
     and `down` (one pixel's step on the skin, m)."""
 
-    def __init__(self, person, hidden):
+    def __init__(self, person, hidden, laid=None):
         v, vt = base_mesh()[:2]
         f, ft = human.skin_faces()
-        use, piece, place = layout()
+        use, piece, place = laid or layout()
         # right ear, hand and wrist share the left one's
-        once = (piece == HEAD) | (piece == NECK) | (v[f[use]][:, :, 0].mean(1) > 0)
+        once = np.isin(piece, (HEAD, NECK, BODY)) | (v[f[use]][:, :, 0].mean(1) > 0)
         use, piece, place = use[once], piece[once], place[once]
         corner = np.arange(len(use) * 4).reshape(-1, 4)
         tris = np.concatenate([corner[:, [0, 1, 2]], corner[:, [0, 2, 3]]])
@@ -648,6 +649,8 @@ def paint(person, look, hidden, hair=(30, 24, 21)):
     down = np.tile(np.float32([0, -1, .1]), (len(Q), 1))
     side = np.sign(Q[:, 0])
     ink, clear = np.log(linear(np.array(hair, np.float32) / 255)), 1 - scar
+    # how much of every pixel's colour is ink in the end: `inked` of the face, `scalped` of what grows with the hair (looks.py)
+    skin_left, scalp_left, fringe = np.ones(len(Q), np.float32), np.ones(len(Q), np.float32), np.zeros(len(Q), np.float32)
     under = np.log(np.float32([.74, .80, .86]))
     a += (beard * look['shadow'] * clear)[:, None] * under
     gloss = np.zeros(len(Q), np.float32)
@@ -658,33 +661,42 @@ def paint(person, look, hidden, hair=(30, 24, 21)):
         middle = np.clip(step((.30 - x) / .1) * (Q[:, 1] < 6.9), 0, 1)
         thick = beard * clear * look['stubble'] * (look['cheek'] + (look['chin'] - look['cheek']) * middle)
         a += (np.clip(thick - 1, 0, 1) * .45)[:, None] * (ink - a)
+        skin_left *= 1 - np.clip(thick - 1, 0, 1) * .45
         for part, long, extra in ((1 - middle, 1., 31), (middle, 1. + .8 * (look['chin'] > 1.2), 34)):
             k = strokes(c, thick * part * 85, way, look['stubble_length'] * long * .001, seed + extra, .6)
             a += k[:, None] * (ink - a) * .92
+            skin_left *= 1 - k * .92
             height += k * .00005
             gloss += k * .1
     from_crown = P - np.float32([0, person.landmarks['crown'][1] - .012, person.landmarks['ear_l'][2] - .02])
     if look['cropped']:
         way = from_crown + np.float32([0, 0, .06]) * (Q[:, 1:2] > 8) - np.float32([0, .05, 0])
         a += (scalp ** 2 * .66 * look['cropped'])[:, None] * (ink - a)
+        scalp_left *= 1 - scalp ** 2 * .66 * look['cropped']
         k = strokes(c, scalp * 260 * look['cropped'], way, .0017, seed + 32, .6, .1)
         a += k[:, None] * (ink - a) * .9
         height += k * .00008
+        scalp_left *= 1 - k * .9
     # the first centimetre of the hair is painted; there the modelled hair begins
     if look['roots']:
         inside = Q[:, 1] - hairline(around(Q), look['recede']) + .025 * soft
         # the shade below its edge
         a -= (step((inside + look['fringe']) / .16) * face * .34)[:, None] * np.float32([.8, 1., 1.05])
         a += (step((inside + .02) / .15) * face * .80 * look['roots'])[:, None] * (ink - a)
+        scalp_left *= 1 - step((inside + .02) / .15) * face * .80 * look['roots']
+        fringe = step((inside + look['fringe']) / .16) * face
         first = step((inside + .09) / .17) * step((.35 - inside) / .1) * face
         k = strokes(c, first * 170 * look['roots'], np.where(Q[:, 1:2] > 7.5, -from_crown, from_crown) if look['swept']
                     else from_crown, .0060, seed + 35, .5, .1, .12)
         a += k[:, None] * (ink - a) * .85
+        scalp_left *= 1 - k * .85
     if look['sideburns']:
         burn = sideburn_zone(Q) * face
         a += (burn ** 2 * .40 * look['sideburns'])[:, None] * (ink - a)
+        scalp_left *= 1 - burn ** 2 * .40 * look['sideburns']
         k = strokes(c, burn * 130 * look['sideburns'], down + np.float32([0, 0, -.3]), .0036, seed + 36, .55)
         a += k[:, None] * (ink - a) * .88
+        scalp_left *= 1 - k * .88
         height += k * .00006
     if look['brows']:
         lift = np.interp(brow_at, [0, .15, .4, .7, 1], [1.3, .8, .28, -.12, -.5])
@@ -692,8 +704,10 @@ def paint(person, look, hidden, hair=(30, 24, 21)):
                         -.35 * brow_at], 1).astype(np.float32)
         full = brow * clear * look['brows'] * np.interp(brow_at, [0, .12, .6, 1], [.55, 1, 1, .55])
         a += (full * .24)[:, None] * (ink - a)
+        skin_left *= 1 - full * .24
         k = strokes(c, full * 150, way, .0050, seed + 33, .5, loose=.09)
         a += k[:, None] * (ink - a) * .88
+        skin_left *= 1 - k * .88
         height += k * .00006
 
     plate = np.log(linear(np.array(look['nails'], np.float32) / 255))
@@ -706,6 +720,9 @@ def paint(person, look, hidden, hair=(30, 24, 21)):
     rough = (np.where(face, .53, .56) + .05 * mid + .05 * small - .12 * oily + .05 * c.blob(.47, 6.85, .2, .2) - .15 * mouth
              + .12 * beard * (look['stubble'] > 0) + .10 * scalp * (look['cropped'] + look['roots'] > 0) - .06 * lids
              - .2 * np.clip(nail + nail_edge, 0, 1) + .06 * hand + gloss)
+    c.inked, c.scalped, c.palm, c.mouth = 1 - skin_left, 1 - scalp_left, hand * (1 - top), mouth
+    c.fringe = fringe
+    c.nail = .8 * np.clip(nail + nail_edge, 0, 1)
     rough += .08 * pores * np.exp(-(d / .0004) ** 2) + .06 * soft
     return c, np.exp(a), height, np.clip(rough, .3, .9)
 
@@ -745,6 +762,18 @@ def shade(person, occluders):
     return out
 
 
+_painted = {}                                                     # skin_body.py asks for the same picture a moment later
+
+
+def painted(person, look, occluders):
+    """paint() with the shade of the clothes, once for each fighter."""
+    mark = id(person.points), json.dumps(look, sort_keys=True)
+    if mark not in _painted:
+        _painted.clear()
+        _painted[mark] = person.points, paint(person, look, shade(person, occluders), look.get('hair', (30, 24, 21)))
+    return _painted[mark][1]
+
+
 def build(person, look, covered=None, occluders=(), triangles=8600):
     """-> ([Part], {name: Material}). look: the recipe's `skin` settings; covered: (13380,) bool, points that no pose ever shows;
     occluders: clothes in the design pose as (points, tris, joints, weights)."""
@@ -758,7 +787,7 @@ def build(person, look, covered=None, occluders=(), triangles=8600):
     file = os.path.join(tempfile.gettempdir(), f'forge_skin_{key.hexdigest()[:20]}.npz')
     if not os.path.exists(file):
         np.savez(file[:-4] + '.new.npz',
-                 *pictures(*paint(person, look, shade(person, occluders), look.pop('hair', (30, 24, 21)))))
+                 *pictures(*painted(person, look, occluders)))
         os.replace(file[:-4] + '.new.npz', file)
     done = np.load(file)
     corner = np.arange(len(use) * 4).reshape(-1, 4)

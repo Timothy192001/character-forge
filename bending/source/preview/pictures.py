@@ -1,8 +1,12 @@
-"""The pictures in the guide, taken from the finished files.   python3 bending/source/preview/pictures.py [fighters|battlegear|samurai|gear|moves|fire|air|acrobatics]
+"""The pictures in the guide, taken from the finished files.   python3 bending/source/preview/pictures.py [fighters|battlegear|samurai|shirtless|outfits|skin|hair|gear|moves|fire|air|acrobatics]
 
   bending/pictures/fighters.jpg   the five fighters side by side
   bending/pictures/battlegear.jpg the four outfits without robes side by side; battlegear_moves.jpg a move in each
   bending/pictures/samurai.jpg    the armour of the four elements, samurai_moves.jpg a move in each
+  bending/pictures/shirtless.jpg  the warrior outfit on all five, from in front and behind; shirtless_moves.jpg: a move in each
+  bending/pictures/outfits.jpg    warrior, monk, wanderer, soldier and royal robes, each on all five
+  bending/pictures/skin_tones.jpg the six skin tones (skin_faces.jpg: closer), on one and the same file
+  bending/pictures/hairstyles.jpg the eight hairstyles in different colours; hair_and_hoods.jpg: below a hood and a headband
   bending/pictures/gear.jpg       gauntlets and accessories over the three outfits
   bending/pictures/moves.jpg      a few moments out of the moves
   bending/pictures/fire_moves.jpg the twelve newer fire moves, six moments of each
@@ -33,6 +37,13 @@ WORN = (('stone', '_samurai', 'forged,menpo,pauldrons', 'bust', 'Forged gauntlet
         ('fire', '_battlegear', 'wraps,menpo,headband', 'bust', 'Martial wraps, menpo, headband'), ('air', '_samurai', 'forged,headband,pauldrons', 'bust', 'Forged gauntlets, headband, pauldrons'),
         ('stone', '', 'forged,pauldrons', 'quarter', 'Over the robe'), ('water', '_samurai', 'kote,menpo,cape', 'back34', 'Shoulder cape on armour'),
         ('fire', '', 'kote,menpo,cape', 'back34', 'Shoulder cape on a robe'), ('air', '_battlegear', 'wraps,headband,cape', 'quarter', 'Over battlegear'))
+NEWER = (('warrior', 'Shirtless warrior'), ('monk', 'Monk gi'), ('wanderer', 'Desert wanderer'), ('soldier', 'Soldier bender'), ('royal', 'Royal robes'))
+BLOW = {'stone': ('Earth_Splitstone', None), 'earth': ('Earth_Boulder_Hurl', None), 'water': ('Ice_Spikes_Thrust', None), 'fire': ('Fire_Roundhouse_Kick', 17), 'air': ('Air_Flying_Double_Kick', 21)}
+TONES = ('fair', 'Fair'), ('beige', 'Warm beige'), ('olive', 'Olive'), ('golden', 'Golden brown'), ('brown', 'Rich brown'), ('ebony', 'Deep ebony')
+# whose head, style, colour, skin (None: the own one), writing
+HAIR = (('stone', 'shaved', 'black', None, 'Shaved'), ('fire', 'buzz', 'espresso', None, 'Buzz cut with a fade'), ('earth', 'crop', 'black', None, 'Textured crop'),
+        ('fire', 'topknot', 'black', 'olive', 'Warrior topknot'), ('water', 'swept', 'blond', 'fair', 'Swept back'), ('air', 'braids', 'auburn', None, 'Warrior braids'),
+        ('stone', 'locs', 'espresso', None, 'Locs'), ('water', 'ponytail', 'copper', 'beige', 'High ponytail'))
 # fighter, move, frame, view, turn, how much closer
 MOVES = (('stone', 'Earth_Splitstone', None, 'quarter', 0, 1.), ('earth', 'Earth_Boulder_Hurl', None, 'quarter', 0, 1.), ('stone', 'Stone_Mountain_Spikes_Twin_Fist', 30, 'quarter', 0, 1.),
          ('earth', 'Earth_Ground_Fissure', None, 'quarter', 0, 1.), ('stone', 'Dodge_Torso_Spin', 9, 'quarter', 0, 1.),
@@ -132,7 +143,7 @@ def row(fighter, view, title, moves, cell=(190, 230), quality=2, zoom=.8):
 
 
 def main():
-    only = sys.argv[1:] or ['fighters', 'battlegear', 'samurai', 'gear', 'moves', 'fire', 'air', 'acrobatics']
+    only = sys.argv[1:] or ['fighters', 'battlegear', 'samurai', 'shirtless', 'outfits', 'skin', 'hair', 'gear', 'moves', 'fire', 'air', 'acrobatics']
     with ThreadPoolExecutor(2) as pool:
         if 'fighters' in only:
             idle = {'stone': 'Idle_Stone', 'earth': 'Idle_Earth', 'water': 'Idle_Water', 'fire': 'Idle_Fire', 'air': 'Idle_Air'}
@@ -145,6 +156,35 @@ def main():
             rows = [got[i:i + 4] for i in (0, 4)]
             sheet(f'{outfit}.jpg', [g[0] for g in rows[0]], 4, [who for _, who, *_ in GEAR], 88)
             sheet(f'{outfit}_moves.jpg', [g[0] for g in rows[1]], 4, [g[1] for g in rows[1]], 86)
+        idle = lambda who: f'Idle_{who.capitalize()}'
+        if 'shirtless' in only:
+            jobs = [(f'{f}_warrior', idle(f), 1, view, (320, 500), 0, .98) for view in ('quarter', 'back34') for f in FIGHTERS]
+            jobs += [(f'{f}_warrior', *BLOW[f], 'quarter', (320, 340)) for f in FIGHTERS]
+            got = list(pool.map(lambda j: shoot(*j, fit=('--fit',) if j[4][1] == 340 else ()), jobs))
+            tall = [g[0] for g in got[:10]]
+            sheet('shirtless.jpg', tall, 5, [f.capitalize() for f in FIGHTERS] + [''] * 5, 88)
+            sheet('shirtless_moves.jpg', [g[0] for g in got[10:]], 5, [g[1] for g in got[10:]], 86)
+        if 'outfits' in only:
+            jobs = [(f'{f}_{o}', idle(f), 1, 'quarter', (280, 440), -14, .97) for o, _ in NEWER for f in FIGHTERS]
+            got = list(pool.map(lambda j: shoot(*j), jobs))
+            sheet('outfits.jpg', [g[0] for g in got], 5, [t if f == 'stone' else '' for _, t in NEWER for f in FIGHTERS], 86)
+        if 'skin' in only:
+            jobs = [('fire_warrior', 'Idle_Fire', 1, view, cell, 0, zoom, 2, ('--skin', t, '--hair', 'crop', '--hair-colour', 'black'))
+                    for view, cell, zoom in (('face', (270, 300), 1.35), ('quarter', (270, 440), 1.)) for t, _ in TONES]
+            got = list(pool.map(lambda j: shoot(*j), jobs))
+            for name, part, words in (('skin_faces.jpg', got[:6], [w for _, w in TONES]), ('skin_tones.jpg', got[6:], [w for _, w in TONES])):
+                sheet(name, [g[0] for g in part], 6, words, 88)
+        if 'hair' in only:
+            wish = lambda style, colour, skin: ('--hair', style, '--hair-colour', colour, *(('--skin', skin) if skin else ()))
+            jobs = [(f'{f}_warrior', idle(f), 1, view, (300, 320), turn, 1.45, 2, wish(style, colour, skin)) for half in (HAIR[:4], HAIR[4:])
+                    for view, turn in (('face', 28), ('nape', 0)) for f, style, colour, skin, _ in half]
+            got = list(pool.map(lambda j: shoot(*j), jobs))
+            sheet('hairstyles.jpg', [g[0] for g in got], 4, [w for half in (HAIR[:4], HAIR[4:]) for w in [h[4] for h in half] + [''] * 4], 88)
+            jobs = [('water', idle('water'), 1, 'face', (300, 320), 28, 1.45, 2, wish('swept', 'blond', 'fair')), ('air', idle('air'), 1, 'face', (300, 320), 28, 1.45, 2, wish('braids', 'auburn', None)),
+                    ('stone_warrior', idle('stone'), 1, 'face', (300, 320), 28, 1.45, 2, (*wish('locs', 'espresso', None), '--gear', 'headband')),
+                    ('fire_wanderer', idle('fire'), 1, 'face', (300, 320), 28, 1.45, 2, (*wish('topknot', 'black', 'olive'), '--gear', 'headband,menpo'))]
+            got = list(pool.map(lambda j: shoot(*j), jobs))
+            sheet('hair_and_hoods.jpg', [g[0] for g in got], 4, ['Swept back in a hood', 'Braids in a hood', 'Locs and a headband', 'Topknot, headband and menpo'], 88)
         if 'gear' in only:
             got = list(pool.map(lambda w: shoot(w[0] + w[1], f'Idle_{w[0].capitalize()}', 1, w[3], (400, 460), 0, 1., fit=('--gear', w[2])), WORN))
             sheet('gear.jpg', [g[0] for g in got], 4, [w[4] for w in WORN], 88)

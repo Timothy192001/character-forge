@@ -191,6 +191,11 @@ design choices. Read `README.md` for the user-facing picture.
   Checks know geared fighters as `fire_samurai+forged+cape` (`delivered.SETS`: every item in at least one set; only the gear is measured there).
   Tight spots: the elbow end of forged gauntlets presses on the ribs when arms cross (starts late, narrow above); pauldrons over robes stop behind the ridge of the shoulder
   (`Land_Roll` rolls over it) and need four plates to follow a raised arm; the cape needs room over a robe's skirt. The game's folder reader gets none of this yet.
+- **Five more outfits, skin tones, hair (2026-12-23):** `warrior|monk|wanderer|soldier|royal.json` -> `<name>_<outfit>.glb` (`recipes.OUTFITS`); `bare` in a recipe adds the skin of trunk and
+  arms (`skin_body.py`, mesh `SkinBody`), `light` makes smaller pictures. Women wear `ChestWrap` in the warrior outfit; keep it. Order after a change to clothes: `garments_sew.py`, `build_fighters.py`,
+  `settle.py` (monk, wanderer, royal: the ones with a skirt), `build_gear.py --gear_more`, `manifest.list_fighters`. Gear for them is a second file (`gear_more`), so that the first stays under 5 MB.
+  `hair_styles.py` + `build_hair.py` -> `hair/<who>_hair.glb` (`Hair` on the head bone with shapes `hood` and `band`; `HairLoose` hidden in a hood). `looks.py` -> `skins/` (masks for one shader in
+  `game/looks.ts`): run it after a change to `skin.py`. `qa/check_looks.py` measures hair. `Bender.look({skin, hair, hairColour})`; the viewer keeps them in the address.
 - **Never commit** V68's own file (private, both repositories are public). Fighters here are made only from CC0 parts (`bending/CREDITS.md`).
 
 ## Roadmap

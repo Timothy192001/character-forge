@@ -11,6 +11,7 @@ import numpy as np
 import garments_armour as armour
 import garments_cut as cut
 import garments_gear as gear
+import garments_outfits as more
 from garments_cloth import Fabric, border, nearest, rays, thin_out
 from garments_cut import N, mix, smooth01, unit
 from garments_tailor import AXIS, WAIST, beneath, tagged, tailor
@@ -374,6 +375,10 @@ def wraps(w, spec):
     else:
         w.snug = rim
     for s in 'lr':
+        if shin and spec.get('sock', True):                       # a stocking below them: nothing to look through between two turns
+            frames = gear.along(w.form, part, s, first - .06, spec.get('end', last), 9)
+            m, _ = gear.shell(*w.worn('boot_' + s), frames, np.linspace(0, 2 * np.pi, 19)[:-1], np.full(9, .0008), .0016, .003, closed=True)
+            w.piece('ShinWraps', m, 'wrap', lambda p, on='leg_' + s: w.field.near(p, on), dark=.72)
         m = gear.wraps(w.form, *(w.worn('boot_' + s) if shin else w.skin), s, first, spec.get('end', last),
                        spec.get('turns', turns), wide, seed=5, part=part)
         w.piece('ShinWraps' if shin else 'Wraps', m, 'wrap', lambda p, on=('leg_' if shin else 'arm_') + s: w.field.near(p, on),
@@ -486,4 +491,5 @@ def pendant(w, spec):
 
 WEAR = {f.__name__: f for f in (boots, trousers, tunic, shirt, coat, skirt, hood, sash, belt, strap, wraps, mitts, bracers, plates,
                                 guard, pouches, pockets, pendant,
-                                armour.cuirass, armour.tassets, armour.greaves, armour.sode, armour.kote)}
+                                armour.cuirass, armour.tassets, armour.greaves, armour.sode, armour.kote,
+                                more.band, more.beads, more.armband, more.vest)}

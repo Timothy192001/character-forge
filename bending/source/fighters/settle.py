@@ -4,9 +4,9 @@ places back towards the bone, by as much as they come out and only where another
 With the legs far apart that is not enough. So, first of all, the parts of trousers and tunic that lie deep under the coat become
 their own mesh (...Lining) of the coat's cloth: what still comes out there for a moment looks like a fold of the coat.
 
-  python3 bending/source/fighters/settle.py [stone earth water fire air] [--every 3] [--rounds 3] [--jobs 4]
+  python3 bending/source/fighters/settle.py [stone earth water fire air fire_royal ...] [--every 3] [--rounds 3] [--jobs 4]
 
-Run it after build_fighters.py and `clips.py build`: it needs both, and changes the files in bending/fighters. Only the .glb files are
+Run it after build_fighters.py and `clips.py build`: it needs both, and changes the files in bending/fighters. Of the other outfits, those with a skirt need it: monk, wanderer, royal. Only the .glb files are
 read, with the eyes of ../qa/check_garments.py. A minute or two for a fighter. FORGE_BENDING=folder: another folder.
 """
 import argparse
@@ -34,7 +34,8 @@ DEEPEST = dict(Trousers=.012, Tunic=.016, Coat=.010, Hood=.010, Skin=.006)
 SEAT = .038
 # what one fighter needs beyond that: thighs (not the hips: there it would slide along the coat; less than the .02 that count as seat),
 # and the sleeves beside the armholes of the coat, on both sides of its edge (Air's are wide, and the coat's short sleeves slide on them)
-MORE = dict(air=dict(thighs=.019, sleeves=.018))
+# without sleeves the skin beside the armholes is half below the shirt, half in sight
+MORE = dict(air=dict(thighs=.019, sleeves=.018), **{f'{n}_monk': dict(skin=.018) for n in ROBED})
 INSIDE = .08, .20                                                 # this far from the open edges of the coat an inner layer is its lining:
                                                                   # behind, and in front, where the coat opens and shows the trousers
 SLEEVE = .035                                                     # the same for the tunic: its sleeves show from the armholes on
@@ -86,6 +87,8 @@ class Layers:
         seat = np.clip((high - .60) / .12, 0, 1) * np.clip((.03 - back) / .05, 0, 1)
         limit = np.where(who.of == 'Trousers', limit + (SEAT - limit) * seat, limit)
         more = MORE.get(name, {})
+        if 'skin' in more:
+            limit[who.of == 'Skin'] = more['skin']
         if 'thighs' in more:
             k = (who.of == 'Trousers') & (high > .80)
             limit[k] = np.maximum(limit[k], more['thighs'] * np.clip((.96 - high[k]) / .04, 0, 1))
@@ -260,7 +263,7 @@ def write(name, j, data, parts=()):
     if os.path.exists(table):                                     # it also says how large each file is, and its parts
         with open(table) as f:
             text = f.read()
-        old = json.loads(text)['fighters'][name]
+        old = {k: v for part in json.loads(text).values() for k, v in part.items()}[name]
         with open(table, 'w') as f:
             new = {**old, 'parts': [*old.get('parts', []), *parts], 'bytes': os.path.getsize(path)}
             f.write(text.replace(json.dumps(old), json.dumps(new)))
@@ -275,7 +278,7 @@ def main():
     a = p.parse_args()
     with open(os.path.join(HOME, 'animation-manifest.json')) as f:
         packs = list(json.load(f)['packs'])
-    names = a.fighters or list(ROBED)
+    names = a.fighters or [*ROBED, *(f'{n}_{o}' for o in ('monk', 'wanderer', 'royal') for n in ROBED)]
     for n in names:
         line(n)
     first = {n: Layers(n) for n in names}

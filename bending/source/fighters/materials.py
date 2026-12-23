@@ -15,7 +15,7 @@ from parts import Material
 HERE = os.path.dirname(os.path.abspath(__file__))
 # metres per tile
 SIZE = {'wool': .270, 'felt': .274, 'linen': .271, 'twill': .266, 'cotton': .286, 'gauze': .160, 'leather': .300, 'knit': .110,
-        'ripstop': .105, 'plate': .150}
+        'ripstop': .105, 'plate': .150, 'brocade': .180}
 GREY = .62                                                        # mean brightness of the tiles
 # vertex colours of clean, open cloth: leaves room for worn, lighter edges
 SHADE = .78
@@ -159,6 +159,53 @@ def plate(kind, colour, second, n=512):
     orm = np.stack([np.ones((n, n)), np.clip(rough, .15, 1), np.broadcast_to(metallic, (n, n))], -1)
     return Material(base=(*[min(top / SHADE, 1.)] * 3, 1.), color=image(srgb(c / max(top, SHADE))) if top > SHADE else image(srgb(c / top)),
                     normal=relief_picture(height, strength), orm=image(orm), metallic=1., double=True, extensions=more, quality=84)
+
+
+def brocade(colour, thread, sign, sheen=.35, n=1024):
+    """Woven silk with a pattern in a second thread: round medallions with the sign of the element, scrolls between them. The pattern shines,
+    the ground is soft."""
+    from PIL import ImageDraw
+    big = 2 * n
+    im = Image.new('L', (big, big))
+    d = ImageDraw.Draw(im)
+
+    def line(p, wide):
+        for dx in (-big, 0, big):
+            for dy in (-big, 0, big):
+                q = [(x * big + dx, y * big + dy) for x, y in p]
+                d.line(q, fill=255, width=int(wide * big), joint='curve')
+    ring = lambda x, y, r, lobes=0, deep=0., turn=0.: [(x + (r + deep * np.cos(lobes * a + turn)) * np.cos(a), y + (r + deep * np.cos(lobes * a + turn)) * np.sin(a))
+                                                       for a in np.linspace(0, 2 * np.pi, 160)]
+    for cx, cy in ((.25, .25), (.75, .75)):
+        line(ring(cx, cy, .200, 12, .010), .0065)
+        line(ring(cx, cy, .172), .0035)
+        w = LENGTH / 5                                            # one stretch of the trim's motif, bent into a ring
+        for p, wide in motif(sign, w):
+            x, y = p[:, 0] / LENGTH * 2 * np.pi, .070 + p[:, 1] / w * .088
+            for share in (1.,):
+                line(np.c_[cx + y * np.cos(x * share), cy + y * np.sin(x * share)], max(wide * 2.6, .004))
+        line(ring(cx, cy, .062, 8, .012), .005)
+        line(ring(cx, cy, .026, 5, .008), .006)
+    for cx, cy in ((.75, .25), (.25, .75)):
+        for a in np.arange(4) * np.pi / 2:                         # four scrolls around a small flower
+            for sg in (1, -1):
+                q = spiral(.085, sg * .052, .045, sg * np.pi * .9, 1.15, .22) if sg > 0 else spiral(.085, .052, .045, np.pi * .9, 1.15, .22) * [1, -1]
+                c, s_ = np.cos(a), np.sin(a)
+                line(np.c_[cx + q[:, 0] * c - q[:, 1] * s_, cy + q[:, 0] * s_ + q[:, 1] * c], .0055)
+        line(ring(cx, cy, .030, 4, .012), .006)
+    mask = np.asarray(im.resize((n, n), 1), float) / 255
+    y, x = np.mgrid[:n, :n] / n
+    satin, weft = np.sin(2 * np.pi * (x * 170 + y * 85)), np.sin(2 * np.pi * (y * 220 - x * 44))
+    cloud = noise(n, 5, 61)
+    a, b = linear(colour), linear(thread)
+    c = a * (1 + .05 * satin + .05 * cloud)[..., None] * (1 - mask[..., None]) + b * (1 + .16 * weft + .04 * cloud)[..., None] * mask[..., None]
+    top = max(float(np.percentile(c, 99.8)), .02)
+    orm = np.stack([np.ones((n, n)), .66 + .04 * satin - .24 * mask, .30 * mask], -1)
+    fuzz = np.clip(a * .5 + .04, 0, 1)
+    soft = {'sheenColorFactor': [round(float(v) * sheen / .35, 4) for v in fuzz], 'sheenRoughnessFactor': .45}
+    return Material(base=(*[min(top / SHADE, 1.)] * 3, 1.), color=image(srgb(c / max(top, SHADE))), metallic=1., double=True, quality=86,
+                    normal=relief_picture(1.6 * mask + .25 * satin * (1 - mask) + .5 * weft * mask, .5), orm=image(orm),
+                    extensions={'KHR_materials_sheen': soft})
 
 
 def smooth(x):
@@ -464,7 +511,7 @@ def table(look):
     (coat, coat_colour), (under, under_colour), (wrap, wrap_colour) = look['coat'], look['under'], look['wrap']
     if look.get('panels'):                                        # vertex colours only darken: the material takes the lightest of its colours
         coat_colour, under_colour, wrap_colour = (lightest(look, k) for k in ('coat', 'under', 'wrap'))
-    m = {'coat': fabric(coat, coat_colour, look.get('sheen', .35)), 'under': fabric(under, under_colour, .22),
+    m = {'coat': None if coat == 'brocade' else fabric(coat, coat_colour, look.get('sheen', .35)), 'under': fabric(under, under_colour, .22),
          'leather': leather(look['leather']), 'trim': trims(look), 'wrap': fabric(wrap, wrap_colour, .2),
          'metal': metal(look['metal'])}
     if 'armour' in look:
@@ -472,5 +519,7 @@ def table(look):
         m['armour'].relief = m['trim'].relief = 84                 # these outfits have many pictures
     if 'guard' in look:
         g = look['guard']
-        m['guard'] = lacquer(g) if isinstance(g, str) else plate(*g)
-    return m, {**({} if isinstance(look.get('guard', ''), str) else {'guard': 'plate'}), 'coat': coat, 'under': under, 'leather': 'leather', 'wrap': wrap}
+        m['guard'] = lacquer(g) if isinstance(g, str) else fabric('ripstop', g[1], .15, 1.5) if g[0] == 'cordura' else plate(*g)
+    if coat == 'brocade':
+        m['coat'] = brocade(coat_colour, look['brocade'], look['trim']['motif'], look.get('sheen', .35))
+    return m, {**({} if isinstance(look.get('guard', ''), str) else {'guard': 'ripstop' if look['guard'][0] == 'cordura' else 'plate'}), 'coat': coat, 'under': under, 'leather': 'leather', 'wrap': wrap}

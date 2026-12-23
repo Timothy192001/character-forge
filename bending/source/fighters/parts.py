@@ -33,6 +33,7 @@ class Part:
     uv1: np.ndarray = None                                        # (v, 2) second, unique layout, for an occlusion picture
     kind: str = 'cloth'                                           # skin | eyes | hair | cloth | leather | metal: for checks
     more: dict = None                                             # what else the file says about this mesh
+    shapes: dict = None                                           # {name: (v, 3)}: how far every point moves in another shape (morph target)
 
 
 @dataclass
@@ -109,7 +110,8 @@ def tidy(p):
     new = np.zeros(len(p.points), int)
     new[keep] = np.arange(len(keep))
     row = {k: getattr(p, k) for k in ('points', 'joints', 'weights', 'uv', 'normals', 'color', 'uv1')}
-    return replace(p, tris=new[np.asarray(p.tris)], **{k: v if v is None else np.asarray(v)[keep] for k, v in row.items()})
+    shapes = p.shapes and {k: np.asarray(v)[keep] for k, v in p.shapes.items()}
+    return replace(p, tris=new[np.asarray(p.tris)], shapes=shapes, **{k: v if v is None else np.asarray(v)[keep] for k, v in row.items()})
 
 
 def write_fighter(path, parts, materials, scale=rig.SCALE, extras=None, name='fighter'):
@@ -173,6 +175,11 @@ def write_fighter(path, parts, materials, scale=rig.SCALE, extras=None, name='fi
         idx = w.accessor(t.reshape(-1, 1).astype(np.uint16 if t.max() < 65535 else np.uint32), 'SCALAR', INDICES)
         j['meshes'].append({'name': p.name, 'primitives': [{'attributes': att, 'indices': idx, 'material': order.index(p.material)}],
                             'extras': {'kind': p.kind, **(p.more or {})}})
+        if p.shapes:
+            mesh = j['meshes'][-1]
+            mesh['primitives'][0]['targets'] = [{'POSITION': w.accessor(np.asarray(d, np.float32), 'VEC3', VERTICES, bounds=True)} for d in p.shapes.values()]
+            mesh['weights'] = [0.] * len(p.shapes)
+            mesh['extras']['targetNames'] = list(p.shapes)
         j['nodes'].append({'name': p.name, 'mesh': len(j['meshes']) - 1, 'skin': 0})
         j['scenes'][0]['nodes'].append(len(j['nodes']) - 1)       # beside the bones, not under them: only the bones move a skinned mesh
     if used:

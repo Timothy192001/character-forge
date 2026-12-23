@@ -23,7 +23,8 @@ CACHE = os.path.join(HERE, 'cache')
 # what a piece is mostly made of (else cloth); the rest of it gets a longer name
 OWN = {'Boots': 'leather', 'Bracers': 'leather', 'ShoulderGuard': 'leather', 'Pouches': 'leather', 'Belt': 'trim',
        'Strap': 'trim', 'Pendant': 'metal', 'Plates': 'metal', 'Pockets': 'under', 'Cuirass': 'armour', 'Tassets': 'armour',
-       'Greaves': 'armour', 'Cape': 'wrap', 'Headband': 'wrap', 'Mask': 'armour'}
+       'Greaves': 'armour', 'Cape': 'wrap', 'Headband': 'wrap', 'Mask': 'armour', 'ChestWrap': 'wrap', 'Beads': 'leather', 'Armband': 'trim',
+       'Vest': 'guard'}
 KINDS = {'coat': 'cloth', 'under': 'cloth', 'wrap': 'cloth', 'leather': 'leather', 'metal': 'metal', 'guard': 'leather',
          'trim': 'cloth', 'armour': 'metal'}
 
@@ -95,7 +96,7 @@ def dye(piece, look, material):
     c = np.repeat((materials.SHADE * fold * cloud)[:, None], 3, 1)
     if piece['material'] != 'metal':
         c *= 1 + (.20 * piece['rim'] / 255.)[:, None]
-    base = np.maximum(np.array(material.base[:3]), .02)
+    base = whole = np.maximum(np.array(material.base[:3]), .02)
     tints = look.get('tints', {})
     tint = tints.get(f"{piece['name']}:{piece['material']}", tints.get(piece['name']))
     if look.get('panels') and piece['material'] in ('coat', 'under', 'wrap'):
@@ -108,6 +109,8 @@ def dye(piece, look, material):
         base = np.maximum(materials.linear(look['leather'] if piece['strip'] in ('belt', 'strap') else look['trim']['cloth']),
                           .03)
     dust = materials.linear(look.get('dust', '#7a6a54')) / base * (.35 + .65 * fold)[:, None] * materials.SHADE
+    if look.get('layers'):                                        # colours far apart in one material: the dust is worked out from that
+        dust = materials.linear(look.get('dust', '#7a6a54')) / np.maximum(whole, .005) * (.35 + .65 * fold)[:, None] * materials.SHADE
     patches = .75 + .5 * np.sin(p[:, :1] * 31 + p[:, 2:] * 27) * np.sin(p[:, 1:2] * 43)
     k = (piece['low'] / 255.)[:, None] * look.get('dusty', .35) * patches
     c = c + (np.minimum(dust, 1) - c) * np.clip(k, 0, 1)

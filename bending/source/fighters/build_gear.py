@@ -1,8 +1,8 @@
 """Gear that a fighter can put on over any outfit: gauntlets, a war mask, a headband, pauldrons and a cape.
 
-python3 bending/source/fighters/build_gear.py [stone earth water fire air]                 (no names: all five)
+python3 bending/source/fighters/build_gear.py [stone earth water fire air] [--gear] [--gear_more]    (no names: all five)
 
-The result is bending/gear/<fighter>_gear.glb: the same 65 + 13 bones as the fighters, and one mesh for each part of each item. Every
+The result is bending/gear/<fighter>_gear.glb for robe, battlegear and samurai armour, and <fighter>_gear_more.glb for the other outfits: the same 65 + 13 bones as the fighters, and one mesh for each part of each item. Every
 item is shaped anew over each of the fighter's outfits, because a gauntlet has to end where that sleeve does and a cape lies on that
 collar. The mesh says which it is: extras.item ('forged'), extras.outfit ('samurai'). One line per item goes into bending/gear/gear.json,
 also with the parts of the outfit that it takes the place of. garments_armour.GEAR has the items and their shapes; their colours are those of
@@ -35,8 +35,12 @@ from glb_pack import whole                                        # noqa: E402
 from parts import top_four, write_fighter                         # noqa: E402
 
 OUT = os.path.join(rig.ROOT, 'bending', 'gear')
-PIXELS = {'armour': 1024}                                         # the pictures of the other materials are 512 here
+PIXELS = {'gear': {'armour': 1024}, 'gear_more': {'armour': 768}}  # the pictures of the other materials are 512 here; the second file has more meshes
 TRIANGLES, BYTES = 9000, 5e6                                      # what one item, and what one file may cost
+
+
+# the outfits that share a file: a game loads only the one it needs. The first keeps the name and content it had before there were more outfits
+FILES = {'gear': ('robe', 'battlegear', 'samurai'), 'gear_more': tuple(o for o in book.OUTFITS if o not in ('battlegear', 'samurai'))}
 
 
 def outfits(who):
@@ -80,9 +84,9 @@ def finished(piece, bright):
                         low=np.round(smooth01((.62 - piece['p'][:, 1]) / .50) * 255), joints=joints, weights=whole(four))
 
 
-def small(material, name):
+def small(material, name, group):
     """The same material with pictures that suit something small."""
-    n = PIXELS.get(name, 512)
+    n = PIXELS[group].get(name, 512)
     for k in ('color', 'normal', 'orm'):
         im = getattr(material, k)
         if im is not None and (im := Image.open(im) if isinstance(im, (str, os.PathLike)) else im).width > n:
@@ -90,14 +94,17 @@ def small(material, name):
     return material
 
 
-def make(who):
+def make(job):
+    who, group = job
     t0, everyone = time.time(), book.everyone()
     look = everyone[who + '_samurai']['outfit']['look']
     look = {k: v for k, v in look.items() if k != 'tints'}
     table, tiles = materials.table(look)
-    table = {k: small(m, k) for k, m in table.items()}
+    table = {k: small(m, k, group) for k, m in table.items()}
     parts, items, scale = [], {}, 1.
     for outfit, name in outfits(who).items():
+        if outfit not in FILES[group]:
+            continue
         body, meshes, (start, clear), hooded = dressed(name, {**everyone[name]})
         scale = body.scale
         base = Fitted(body, meshes, start, clear, hooded)
@@ -116,23 +123,29 @@ def make(who):
             have = items.setdefault(item, dict(slot=slot, title=title, hides=list(hides), triangles={}))
             have['triangles'][outfit] = sum(len(q.tris) for q in mine)
     os.makedirs(OUT, exist_ok=True)
-    path = os.path.join(OUT, f'{who}_gear.glb')
+    path = os.path.join(OUT, f'{who}_{group}.glb')
     used = {q.material for q in parts}
-    size = write_fighter(path, parts, {k: m for k, m in table.items() if k in used}, scale, dict(title=f'Gear for {who.capitalize()}', of=who), who + '_gear')
-    return who, dict(file=f'gear/{who}_gear.glb', scale=scale, triangles=size['triangles'], materials=size['materials'], bytes=os.path.getsize(path),
+    size = write_fighter(path, parts, {k: m for k, m in table.items() if k in used}, scale, dict(title=f'Gear for {who.capitalize()}', of=who), f'{who}_{group}')
+    return job, dict(file=f'gear/{who}_{group}.glb', scale=scale, triangles=size['triangles'], materials=size['materials'], bytes=os.path.getsize(path),
                      items=items), time.time() - t0
 
 
-def main(names):
-    names = names or list(book.load())
+def main(args):
+    flags = [a for a in args if a.startswith('--')]
+    names = [a for a in args if a not in flags] or list(book.load())
     path = os.path.join(OUT, 'gear.json')
     table = json.load(open(path)) if os.path.exists(path) else {}
-    with ProcessPoolExecutor(min(len(names), os.cpu_count() or 1, 4)) as pool:
-        for who, entry, seconds in pool.map(make, names):
-            table[who] = entry
+    groups = [g for g in FILES if '--' + g in flags] or list(FILES)
+    jobs = [(n, g) for g in groups for n in names]
+    with ProcessPoolExecutor(min(len(jobs), os.cpu_count() or 1, 4)) as pool:
+        for (who, group), entry, seconds in pool.map(make, jobs):
             most = max(n for i in entry['items'].values() for n in i['triangles'].values())
-            print(f"{who}: {len(entry['items'])} items for {len(outfits(who))} outfits, at most {most} triangles each, {entry['bytes'] / 1e6:.2f} MB, {seconds:.0f} s"
+            print(f"{who}, {group}: {len(entry['items'])} items for {len(FILES[group])} outfits, at most {most} triangles each, {entry['bytes'] / 1e6:.2f} MB, {seconds:.0f} s"
                   + '   TOO MUCH' * (most > TRIANGLES or entry['bytes'] > BYTES), flush=True)
+            if group == 'gear':
+                table[who] = {**entry, **{k: v for k, v in table.get(who, {}).items() if k == 'more'}}
+            else:
+                table[who]['more'] = {**entry, 'outfits': list(FILES[group])}
     with open(path, 'w') as f:
         f.write('{\n' + ',\n'.join(f'  {json.dumps(k)}: {json.dumps(table[k])}' for k in book.load() if k in table) + '\n}\n')
 

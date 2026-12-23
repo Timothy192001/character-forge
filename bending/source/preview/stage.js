@@ -2,13 +2,14 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js'
+import { hairMaterial, maskTexture, pressHair, skinMaterial } from '/root/bending/game/looks.ts'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 
 const FPS = 30
 const VIEWS = { // direction from the target to the camera (x left of the character, y up, z in front), height of the target, distance
   front: [[0, .08, 1], 1, 4.3], quarter: [[.62, .12, .8], 1, 4.3], quarter2: [[-.62, .12, .8], 1, 4.3], side: [[1, .06, 0], 1, 4.3], side2: [[-1, .06, 0], 1, 4.3],
   back: [[0, .1, -1], 1, 4.3], back34: [[.6, .12, -.8], 1, 4.3], top: [[0, 1, .02], 1, 4.6], low: [[.5, -.12, .85], .9, 4], wide: [[.62, .16, .8], 1, 7],
-  bust: [[.25, .05, 1], 'chest', 1.9], face: [[0, 0, 1], 'Head', 1.05], face34: [[.7, .02, .75], 'Head', 1.05], profile: [[1, 0, .02], 'Head', 1.05],
+  bust: [[.25, .05, 1], 'chest', 1.9], face: [[0, 0, 1], 'Head', 1.05], face34: [[.7, .02, .75], 'Head', 1.05], profile: [[1, 0, .02], 'Head', 1.05], nape: [[.45, .08, -1], 'Head', 1.05],
   hands: [[.4, .3, 1], 'hands', 1.6], feet: [[.5, .35, .9], 'feet', 1.6],
   hand_l: [[.35, .25, 1], 'middle_01_l', .62], hand_r: [[.35, .25, 1], 'middle_01_r', .62], palm_l: [[-1, .15, .2], 'middle_01_l', .62], palm_r: [[1, .15, .2], 'middle_01_r', .62],
 }
@@ -25,6 +26,7 @@ window.shoot = async (c) => {
     for (const o of mine) o.bind(old[0].skeleton, o.bindMatrix), model.add(o)
     for (const o of old) if (c.gear.hides.some((h) => o.name.startsWith(h))) o.removeFromParent()
   }
+  if (c.look) await dress(model, c.look, loader, !!c.gear?.items.includes('headband'))
   const [w, h] = c.cell, q = c.quality
   const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
   renderer.setPixelRatio(1)
@@ -157,6 +159,25 @@ window.shoot = async (c) => {
   })
   const tri = renderer.info.render.triangles
   return { data: sheet.toDataURL(/\.jpe?g$/.test(c.out ?? '') ? 'image/jpeg' : 'image/png'), info: `${sheet.width}x${sheet.height}, ${clip ? clip.name + ', ' : ''}${tri} triangles, ${((performance.now() - start) / 1000).toFixed(1)} s` }
+}
+/** Another skin tone or hairstyle, the way Bender.look() does it. */
+async function dress(model, { who, look, skins, hair, hooded, files }, loader, band) {
+  const picture = async (f) => maskTexture(await new T.TextureLoader().loadAsync(f))
+  const masks = { ink: await picture(files.ink), zones: await picture(files.zones) }, own = [], styles = []
+  model.traverse((o) => o.isSkinnedMesh && own.push(o))
+  ;(await loader.loadAsync(files.hair)).scene.traverse((o) => o.isSkinnedMesh && styles.push(o))
+  const colour = look.hairColour ?? skins.of[who].hair, tinted = hairMaterial(styles[0].material, colour, hair)
+  for (const o of own) {
+    if (o.material.name.startsWith('skin')) o.material = skinMaterial(o.material, who, look, skins, hair, o.material.name === 'skin' ? masks : null)
+    else if (o.material.name === 'hair' && look.hairColour) o.material = tinted
+    if (look.hair && o.name === 'Hair') o.removeFromParent()
+  }
+  for (const o of look.hair ? styles.filter((s) => s.userData.style === look.hair) : []) {
+    o.material = tinted
+    o.bind(own[0].skeleton, o.bindMatrix)
+    model.add(o)
+    pressHair(o, hooded, band)
+  }
 }
 const REST_HEAD = new T.Quaternion()
 let restDone = false
