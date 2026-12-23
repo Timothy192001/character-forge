@@ -48,9 +48,10 @@ def corner_uv(c):
     return cloth, trim
 
 
-def tailor(c, x, goal, trims=(), keep=None, thick=.0035, tuck=0., longest=.055, raised=.0022, pose=None):
+def tailor(c, x, goal, trims=(), keep=None, thick=.0035, tuck=0., longest=.055, raised=.0022, pose=None, lift=None):
     """The finished pieces {trim or 0: mesh}: thinned out, with the soft shading of the fine cloth, places on the cut in metres,
     folded hems along the open edges and raised trims. keep (points,) bool: what stays. tuck: how far a hem is folded back inside.
+    lift: {trim: how far that one is raised}.
     pose: another pose in which the cloth must not be folded over either, as (matrices, shifts)."""
     t, tag = tagged(c)
     n, open_edge = vertex_normals(x, t), border(t)
@@ -81,7 +82,7 @@ def tailor(c, x, goal, trims=(), keep=None, thick=.0035, tuck=0., longest=.055, 
         key = np.concatenate([a.reshape(-1, 1), np.round(b.reshape(-1, 2) * 1e5).astype(np.int64)], 1)
         u, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
         m = dict(p=x[u[:, 0]], t=inv.reshape(-1, 3), uv=b.reshape(-1, 2)[first], n=n[u[:, 0]], id=u[:, 0])
-        out[int(k)] = finish_edges(m, edge, thick, tuck, raised if k else 0.)
+        out[int(k)] = finish_edges(m, edge, thick, tuck, (lift or {}).get(int(k), raised) if k else 0.)
     return out
 
 
@@ -234,6 +235,7 @@ class Wardrobe:
         self.collar_turns = False                                 # the tunic's collar turns with a raised hood, not only with the neck
         self.lining = None                                        # the material inside of a raised hood, if it is another one
         self.shins = None                                         # trousers end under something that starts at this height
+        self.solid = True                                         # what guards cover is cut away below them
         self.within = {}                                          # the points of each layer that are stuck into something else
 
     def worn(self, *names, skin=True):
@@ -391,7 +393,9 @@ class Wardrobe:
         flies."""
         x, t = self.layers[name]
         n, out, order = vertex_normals(x, t), self.outward(name), list(self.layers)
-        covered = ~np.isnan(rays(*self.worn(*order[order.index(name) + 1:], skin=False), x - out * .004, out, .10)[0])
+        later = [k for k in order[order.index(name) + 1:] if self.solid or not k.startswith('guard')]
+        covered = (~np.isnan(rays(*self.worn(*later, skin=False), x - out * .004, out, .10)[0]) if later
+                   else np.zeros(len(x), bool))
         covered[self.within.get(name, [])] = True
         seen = peep(*self.worn(skin=False), x, n) & ~self.in_hood(x, n, (.062 if self.fitted else .080) if name == 'tunic' else 0.)
         seen[self.within.get(name, [])] = False
@@ -452,8 +456,8 @@ class Wardrobe:
             self.follow('hood', above, .012, .035)
         for name, above in (('coat', 'hood'), ('tunic', 'coat'), ('tunic', 'hood'), ('trousers', 'skirt')):
             self.follow(name, above)
-            for k in guards if name == 'coat' else ():
-                self.follow('coat', k, .012, .035)
+            for k in guards if name == 'coat' or (name, above, self.solid) == ('tunic', 'coat', False) else ():
+                self.follow(name, k, .012, .035)
         for s in 'lr':
             for name, above in (('tunic', 'bracer_'), ('tunic', 'wrap_'), ('coat', 'bracer_'), ('coat', 'wrap_'),
                                 ('trousers', 'boot_'), ('trousers', 'shin_')):
@@ -461,11 +465,15 @@ class Wardrobe:
         poses = {name: self.arms_down(name) for name in ('tunic', 'coat') if name in self.cloth}
         for name, (c, x, e) in self.cloth.items():
             spec = dict(self.goals[name])
-            part, material, goal = spec.pop('name'), spec.pop('material'), spec.pop('goal')
+            part, material, goal, sewn = spec.pop('name'), spec.pop('material'), spec.pop('goal'), spec.pop('sewn', {})
+            strips = {**STRIPS, **spec.pop('strips', {})}
             keep = self.shown(name) if name in ('tunic', 'coat', 'trousers') else None
             for k, m in tailor(c, x, goal, keep=keep, pose=poses.get(name), **spec).items():
                 m['w65'] = self.weights[name][m['id']]
-                self.pieces.append(dict(m, name=part, material='trim' if k else material, **({'strip': STRIPS[k]} if k else {})))
+                if k in sewn:                                     # a panel of another cloth
+                    self.pieces.append(dict(m, name=part + 'Panels', material=sewn[k]))
+                    continue
+                self.pieces.append(dict(m, name=part, material='trim' if k else material, **({'strip': strips[k]} if k else {})))
                 if name == 'hood' and not k and self.lining and not e['down']:
                     self.line_hood(m)
         for m in self.pieces:
@@ -473,12 +481,12 @@ class Wardrobe:
                 m['w65'] = m.pop('rule')(m['p'])
 
 
-def hidden_skin(body, pieces, raised, margin=.045, tight=.012):
+def hidden_skin(body, pieces, raised, margin=.045, tight=.012, snug=None):
     """Skin that stays covered in every pose: no way out from there, and not close to a place that has one. tight: how close,
     under what never moves against the skin (wraps, bracers, boots). Beside the neck in a hood (raised: also behind it), where moving
-    shoulders would push it up through the folds, still closer."""
+    shoulders would push it up through the folds, still closer. snug: how close under a closed shirt, whose collar goes with the neck."""
     def worn(*names):
-        some = [(m['p'], m['t']) for m in pieces if not names or m['name'] in names]
+        some = [(m['p'], m['t']) for m in pieces if not names or m['name'] in names] or [(np.zeros((1, 3)), np.zeros((0, 3), int))]
         first = np.cumsum([0] + [len(p) for p, _ in some])
         return np.concatenate([p for p, _ in some]), np.concatenate([t + a for (_, t), a in zip(some, first)])
 
@@ -494,4 +502,8 @@ def hidden_skin(body, pieces, raised, margin=.045, tight=.012):
     p, t = worn()
     free = head | peep(np.r_[p, x], np.r_[t, own[~head[own].any(1)] + len(p)], x, n) & ~inside
     firm = under((n,), .03, *{m['name'] for m in pieces} & {'HandWraps', 'Wraps', 'Bracers', 'Boots', 'ShinWraps'})
-    return spread_from(free, own, x, margin) >= np.where(inside, .005, np.where(firm, tight, margin))
+    room = margin
+    if snug:                                                      # shoulder blades that touch the shirt from inside are not to be seen either
+        shirt = ~np.isnan(rays(*worn('Tunic', 'TunicPanels'), x - n * .015, n, .045)[0])
+        free, room = free & ~shirt, np.where(shirt, snug, margin)
+    return spread_from(free, own, x, margin) >= np.where(inside, .005, np.where(firm, tight, room))

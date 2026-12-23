@@ -24,7 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(os.path.dirname(HERE), 'qa'), os.path.dirname(HERE)]
 import rig                                                        # noqa: E402
 from check_garments import COVERS, INNER, UNDER_BELT, Dressed, dot, garment, moved, standing, unit           # noqa: E402
-from delivered import FIGHTERS, HOME, read_clip                   # noqa: E402
+from delivered import HOME, ROBED, read_clip                      # noqa: E402
 from glb_pack import Glb                                          # noqa: E402
 
 SPARE = .003                                                      # metres an inner layer should lie below the outer one, in every move
@@ -275,7 +275,7 @@ def main():
     a = p.parse_args()
     with open(os.path.join(HOME, 'animation-manifest.json')) as f:
         packs = list(json.load(f)['packs'])
-    names = a.fighters or list(FIGHTERS)
+    names = a.fighters or list(ROBED)
     for n in names:
         line(n)
     first = {n: Layers(n) for n in names}

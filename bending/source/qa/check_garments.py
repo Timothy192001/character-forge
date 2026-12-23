@@ -32,7 +32,7 @@ from glb_pack import Glb                                          # noqa: E402
 
 LIMIT = dict(through=25., face=0)
 GOAL = 10.                                                        # what every clip should keep; those that do not are listed
-SMALL = ('Buckles', 'Straps', 'Trim', 'Lining')                             # parts of a garment have its name and one of these
+SMALL = ('Buckles', 'Straps', 'Trim', 'Lining', 'Panels')                             # parts of a garment have its name and one of these
 COVERS = ('Trousers', 'Tunic', 'Coat', 'Hood', 'Boots', 'Bracers', 'Wraps', 'ShinWraps', 'HandWraps', 'Belt', 'Sash', 'Strap',
           'ShoulderGuard')
 INNER = ('Skin', 'Hair') + COVERS[:-4]
@@ -479,7 +479,7 @@ def main():
     bad = [r for r in rows if r['through'] > LIMIT['through'] or r['face'] > LIMIT['face']]
     for r in sorted(rows if a.all else [r for r in rows if r['through'] > GOAL or r in bad], key=lambda r: -r['through']):
         face = f"; {r['hides']}, {r['face']} frames" if r['face'] else ''
-        print(f"{r['fighter']:6}{r['clip']:30}{r['through']:5.1f} mm on frame {r['at']:3}  {r['where']}{face}")
+        print(f"{r['fighter']:18}{r['clip']:30}{r['through']:5.1f} mm on frame {r['at']:3}  {r['where']}{face}")
     for n in a.fighters.split(','):
         mine = [r for r in rows if r['fighter'] == n]
         w = max(mine, key=lambda r: r['through'])

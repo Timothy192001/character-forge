@@ -73,7 +73,8 @@ def light(w):
 def make(body, recipe, mark):
     """Sew the outfit of one fighter and write its cache."""
     w = sew(body, recipe['outfit']['wear'])
-    out, info = dict(mark=mark, covered=hidden_skin(body, w.pieces, not w.cloth['hood'][2]['down'])), []
+    out, info = dict(mark=mark, covered=hidden_skin(body, w.pieces, 'hood' in w.cloth and not w.cloth['hood'][2]['down'],
+                                               snug=None if w.solid else .022)), []
     for k, (m, bright) in enumerate(zip(w.pieces, light(w))):
         edge = np.zeros(len(m['p']), bool)
         edge[np.unique(border(m['t']))] = True
@@ -95,8 +96,8 @@ def make(body, recipe, mark):
 if __name__ == '__main__':
     import garments
     import body as people
-    with open(os.path.join(HERE, 'recipes.json')) as f_:
-        recipes = json.load(f_)
+    from recipes import everyone
+    recipes = everyone()
     for who in sys.argv[1:] or recipes:
         t0 = time.time()
         print(who, flush=True)

@@ -1,0 +1,104 @@
+{
+  "stone_battlegear": {
+    "of": "stone",
+    "title": "Stone, battlegear",
+    "outfit": {
+      "wear": {
+        "boots": {"top": 0.325, "shaft_rows": 18, "laced": true, "sole": {"thick": 0.019, "lip": 0.0045, "lugs": 0.0028}, "slack": 0.003, "mouth": 0.006, "triangles": 1400},
+        "trousers": {"hem": 0.300, "gap": [0.006, 0.014, 0.018, 0.005], "ease": [1.09, 1.055], "panels": {"1": "leather", "2": "under"}, "triangles": 4600},
+        "pockets": {},
+        "bracers": {"start": 0.36, "end": 0.95, "straps": []}, "mitts": {"material": "leather"},
+        "shirt": {},
+        "plates": {"material": "guard", "start": 0.42, "end": 0.92, "spread": 62, "shape": {"thick": 0.0042, "taper": 0.80}},
+        "sash": {"material": "wrap", "thick": 0.004, "deep": 0.0050, "knot": [0.042, 0.034, 0.024], "ends": [[-26, 0.27], [-40, 0.21]]},
+        "belt": {"width": 0.034, "buckle": [0.040, 0.044], "end": false},
+        "pouches": {"at": [112], "size": [0.074, 0.084, 0.026]},
+        "guard": {"material": "guard", "rims": true, "count": 3, "start": -0.044, "long": 0.056, "lap": 0.016, "spread": 66},
+        "guard_r": {"side": "r", "material": "guard", "rims": true, "count": 3, "start": -0.044, "long": 0.056, "lap": 0.016, "spread": 66}},
+      "look": {
+        "coat": ["knit", "#6d5c43"], "under": ["ripstop", "#2b2d30"], "wrap": ["linen", "#46301f"], "leather": "#2b2019",
+        "guard": ["slate", "#4b4e51", "#7f6a4a"], "metal": "bronze",
+        "trim": {"motif": "mountain", "cloth": "#34332f", "thread": "#b59a6c", "stitch": "#8f7a56"},
+        "dust": "#8a7452", "dusty": 0.38, "panels": true, "sheen": 0.15, "tints": {"TrousersPanels:under": "#3a332a"}}}},
+  "earth_battlegear": {
+    "of": "earth",
+    "title": "Earth, battlegear",
+    "outfit": {
+      "wear": {
+        "boots": {"top": 0.325, "shaft_rows": 18, "laced": true, "sole": {"thick": 0.019, "lip": 0.0045, "lugs": 0.0028}, "slack": 0.003, "mouth": 0.006, "triangles": 1400},
+        "trousers": {"hem": 0.300, "gap": [0.006, 0.014, 0.018, 0.005], "ease": [1.09, 1.055], "panels": {"1": "leather", "2": "under"}, "triangles": 4600},
+        "pockets": {},
+        "bracers": {"start": 0.36, "end": 0.95, "straps": []}, "mitts": {"material": "leather"},
+        "shirt": {},
+        "plates": {"material": "guard", "start": 0.42, "end": 0.92, "spread": 62, "shape": {"thick": 0.0042, "taper": 0.80}},
+        "sash": {"material": "wrap", "thick": 0.004, "deep": 0.0050, "knot": [0.042, 0.034, 0.024], "ends": [[-26, 0.27], [-40, 0.21]]},
+        "belt": {"width": 0.034, "buckle": [0.040, 0.044], "end": false},
+        "pouches": {"at": [112], "size": [0.074, 0.084, 0.026]},
+        "guard": {"material": "guard", "rims": true, "count": 3, "start": -0.044, "long": 0.056, "lap": 0.016, "spread": 66},
+        "guard_r": {"side": "r", "material": "guard", "rims": true, "count": 3, "start": -0.044, "long": 0.056, "lap": 0.016, "spread": 66}},
+      "look": {
+        "coat": ["knit", "#7d6c50"], "under": ["ripstop", "#333433"], "wrap": ["linen", "#402d1e"], "leather": "#33251b",
+        "guard": ["slate", "#565755", "#8a7552"], "metal": "bronze",
+        "trim": {"motif": "mountain", "cloth": "#3a3730", "thread": "#c0a679", "stitch": "#8f7a56"},
+        "dust": "#8a7452", "dusty": 0.38, "panels": true, "sheen": 0.15, "tints": {"TrousersPanels:under": "#443b2e"}}}},
+  "water_battlegear": {
+    "of": "water",
+    "title": "Water, battlegear",
+    "outfit": {
+      "wear": {
+        "boots": {"top": 0.325, "shaft_rows": 18, "laced": true, "sole": {"thick": 0.018, "lip": 0.004, "lugs": 0.0024}, "slack": 0.0025, "mouth": 0.005, "triangles": 1400},
+        "trousers": {"hem": 0.300, "gap": [0.006, 0.014, 0.018, 0.005], "ease": [1.09, 1.055], "panels": {"1": "leather", "2": "under"}, "triangles": 4600},
+        "pockets": {"tall": 0.135, "deep": 0.010},
+        "bracers": {"start": 0.42, "end": 0.95, "straps": []}, "mitts": {"material": "leather"},
+        "shirt": {},
+        "plates": {"material": "guard", "start": 0.47, "end": 0.92, "spread": 56, "shape": {"thick": 0.0032, "taper": 0.72}},
+        "sash": {"material": "wrap", "thick": 0.005, "deep": 0.0075, "knot": [0.042, 0.034, 0.024], "ends": [[24, 0.28], [37, 0.22]]},
+        "belt": {"width": 0.028, "buckle": [0.034, 0.036], "end": false},
+        "guard": {"material": "guard", "rims": true, "count": 2, "start": -0.038, "long": 0.056, "lap": 0.014, "spread": 62},
+        "guard_r": {"side": "r", "material": "guard", "rims": true, "count": 2, "start": -0.038, "long": 0.056, "lap": 0.014, "spread": 62}},
+      "look": {
+        "coat": ["knit", "#0f1c31"], "under": ["ripstop", "#121821"], "wrap": ["cotton", "#1f3648"], "leather": "#17191d",
+        "guard": ["seasteel", "#495c6a", "#8d9a9c"], "metal": "seasteel",
+        "trim": {"motif": "wave", "cloth": "#0e1a2d", "thread": "#86a7b8", "stitch": "#587387"},
+        "dust": "#3f4a55", "dusty": 0.14, "panels": true, "sheen": 0.2, "tints": {"TunicPanels:under": "#1d2d3b", "TrousersPanels:under": "#1b2a37"}}}},
+  "fire_battlegear": {
+    "of": "fire",
+    "title": "Fire, battlegear",
+    "outfit": {
+      "wear": {
+        "boots": {"top": 0.325, "shaft_rows": 18, "laced": true, "sole": {"thick": 0.018, "lip": 0.004, "lugs": 0.0026}, "slack": 0.003, "mouth": 0.005, "triangles": 1400},
+        "trousers": {"hem": 0.300, "gap": [0.006, 0.014, 0.018, 0.005], "ease": [1.09, 1.055], "panels": {"1": "leather", "2": "under"}, "triangles": 4600},
+        "pockets": {},
+        "bracers": {"start": 0.38, "end": 0.95, "straps": []}, "mitts": {"material": "leather"},
+        "shirt": {},
+        "plates": {"material": "guard", "start": 0.44, "end": 0.92, "spread": 58, "shape": {"thick": 0.0036, "taper": 0.70}},
+        "sash": {"material": "wrap", "thick": 0.005, "deep": 0.0075, "knot": [0.042, 0.034, 0.024], "ends": [[22, 0.28], [34, 0.22]]},
+        "belt": {"width": 0.034, "buckle": [0.040, 0.044], "end": false},
+        "guard": {"material": "guard", "rims": true, "count": 3, "start": -0.038, "long": 0.052, "lap": 0.014, "spread": 64},
+        "guard_r": {"side": "r", "material": "guard", "rims": true, "count": 2, "start": -0.038, "long": 0.052, "lap": 0.014, "spread": 64}},
+      "look": {
+        "coat": ["knit", "#1d1b1d"], "under": ["ripstop", "#191718"], "wrap": ["twill", "#451011"], "leather": "#1b1614",
+        "guard": ["charcoal", "#242223", "#4a1e12"], "metal": "ember",
+        "trim": {"motif": "flame", "cloth": "#1a1213", "thread": "#c8551f", "stitch": "#a3481f", "metallic": 0.35},
+        "dust": "#43352e", "dusty": 0.22, "panels": true, "sheen": 0.2, "tints": {"TunicPanels:under": "#430f11", "TrousersPanels:under": "#3a0f10"}}}},
+  "air_battlegear": {
+    "of": "air",
+    "title": "Air, battlegear",
+    "outfit": {
+      "wear": {
+        "boots": {"top": 0.325, "shaft_rows": 18, "laced": true, "sole": {"thick": 0.016, "lip": 0.0035, "lugs": 0.0022}, "slack": 0.0025, "mouth": 0.005, "triangles": 1400},
+        "trousers": {"hem": 0.300, "gap": [0.006, 0.014, 0.018, 0.005], "ease": [1.09, 1.055], "panels": {"1": "leather", "2": "under"}, "triangles": 4600},
+        "pockets": {"tall": 0.130, "deep": 0.010},
+        "bracers": {"start": 0.42, "end": 0.95, "straps": []}, "mitts": {"material": "leather"},
+        "shirt": {},
+        "plates": {"material": "guard", "start": 0.47, "end": 0.92, "spread": 54, "shape": {"thick": 0.0032, "taper": 0.66}},
+        "sash": {"material": "wrap", "thick": 0.005, "deep": 0.0075, "knot": [0.042, 0.034, 0.024], "ends": [[20, 0.30], [32, 0.24]]},
+        "belt": {"width": 0.028, "buckle": [0.034, 0.036], "end": false},
+        "guard": {"material": "guard", "rims": true, "count": 2, "start": -0.036, "long": 0.054, "lap": 0.014, "spread": 60},
+        "guard_r": {"side": "r", "material": "guard", "rims": true, "count": 2, "start": -0.036, "long": 0.054, "lap": 0.014, "spread": 60}},
+      "look": {
+        "coat": ["knit", "#464849"], "under": ["ripstop", "#2e2f31"], "wrap": ["cotton", "#735523"], "leather": "#2f2823",
+        "guard": ["ivory", "#a99f87", "#806a45"], "metal": "gold",
+        "trim": {"motif": "wind", "cloth": "#cfc4ab", "thread": "#b8862f", "stitch": "#a98035", "metallic": 0.5},
+        "dust": "#7d6f55", "dusty": 0.2, "panels": true, "sheen": 0.2, "tints": {"TunicPanels:under": "#877f6c", "TrousersPanels:under": "#474641"}}}}
+}

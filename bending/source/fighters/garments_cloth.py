@@ -196,6 +196,14 @@ class Cut:
         a['trim_uv'][np.ix_(r, c)] = np.stack([u + start, 1 - v if edge.startswith('last') else v], -1)
         return start + u.max()
 
+    def mark(self, name, kind, rows=slice(None), columns=slice(None)):
+        """Part of a panel is sewn from another cloth. It keeps its place on the cut: no band along an edge as with `trim`."""
+        a = self.panels[name]
+        nr, nc = a['ids'].shape
+        r, k = np.arange(nr)[rows], np.arange(nc)[columns]
+        a['trim'][np.ix_(r[:-1], k[:-1])] = kind
+        a['trim_uv'][np.ix_(r, k)] = a['uv'][np.ix_(r, k)]
+
     def line(self, name, ids):
         self.lines[name] = np.unique(np.asarray(ids).ravel())
 

@@ -117,6 +117,32 @@ def fighters(folder):
     return [dict(id=k, name=v['title'], file=v['file'], bends=catalog.BENDS[k], scale=v['scale'], height=v['height']) for k, v in table.items()]
 
 
+def outfits(folder):
+    """What the fighters can wear instead of their robes. A list of its own, so that a game which asks for five characters still finds five."""
+    path = os.path.join(folder, 'fighters', 'fighters.json')
+    if not os.path.exists(path):
+        return []
+    with open(path) as f:
+        table = json.load(f).get('outfits', {})
+    return [dict(id=k, name=v['title'], of=v['of'], file=v['file'], scale=v['scale'], height=v['height']) for k, v in table.items()]
+
+
+def list_fighters(folder):
+    """Write only the fighters and outfits anew into a finished manifest; packs and clips stay as they are."""
+    path = os.path.join(folder, 'animation-manifest.json')
+    with open(path) as f:
+        old = json.load(f)
+    new = {}
+    for k, v in old.items():
+        if k != 'outfits':
+            new[k] = fighters(folder) if k == 'characters' else v
+        if k == 'characters':
+            new['outfits'] = outfits(folder)
+    with open(path, 'w') as f:
+        f.write(compact(new))
+    print(f"animation-manifest.json  {len(new['characters'])} fighters, {len(new['outfits'])} other outfits")
+
+
 def build(folder):
     """bending/packs/*.glb and bending/animation-manifest.json from bending/source/moves/."""
     done = solve_all([*catalog.PACK_OF, *catalog.BESIDE_OF])
@@ -135,7 +161,7 @@ def build(folder):
         about='Frames count from 1: time in seconds = (frame - 1) / 30. Windows are [first frame, last frame]. Places are [left, up, forward] in '
               'metres from where the fighter stood on frame 1, for a fighter of scale 1.0909; multiply by scale / 1.0909 for the others.',
         rig=dict(bones=65, cloth_bones=list(rig.DRAPE), scale=rig.SCALE, up='+Y', front='+Z', root_motion='on the bone root; loops stay in place and give their speed in m/s'),
-        characters=fighters(folder), packs=table,
+        characters=fighters(folder), outfits=outfits(folder), packs=table,
         clips={n: done[n][1] for n in catalog.ROLE_OF if n in done},
         extra_clips={n: {**done[n][1], 'needed_by_game': False} for n in catalog.EXTRA_CLIPS if n in done})
     path = os.path.join(folder, 'animation-manifest.json')

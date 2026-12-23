@@ -3,7 +3,7 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import { type Bender, BendingLibrary, type ClipInfo, type FighterName, type Fx, type Hitbox } from '../game/bending-library.ts'
+import { type Bender, BendingLibrary, type ClipInfo, type FighterName, type Fx, type Hitbox, type Outfit } from '../game/bending-library.ts'
 
 const $ = <E extends HTMLElement>(id: string) => document.getElementById(id) as E
 const FIGHTERS: [FighterName, string, number][] = [['stone', 'Stone', 0x9a8f80], ['earth', 'Earth', 0x7d9a4e], ['water', 'Water', 0x3f8fd0], ['fire', 'Fire', 0xe0592a], ['air', 'Air', 0xe8c777]]
@@ -77,7 +77,7 @@ blow.visible = false
 scene.add(blow)
 
 // ---- what is on
-let fighter: Bender | undefined, who: FighterName = 'stone', clip = '', info: ClipInfo | undefined
+let fighter: Bender | undefined, who: FighterName = 'stone', outfit: Outfit = 'robe', clip = '', info: ClipInfo | undefined
 let running = true, rest = 0, ticket = 0, bones: T.SkeletonHelper | undefined
 const checked = (id: string) => $<HTMLInputElement>(id).checked
 
@@ -85,8 +85,9 @@ async function pickFighter(name: FighterName, first = '') {
   const mine = ++ticket
   who = name
   document.querySelectorAll<HTMLButtonElement>('#fighters button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.name === name)))
+  document.querySelectorAll<HTMLButtonElement>('#outfits button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.outfit === outfit)))
   busy.textContent = 'Loading ' + name
-  const next = await lib.spawn(name)
+  const next = await lib.spawn(name, outfit)
   if (mine !== ticket) return
   fighter?.root.removeFromParent()
   bones?.removeFromParent()
@@ -114,7 +115,7 @@ async function pickClip(name: string) {
   list.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.name === clip))
   restart()
   describe()
-  history.replaceState(null, '', `#${who}/${clip}`)
+  history.replaceState(null, '', `#${who}/${clip}${outfit === 'robe' ? '' : '/' + outfit}`)
 }
 
 function restart() {
@@ -202,6 +203,9 @@ for (const [name, title, tint] of FIGHTERS) {
   b.onclick = () => pickFighter(name)
   $('fighters').append(b)
 }
+document.querySelectorAll<HTMLButtonElement>('#outfits button').forEach((b) => {
+  b.onclick = () => ((outfit = b.dataset.outfit as Outfit), pickFighter(who, clip))
+})
 for (const [, pack] of Object.entries(lib.manifest.packs)) {
   const box = document.createElement('section'), h = document.createElement('h2')
   h.textContent = `${pack.title} (${pack.clips.length})`
@@ -290,7 +294,8 @@ function frame() {
   rim.target.position.copy(orbit.target)
   renderer.render(scene, camera)
 }
-const [start, first] = location.hash.slice(1).split('/')
+const [start, first, worn] = location.hash.slice(1).split('/')
+if (worn === 'battlegear') outfit = worn
 await pickFighter(FIGHTERS.some(([n]) => n === start) ? (start as FighterName) : 'stone', first)
 frame()
 ;(window as any).viewer = { lib, go, pickClip, pickFighter, get fighter() { return fighter } }

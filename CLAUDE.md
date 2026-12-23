@@ -174,6 +174,11 @@ design choices. Read `README.md` for the user-facing picture.
 - **The game's side** (elemental-bastions): the folder reader `public/models/forge/` with `npm run forge:check` lives on its branch
   `claude/sharp-hopper-3cft6f`; the older loader reads one `public/models/V68.glb` (`bending/game/V68.glb`). `game_ready/check_in_game.mjs`
   checks the latter. Keep every `Bend_` clip ending where it started (that loader drops root motion).
+- **Battlegear (2026-12-23):** `source/fighters/battlegear.json` (`of`: whose body; Earth and Stone share the design) -> `<name>_battlegear.glb`; read through
+  `recipes.py`. Listed under `outfits` in `fighters.json` and the manifest; `characters` stays at five, and the copy command leaves the files out, because the
+  game takes every GLB in its folder for a fighter. `manifest.list_fighters('bending')` updates only these lists. No `settle.py`, no new envelope or clips.
+  The cloth cache does not notice edited `garments*.py`: run `garments_sew.py stone_battlegear ...` first, or you measure the old clothes. No pouch on Water: running
+  hands touch it, and at the back it is rolled over. Closed shirts hide the skin below them (`snug` in `garments_tailor.hidden_skin`).
 - **Never commit** V68's own file (private, both repositories are public). Fighters here are made only from CC0 parts (`bending/CREDITS.md`).
 
 ## Roadmap
