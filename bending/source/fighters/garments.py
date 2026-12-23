@@ -22,7 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, 'cache')
 # what a piece is mostly made of (else cloth); the rest of it gets a longer name
 OWN = {'Boots': 'leather', 'Bracers': 'leather', 'ShoulderGuard': 'leather', 'Pouches': 'leather', 'Belt': 'trim',
-       'Strap': 'trim', 'Pendant': 'metal', 'Plates': 'metal'}
+       'Strap': 'trim', 'Pendant': 'metal', 'Plates': 'metal', 'Pockets': 'under'}
 KINDS = {'coat': 'cloth', 'under': 'cloth', 'wrap': 'cloth', 'leather': 'leather', 'metal': 'metal', 'guard': 'leather',
          'trim': 'cloth'}
 
@@ -89,7 +89,10 @@ def dye(piece, look, material):
     if piece['material'] != 'metal':
         c *= 1 + (.20 * piece['rim'] / 255.)[:, None]
     base = np.maximum(np.array(material.base[:3]), .02)
-    tint = look.get('tints', {}).get(piece['name'])
+    tints = look.get('tints', {})
+    tint = tints.get(f"{piece['name']}:{piece['material']}", tints.get(piece['name']))
+    if look.get('panels') and piece['material'] in ('coat', 'under', 'wrap'):
+        tint = tint or look[piece['material']][1]
     if tint and piece['material'] in ('coat', 'under', 'wrap'):   # another colour of the same cloth
         tint = materials.linear(tint) / materials.GREY / materials.SHADE
         c *= tint / base

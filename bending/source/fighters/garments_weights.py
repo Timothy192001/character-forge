@@ -82,6 +82,12 @@ class Field:
             i = np.unique(e['sleeve_' + s][1:])
             w[i] = np.c_[self.near(x[i], 'arm_' + s), np.zeros(len(i))]
         w = soften(c, w, 26)
+        if 'collar' in e:                                         # a tight collar goes with the skin right behind it, the higher the more
+            i = e['collar'][:, :-1]
+            k, share, _ = nearest(self.body.design, self.body.tris, x[i.ravel()])
+            skin = (self.body.full_weights[self.body.tris[k]] * share[..., None]).sum(1)
+            up = np.repeat(smooth01(np.linspace(0, 1.3, len(i))), i.shape[1])[:, None]
+            w[i.ravel()] = np.c_[mix(w[i.ravel(), :-1], skin, up), w[i.ravel(), -1]]
         return self.belted(x, w[:, :-1], share=w[:, -1])
 
     def trousers(self, c, x, e):

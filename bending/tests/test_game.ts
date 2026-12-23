@@ -232,4 +232,28 @@ await test('a file that did not come is asked for again, and nothing is paid for
   assert.equal(other.stamina, 100 - manifest.clips.Air_Gale_Push.stamina, 'stamina after two moves of which one played')
 })
 
+await test('battlegear: the same person on the same bones, so every move puts them in the same place', async () => {
+  for (const who of ['stone', 'earth', 'water', 'fire', 'air'] as FighterName[]) {
+    const robe = await lib.spawn(who), gear = await lib.spawn(who, 'battlegear')
+    const bones = (b: Bender) => {
+      const out: T.Bone[] = []
+      b.root.traverse((o) => { if ((o as T.Bone).isBone) out.push(o as T.Bone) })
+      return out
+    }
+    const a = bones(robe), b = bones(gear)
+    assert.equal(b.length, 78)
+    assert.deepEqual(b.map((x) => x.name), a.map((x) => x.name))
+    for (const name of names) {
+      for (const f of [robe, gear]) {
+        f.root.position.set(0, 0, 0)
+        f.root.rotation.y = 0
+        await f.play(name, { fade: 0 })
+        f.update(lib.info(name).duration * 0.45)
+        f.root.updateMatrixWorld(true)
+      }
+      a.forEach((x, i) => x.matrixWorld.elements.forEach((v, k) => near(b[i].matrixWorld.elements[k], v, 1e-4, `${who}, ${name}: ${x.name}`)))
+    }
+  }
+})
+
 console.log(`${checked} groups of tests passed`)

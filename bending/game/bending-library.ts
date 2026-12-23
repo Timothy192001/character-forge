@@ -3,6 +3,7 @@
 //   const lib = await BendingLibrary.load('bending/')            // the folder with animation-manifest.json, fighters/ and packs/
 //   const fighter = await lib.spawn('stone')                     // a fresh copy each time, all copies share their pictures
 //   scene.add(fighter.root)
+//   const other = await lib.spawn('stone', 'battlegear')         // the same fighter without the robe; every move plays on both
 //   await lib.pack('earth_stone')                                // packs load when a clip is first used, or ahead of time like this
 //   fighter.on.fx = (fx) => spawnEffect(fx.name, fighter.place(fx))
 //   fighter.on.hit = (box, first) => first && strike(fighter.place(box), box.radius, box.damage)
@@ -15,6 +16,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 
 export type FighterName = 'earth' | 'stone' | 'water' | 'fire' | 'air'
+/** What a fighter wears: the robe, or close-fitting battlegear. Same body, same bones, same moves. */
+export type Outfit = 'robe' | 'battlegear'
 export type Place = [left: number, up: number, forward: number]
 /** First and last frame. */
 export type Frames = [number, number]
@@ -70,6 +73,8 @@ export type Manifest = {
   /** bones: those of the body. cloth_bones: more of them, which only carry robe, sleeves and hood; the clips move them. */
   rig: { bones: number; cloth_bones?: string[]; scale: number }
   characters: { id: string; name: string; file: string; bends: string[]; scale: number; height: number }[]
+  /** The fighters again in other clothes; `of` says who it is. */
+  outfits?: { id: string; name: string; of: string; file: string; scale: number; height: number }[]
   packs: Record<string, { title: string; file: string; clips: string[] }>
   clips: Record<string, ClipInfo>
   extra_clips: Record<string, ClipInfo>
@@ -159,8 +164,9 @@ export class BendingLibrary {
     return got
   }
 
-  async spawn(name: FighterName) {
-    const model = await this.once(this.fighters, name, () => this.open(`fighters/${name}.glb`).then((g) => g.scene))
+  async spawn(name: FighterName, outfit: Outfit = 'robe') {
+    const id = outfit === 'robe' ? name : `${name}_${outfit}`
+    const model = await this.once(this.fighters, id, () => this.open(`fighters/${id}.glb`).then((g) => g.scene))
     return new Bender(this, clone(model) as T.Group)
   }
 

@@ -1,8 +1,8 @@
 """Put the fighters together, from the repository alone and with one command:
 
-python3 bending/source/fighters/build_fighters.py [stone earth water fire air]        (no names: all five)
+python3 bending/source/fighters/build_fighters.py [stone earth water fire air ...]    (no names: all five; `battlegear`: their other outfit)
 
-recipes.json says who they are. Body, skin, eyes and hair come from the modules in this folder, the clothes from garments.py. The
+recipes.json says who they are, battlegear.json what they wear instead of the robe (stone_battlegear, water_battlegear ...). Body, skin, eyes and hair come from the modules in this folder, the clothes from garments.py. The
 result is bending/fighters/<name>.glb, ready for any glTF reader, and one line per fighter in bending/fighters/fighters.json.
 Needs numpy and Pillow; about a minute per fighter, a few seconds if only the clothes changed.
 """
@@ -11,6 +11,7 @@ import json
 import os
 import sys
 import time
+from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
@@ -20,6 +21,7 @@ import drape                                                      # noqa: E402
 import garments                                                   # noqa: E402
 import hair                                                       # noqa: E402
 import head                                                       # noqa: E402
+import recipes as book                                            # noqa: E402
 import rig                                                        # noqa: E402
 import skin                                                       # noqa: E402
 from parts import Material, Part, write_fighter                   # noqa: E402
@@ -103,28 +105,35 @@ def make(name, recipe):
                  eye_height=up((person.rest_landmarks['eye_l'] + person.rest_landmarks['eye_r']) / 2))
     size = write_fighter(os.path.join(OUT, f'{name}.glb'), parts, table, person.scale,
                          {k: entry[k] for k in ('title', 'element', 'height', 'eye_height')}, name)
+    if 'of' in recipe:
+        entry = {'of': recipe['of'], **entry}
     entry |= dict(triangles=size['triangles'], materials=size['materials'], parts=[p.name for p in parts],
                   bytes=os.path.getsize(os.path.join(OUT, f'{name}.glb')))
     return entry
 
 
-def main(names):
-    with open(os.path.join(human.HERE, 'recipes.json')) as f:
-        recipes = json.load(f)
-    os.makedirs(OUT, exist_ok=True)
-    for name in names or recipes:
-        t = time.time()
-        entry = make(name, recipes[name])
-        path = os.path.join(OUT, 'fighters.json')
-        table = json.load(open(path))['fighters'] if os.path.exists(path) else {}
-        table[name] = entry
-        with open(path, 'w') as f:
-            rows = [f'    {json.dumps(n)}: {json.dumps(table[n])}' for n in recipes if n in table]
-            f.write('{\n  "fighters": {\n' + ',\n'.join(rows) + '\n  }\n}\n')
-        print(f"{name}: {entry['triangles']} triangles, {entry['materials']} materials, {entry['bytes']
-                / 1e6:.2f} MB, {entry['height']} m, {time.time() - t:.0f} s"
-              + '   TOO MUCH' * (entry['triangles'] > TRIANGLES or entry['materials'] > MATERIALS or entry['bytes'] > BYTES))
+def timed(name, recipe):
+    t = time.time()
+    return name, make(name, recipe), time.time() - t
 
+
+def main(names):
+    recipes, others = book.everyone(), book.outfits()
+    names = [n for name in names or [k for k in recipes if k not in others] for n in (others if name == 'battlegear' else [name])]
+    os.makedirs(OUT, exist_ok=True)
+    # each fighter for himself, side by side; the table is written here alone
+    with ProcessPoolExecutor(min(len(names), os.cpu_count() or 1, 4)) as pool:
+        for name, entry, seconds in pool.map(timed, names, [recipes[n] for n in names]):
+            path = os.path.join(OUT, 'fighters.json')
+            table = json.load(open(path)) if os.path.exists(path) else {}
+            table.setdefault('outfits' if name in others else 'fighters', {})[name] = entry
+            with open(path, 'w') as f:
+                parts = [f'  "{k}": {{\n' + ',\n'.join(f'    {json.dumps(n)}: {json.dumps(table[k][n])}' for n in recipes if n in table[k])
+                         + '\n  }' for k in ('fighters', 'outfits') if table.get(k)]
+                f.write('{\n' + ',\n'.join(parts) + '\n}\n')
+            print(f"{name}: {entry['triangles']} triangles, {entry['materials']} materials, {entry['bytes'] / 1e6:.2f} MB, "
+                  f"{entry['height']} m, {seconds:.0f} s"
+                  + '   TOO MUCH' * (entry['triangles'] > TRIANGLES or entry['materials'] > MATERIALS or entry['bytes'] > BYTES), flush=True)
 
 if __name__ == '__main__':
     main(sys.argv[1:])

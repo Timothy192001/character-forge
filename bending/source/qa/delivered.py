@@ -29,7 +29,8 @@ from glb_pack import Glb                                          # noqa: E402
 HOME = os.environ.get('FORGE_BENDING', os.path.join(rig.ROOT, 'bending'))      # the folder with fighters/, packs/ and the manifest
 N4 = 4 * len(rig.BONES)
 LIMIT = dict(slide=20., under=5., arm=3., hem=60.)
-FIGHTERS = ('earth', 'stone', 'water', 'fire', 'air')
+ROBED = ('earth', 'stone', 'water', 'fire', 'air')
+FIGHTERS = (*ROBED, *(f'{n}_battlegear' for n in ROBED))           # the same five without their robes
 SOLID = ('skin', 'leather', 'metal', 'hair', 'eyes')
 ARM = [b for b in rig.BONES if b.startswith(('lowerarm', 'hand', 'thumb', 'index', 'middle', 'ring', 'pinky'))]
 LEFT = np.array([b.endswith('_l') for b in rig.BONES])

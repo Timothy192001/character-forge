@@ -1,5 +1,6 @@
 #!/bin/sh
 # Double-click: puts the fighters, the moves and their list into the game, in public/models/forge/.
+# The battlegear outfits stay here: the game takes every fighter file it finds for one more fighter and has no way to choose clothes yet.
 # Nothing is deleted: what lay there before moves into _to_delete/ in this folder, with the date on it.
 cd "$(dirname "$0")" || exit 1
 here=$(pwd)
@@ -36,6 +37,7 @@ done
 mkdir -p "$to/fighters" "$to/packs" &&
   cp bending/animation-manifest.json "$to/" &&
   cp bending/fighters/*.glb "$to/fighters/" &&
+  rm -f "$to"/fighters/*_battlegear.glb &&
   cp bending/packs/*.glb "$to/packs/" || stop "Copying failed. What was there before is in: $old" 1
 
 echo "Copied into: $to"

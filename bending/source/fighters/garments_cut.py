@@ -292,6 +292,114 @@ def top(form, gap=.008, belt=1.075, body_rows=24, hole=22, columns=24, nape_colu
     return c, edge
 
 
+# ------------------------------------------------------------------------------------------------ a fitted shirt
+
+def shirt(form, gap=.005, belt=1.075, body_rows=24, hole=22, columns=22, neck_columns=9, neck=(.066, .007), dip=.030, armhole=.007,
+          tilt=.28, ease=(1.0, 1.01), sleeve_rows=46, reach=1.93, sleeve_gap=(.006, .007, .005), sleeve_ease=(1.02, 1.03),
+          collar=.040, collar_rows=6, collar_gap=.006, yoke=.66, flank=5):
+    """A closed shirt that lies close to the body, as fighters wear it under armour: one front, one back, set-in sleeves and a collar
+    that stands around the neck. Rows start under the belt; columns run from the side seam to the middle. neck: (half width, gap) of
+    the neckline, dip: how far it sinks in front, collar: its height. Panels of a second cloth: over chest and shoulders (yoke: from
+    this share of the way up), down the sides (flank: columns). Returns the Cut and the numbers of its edges."""
+    c, j, cy, edge = Cut(), form.j, -.02, {}
+    rows, nc = body_rows + 1 + hole, columns + neck_columns
+    around = lambda deg: form.onto(np.array([[np.sin(a) * .2, belt, cy + np.cos(a) * .2] for a in np.atleast_1d(np.radians(deg))]), gap)
+    gap_at = lambda x: (np.interp(x, [0, 1, 2], sleeve_gap) if x > .4
+                        else mix(armhole, np.interp(.4, [0, 1, 2], sleeve_gap), x / .4))
+    y, z = j['neck_01'][1:]
+    ends = {'front': form.onto(np.array([[0, y - dip, z + .07]]), neck[1])[0] * [0, 1, 1],
+            'back': form.onto(np.array([[0, y + .012, z - .06]]), neck[1])[0] * [0, 1, 1]}
+    middle, lines = {}, {}
+    note = lambda name, ids: lines.setdefault(name, []).append(np.ravel(ids))     # left and right share a line: there may be 30
+    for part, turn in (('front', 0), ('back', 180)):
+        low = around(turn)[0] * [0, 1, 1]
+        line = form.onto(np.linspace(low, ends[part], rows), gap) * [0, 1, 1]
+        line[0], line[-1] = low, ends[part]
+        middle[part] = resample(line, rows)
+    centre = {}
+    for s, sg in (('l', 1), ('r', -1)):
+        ring = sleeve(form, s, sleeve_rows, 2 * hole, reach, gap_at, tilt, .002)
+        loop, side = ring[0], around(90 * sg)[0]
+        corner = form.onto(np.array([[sg * neck[0], y + .016, z + .002]]), neck[1])[0]
+        seam = form.onto(np.linspace(corner, loop[hole], columns) + [0, .02, 0], gap)
+        loop[hole] = (seam[-3] + ring[2, hole]) / 2 + (seam[-3] - seam[-5] + ring[2, hole] - ring[4, hole]) / 4
+        seam[0], seam[-1] = corner, loop[hole]
+        flank_ = form.onto(np.linspace(side, loop[0], body_rows + 1), gap)
+        flank_[0], flank_[-1] = side, loop[0]
+        flank_ = resample(flank_, body_rows + 1)
+        for part, turn, half in (('front', 0, loop[1:hole + 1]), ('back', 180, loop[:hole - 1:-1])):
+            end = ends[part]
+            bend = [sg * .012, .004, -.004] if part == 'back' else [sg * .016, -.010, .006]
+            neckline = curve([corner, mix(corner, end, .5) + bend, end], neck_columns + 1)
+            upper = np.concatenate([seam[::-1], neckline[1:]])
+            lower = around(np.linspace(90, turn, len(upper)) * sg)
+            lower[0], lower[-1] = side, middle[part][0]
+            g = fill(lower, upper, np.concatenate([flank_, half]), middle[part])
+            g[1:-1, 1:-1] = form.onto(g[1:-1, 1:-1], gap)
+            hold = np.zeros(g.shape[:2], bool)
+            hold[[0, -1]] = hold[:, [0, -1]] = True
+            g = form.settle(g, hold, gap)
+            ids = np.full(g.shape[:2], -1)
+            if part == 'back':
+                ids[:body_rows + 1, 0] = edge['front_' + s][:body_rows + 1, 0]
+                ids[-1, :columns] = edge['front_' + s][-1, :columns]
+            if part in centre:
+                ids[:, -1] = centre[part]
+            name = f'{part}_{s}'
+            ids = edge[name] = c.panel(name, g, ids, across=ease[0], along=ease[1], flip=(s == 'l') == (part == 'front'))
+            centre[part] = ids[:, -1]
+            top = int(rows * (yoke if part == 'front' else yoke + .06))
+            c.mark(name, 2, columns=slice(0, flank + 1))
+            c.mark(name, 1, rows=slice(top, None))
+            note('yoke_' + part, ids[top])
+            note('flank_' + part, ids[:top + 1, flank])
+        front, back = edge['front_' + s], edge['back_' + s]
+        hole_ids = np.r_[front[body_rows:, 0], back[-2:body_rows:-1, 0]]
+        ids = np.full((sleeve_rows, 2 * hole + 1), -1)
+        ids[0, :-1], ids[0, -1] = hole_ids, hole_ids[0]
+        at = np.linspace(0, reach, sleeve_rows)
+        wider = smooth01((at[:, None] - .06) / .5)
+        arm = _tube(c, 'sleeve_' + s, np.concatenate([ring, ring[:, :1]], 1), ids,
+                    (mix(1., sleeve_ease[0], wider), mix(1., sleeve_ease[1], (wider[1:] + wider[:-1]) / 2)), flip=s == 'l')
+        edge['sleeve_' + s] = arm
+        # over the shoulder the yoke runs on down the arm
+        k = int(np.searchsorted(at, .30))
+        c.mark('sleeve_' + s, 1, rows=slice(0, k + 1))
+        for n, line in dict(cap=arm[k], hole=hole_ids, cuff=arm[-1], under=arm[:, 0], side=front[:body_rows + 1, 0],
+                            shoulder=front[-1, :columns]).items():
+            note(n, line)
+    for n, ids in lines.items():
+        c.line(n, np.concatenate(ids))
+    # the collar: from the neckline up, all around the neck, beginning at the nape so that its seam lies behind
+    k = columns - 1
+    ids0 = np.r_[edge['back_l'][-1, k:][::-1], edge['front_l'][-1, k + 1:], edge['front_r'][-1, k:-1][::-1], edge['back_r'][-1, k + 1:-1]]
+    base = c.points[ids0]
+    up = unit(j['Head'] - j['neck_01'])
+    grid = [base]
+    for i in range(1, collar_rows):
+        t = i / (collar_rows - 1)
+        p = base + up * collar * t - [0, .008 * t, 0] * (base[:, 2:] > z)
+        axis = j['neck_01'] + up * ((p - j['neck_01']) @ up)[:, None]
+        way = unit(p - axis)
+        r, _ = rays(form.p, form.tris['all'], axis, way, .2)
+        own = np.linalg.norm(p - axis, axis=1)
+        r = np.where(np.isnan(r), own, r) + collar_gap
+        grid.append(axis + way * mix(own, r, smooth01(t * 1.6))[:, None])
+    grid = np.array(grid)
+    for _ in range(3):
+        grid[1:] = (np.roll(grid[1:], 1, 1) + 2 * grid[1:] + np.roll(grid[1:], -1, 1)) / 4
+    grid = np.concatenate([grid, grid[:, :1]], 1)
+    ids = np.full(grid.shape[:2], -1)
+    ids[0, :-1], ids[0, -1] = ids0, ids0[0]
+    edge['collar'] = _tube(c, 'collar', grid, ids, (1., 1.), flip=False)
+    c.trim('collar', 3, edge='last row', stiff=6.)
+    c.line('neckline', ids0)
+    c.line('collar', edge['collar'][-1])
+    c.line('spine', edge['back_l'][:, -1])
+    c.line('belt', np.r_[[edge[f'{a}_{b}'][0] for a in ('front', 'back') for b in 'lr']].ravel())
+    return c, edge
+
+
 def ties(cut, edge, x, rows, length=.004, reach=.05):
     """The crossed fronts are tied together inside: the edge of the left one to the nearest place on the right one."""
     a = edge['band_l'][rows, 0]

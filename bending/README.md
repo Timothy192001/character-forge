@@ -6,7 +6,8 @@ Five realistic fighters and more than a hundred moves for them, ready for a thre
 
 - **Five fighters:** Stone and Earth (hooded, beige), Water (a hooded dark-blue robe), Fire and Air. Real cloth and leather surfaces, painted skin,
   eyes that catch the light.
-- **One skeleton:** all five have the same 65 bones, and 13 more that only carry cloth (skirt, hem, sleeves, hood), so every fighter can play every move. A new fighter gets all the moves
+- **Two outfits each:** the robe, and [battlegear](#battlegear-the-outfits-without-robes) without any robe. Every move plays on both.
+- **One skeleton:** all of them have the same 65 bones, and 13 more that only carry cloth (skirt, hem, sleeves, hood), so every fighter can play every move. A new fighter gets all the moves
   for free, a new move works on all fighters.
 - **100 moves** in six files, 30 frames a second, twelve more each for Fire and Air (21 moves each in all), six for the double jump and thirteen extras. The full list with lengths and frames: [CLIPS.md](CLIPS.md).
 - **One list for the game:** `animation-manifest.json` says for each move how long it is, on which frame the rock or the
@@ -27,14 +28,35 @@ The twelve further moves of Air, four frames of each:
 
 ![Air: kicks, blades, wind tunnel, shield, updraft, glider, counter, hurricane](pictures/air_moves.jpg)
 
+## Battlegear: the outfits without robes
+
+![Battlegear for Earth and Stone, Water, Fire and Air](pictures/battlegear.jpg)
+
+Close-fitting fighting clothes: a knitted shirt with panels, plates on shoulders and forearms, reinforced trousers with a cargo pocket over laced
+mid-calf boots, a wound sash with a belt.
+
+| | Colours |
+| --- | --- |
+| Earth and Stone (one outfit, fitted to both) | sandstone and slate, weathered stone plates |
+| Water | deep navy and sea-steel |
+| Fire | charcoal and crimson, ember-coloured edges |
+| Air | storm-grey and ivory, gold edges |
+
+![A move in each](pictures/battlegear_moves.jpg)
+
+The files are `fighters/stone_battlegear.glb`, `earth_battlegear.glb` and so on, beside the robed ones. In the viewer, the buttons **Robe** and
+**Battlegear** switch. In your own game: `library.spawn('water', 'battlegear')`.
+
 ## Put it into Elemental Bastions
 
 Double-click **Copy Bending Library to the Game.command** in the main folder. It finds the game's folder next to this one or
 in Downloads (or asks you to drag it in), copies the files to `public/models/forge/` and lets the game check them. What lay
 there before is kept in `_to_delete/`.
 
-**The game has to be able to read that folder.** On 22 December 2026 only its branch `claude/sharp-hopper-3cft6f` can; its
-`main` cannot yet. With that branch in place nothing else has to be changed: each of the 100 moves carries the name of the
+**The battlegear is not copied.** The game takes every fighter file in that folder for one more fighter of its element, and cannot choose
+clothes yet; it could show battlegear in place of a robe by chance. First the game needs a way to choose.
+
+**The game has to be able to read that folder.** Its `main` can since December 2026. Nothing else has to be changed: each of the 100 moves carries the name of the
 job it does in the game (`role`), and all 100 jobs are filled.
 
 There is also `game/V68.glb`, for the version of the game that loads one file with everything in it: Stone with all moves, also
@@ -66,7 +88,7 @@ in use.
 
 | | |
 | --- | --- |
-| `fighters/` | `stone.glb`, `earth.glb`, `water.glb`, `fire.glb`, `air.glb`, and `fighters.json` with their sizes and parts |
+| `fighters/` | `stone.glb`, `earth.glb`, `water.glb`, `fire.glb`, `air.glb`, the same names with `_battlegear`, and `fighters.json` with their sizes and parts |
 | `packs/` | the moves without a body: `locomotion`, `defence`, `earth_stone`, `water_ice`, `fire_bending`, `air_bending`, `extras`, `acrobatics` |
 | `animation-manifest.json` | the list for the game |
 | `CLIPS.md` | the same list, to read |
@@ -141,7 +163,7 @@ every move on every fighter, on the finished files:
 | A foot goes under the floor | at most 5 mm |
 | The hem of a robe in the deepest stances | at most 60 mm into the floor (a cloth would lie on the ground there) |
 | An arm goes into the body | not at all (3 mm of measuring blur) |
-| Inner clothes or skin showing through the robe | goal 10 mm, never more than 25 mm (713 of 715 keep the goal; the other two are Air's moves on Fire, worst 16.7 mm, for a few frames). Cloth of nearly the same colour is not counted: Earth's, Stone's and Water's trousers can still cross their coats in wide steps and kicks |
+| Inner clothes or skin showing through the robe | goal 10 mm, never more than 25 mm (all 715 runs in battlegear keep the goal, and 713 of 715 in robes; the other two are Air's moves on Fire, worst 16.7 mm, for a few frames). Cloth of nearly the same colour is not counted: Earth's, Stone's and Water's trousers can still cross their coats in wide steps and kicks (up to 70 mm). With every colour counted, battlegear stays under 10 mm, but for Earth's: 14 mm |
 | The face | never covered by hood, collar or hair |
 | Loops | end where they begin, no snap |
 | Files | no error in the official glTF check, open in three.js and in Blender |
@@ -157,6 +179,7 @@ Ask Claude; these are the ways in:
 - **A fighter:** `source/fighters/recipes.json` (body, face, skin, hair, clothes, colours), then
   `python3 bending/source/fighters/build_fighters.py water` and `python3 bending/source/fighters/settle.py water`. The second one plays
   every move and sets trousers and sleeves back where they would come out through the coat; what lies deep under it gets the coat's cloth.
+- **Battlegear:** `source/fighters/battlegear.json`, then `python3 bending/source/fighters/build_fighters.py battlegear`. It needs no `settle.py`.
 - **The all-in-one file:** `python3 bending/source/game_file.py`, after either of them.
 
 Needs Python 3 with numpy and Pillow, a C compiler for the cloth, and Node (`npm install` once) for the page and the checks.

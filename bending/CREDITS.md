@@ -9,6 +9,7 @@ Everything third-party in the fighters and moves is CC0 (public domain: free for
 | Skeleton: 65 joints and their axes | Universal Base Characters by Quaternius (in `assets/ubc`) | CC0 1.0 (`assets/ubc/License_Standard.txt`) |
 | Weave and grain of the clothes: wool `poly_wool_herringbone`, felt `caban`, linen `rough_linen`, twill `terlenka`, cotton `stretch_poplin`, gauze `hessian_380`, leather `brown_leather` | Scans of real cloth from Poly Haven, <https://polyhaven.com/textures>, recoloured and made smaller by `bending/source/fighters/textures/make_tiles.py` | CC0 1.0 (<https://polyhaven.com/license>) |
 
+The knit and the ripstop of the battlegear are drawn by `bending/source/fighters/textures/make_tech_tiles.py`; no picture from others is in them.
 Eyes, hair, brows, lashes and all skin details (stubble, hairlines, scars, nails, knuckles) are made by the programs in `bending/source/fighters`.
 The cut and the folds of the clothes come from our own small cloth simulator (`garments_cloth.c`), belts, buckles, plates and boots from the programs beside it.
 All 109 moves are written by hand as key poses in `bending/source/moves` and turned into motion by `bending/source/motion`; there is no motion capture and no bought animation in them.

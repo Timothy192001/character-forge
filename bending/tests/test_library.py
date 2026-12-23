@@ -19,6 +19,7 @@ from glb_pack import Glb                                          # noqa: E402
 
 HOME = os.environ.get('FORGE_BENDING', os.path.join(rig.ROOT, 'bending'))
 FIGHTERS = ('earth', 'stone', 'water', 'fire', 'air')
+OUTFITS = tuple(f + '_battlegear' for f in FIGHTERS)                 # the same people without robes
 # The counts that were asked for, with the moves an element has beyond the 100, and the clips in packs of their own: thirteen extras, six of the double jump.
 COUNT = dict(locomotion=22, defence=20, earth_stone=22, water_ice=18, fire=21, air=21, extras=13, acrobatics=6)
 # What the game that is there today plays: old name -> frames, {frame: event}, stamina, cooldown (elemental-bastions, v68-moves.ts).
@@ -86,7 +87,7 @@ class Library(unittest.TestCase):
 
     def test_no_two_files_have_the_same_name(self):
         """The game takes files of the same name in different folders for one file."""
-        names = [os.path.basename(p['file']) for p in self.m['packs'].values()] + [os.path.basename(c['file']) for c in self.m['characters']]
+        names = [os.path.basename(p['file']) for p in self.m['packs'].values()] + [os.path.basename(c['file']) for c in self.m['characters'] + self.m['outfits']]
         self.assertEqual(len(set(names)), len(names))
 
     def test_the_five_characters_are_listed(self):
@@ -94,6 +95,14 @@ class Library(unittest.TestCase):
         for c in self.m['characters']:
             self.assertTrue(os.path.exists(os.path.join(HOME, c['file'])))
             self.assertTrue(c['name'] and c['bends'] and 1.5 < c['height'] < 2.1 and .8 < c['scale'] < 1.2)
+
+    def test_every_fighter_has_battlegear(self):
+        self.assertEqual({c['id']: c['of'] for c in self.m['outfits']}, dict(zip(OUTFITS, FIGHTERS)))
+        person = {c['id']: c for c in self.m['characters']}
+        for c in self.m['outfits']:
+            self.assertTrue(os.path.exists(os.path.join(HOME, c['file'])))
+            self.assertEqual(c['scale'], person[c['of']]['scale'], 'the moves would not fit')
+            self.assertLess(abs(c['height'] - person[c['of']]['height']), .03)
 
     def test_every_field_is_there_and_makes_sense(self):
         for name, c in self.clips.items():
@@ -252,7 +261,8 @@ class Library(unittest.TestCase):
         with open(os.path.join(HOME, 'fighters', 'fighters.json')) as f:
             table = json.load(f)
         self.assertEqual(set(table['fighters']), set(FIGHTERS))
-        for name in FIGHTERS:
+        self.assertEqual(set(table['outfits']), set(OUTFITS))
+        for name in FIGHTERS + OUTFITS:
             with self.subTest(fighter=name):
                 g = Glb(os.path.join(HOME, 'fighters', f'{name}.glb'))
                 skin = g.j['skins'][0]
@@ -266,7 +276,15 @@ class Library(unittest.TestCase):
                 worn = {m['name']: np.unique(g.array(p['attributes']['JOINTS_0'])[g.array(p['attributes']['WEIGHTS_0']) > .01]) for m in g.j['meshes']
                         for p in m['primitives']}
                 cloth = {n for n, used in worn.items() if used.max() >= len(rig.BODY)}
-                self.assertTrue({'Coat', 'SashEnds'} <= cloth, 'the robe has lost its cloth bones')
+                if name in FIGHTERS:
+                    self.assertTrue({'Coat', 'SashEnds'} <= cloth, 'the robe has lost its cloth bones')
+                else:
+                    self.assertIn('SashEnds', cloth, 'the sash has lost its cloth bones')
+                    self.assertFalse({'Coat', 'Hood', 'Pendant'} & set(worn), 'part of a robe')
+                    self.assertTrue({'Tunic', 'Trousers', 'Boots', 'Bracers', 'ShoulderGuard', 'Sash', 'Belt'} <= set(worn))
+                self.assertLessEqual(len(g.j['materials']), 10)
+                self.assertLessEqual(sum(g.j['accessors'][p['indices']]['count'] // 3 for m in g.j['meshes'] for p in m['primitives']), 45000)
+                self.assertLess(os.path.getsize(os.path.join(HOME, 'fighters', f'{name}.glb')), 8e6)
                 self.assertTrue(all(n.startswith(('Coat', 'Sash', 'Hood', 'Pendant')) for n in cloth), 'only loose cloth hangs on cloth bones')
                 low, high = np.inf, -np.inf
                 for m in g.j['meshes']:

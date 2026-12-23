@@ -14,7 +14,8 @@ from parts import Material
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # metres per tile
-SIZE = {'wool': .270, 'felt': .274, 'linen': .271, 'twill': .266, 'cotton': .286, 'gauze': .160, 'leather': .300}
+SIZE = {'wool': .270, 'felt': .274, 'linen': .271, 'twill': .266, 'cotton': .286, 'gauze': .160, 'leather': .300, 'knit': .110,
+        'ripstop': .105, 'plate': .150}
 GREY = .62                                                        # mean brightness of the tiles
 # vertex colours of clean, open cloth: leaves room for worn, lighter edges
 SHADE = .78
@@ -22,7 +23,8 @@ LENGTH = .24                                                      # metres along
 # widths in metres
 STRIPS = {'collar': .044, 'edge': .040, 'hem': .030, 'belt': .050, 'strap': .042}
 METALS = {'iron': ((.075, .073, .072), .60), 'steel': ((.56, .57, .58), .36), 'brass': ((.72, .52, .24), .40),
-          'gold': ((.93, .66, .28), .33), 'silver': ((.46, .46, .45), .38), 'bronze': ((.50, .33, .19), .46)}
+          'gold': ((.93, .66, .28), .33), 'silver': ((.46, .46, .45), .38), 'bronze': ((.50, .33, .19), .46),
+          'ember': ((.78, .30, .11), .37), 'seasteel': ((.33, .41, .47), .36), 'gunmetal': ((.17, .17, .18), .44)}
 
 
 def linear(colour):
@@ -107,6 +109,61 @@ def lacquer(colour, n=512):
     return Material(base=(*np.minimum(linear(colour) / SHADE, 1), 1.), color=image(srgb(tone / 1.1)), orm=image(orm), double=True,
                     normal=relief_picture(grain * .12 + spots * .3 - chips * 1.2, .5), quality=84,
                     extensions={'KHR_materials_clearcoat': {'clearcoatFactor': .55, 'clearcoatRoughnessFactor': .22}})
+
+
+def plate(kind, colour, second, n=512):
+    """Armour plates with a surface of their own. kind: 'slate' (cleft stone in layers, second: the sandstone in its veins and worn places),
+    'seasteel' (blued steel, ground in one direction, second: the salt that dried on it), 'charcoal' (pressed carbon cloth, second: heat
+    stains), 'ivory' (polished horn, second: its darker grain)."""
+    a, b = linear(colour), linear(second)
+    y, x = np.mgrid[:n, :n] / n
+    big, mid, fine = noise(n, 5, 31), noise(n, 24, 32), noise(n, 190, 33)
+    metallic, clear = np.zeros((n, n)), None
+    if kind == 'slate':
+        level = 5 * (y + .10 * big + .035 * mid)
+        step = level % 1
+        ledge = smooth(step / .16) * (1 - smooth((step - .82) / .18))
+        pits = np.clip(noise(n, 70, 34) - .85, 0, 1)
+        height = 2.6 * ledge + .9 * mid + .55 * fine - 3.4 * pits
+        share = np.clip(.12 + .55 * np.clip(big + .5 * mid - .25, 0, 1) + .42 * (1 - ledge) + .10 * fine, 0, 1)
+        tone, rough = 1 + .16 * mid + .10 * fine - .35 * pits - .10 * (1 - ledge), .86 + .05 * fine - .08 * ledge
+        strength = .42
+    elif kind == 'seasteel':
+        lines = np.fft.irfft2(np.fft.rfft2(np.random.default_rng(35).standard_normal((n, n)))
+                              * np.exp(-(np.fft.rfftfreq(n)[None] * n / 7) ** 2 - (np.fft.fftfreq(n)[:, None] * n / 260) ** 2), (n, n))
+        lines /= lines.std()
+        dents = np.clip(noise(n, 12, 36) - .7, 0, 1)
+        salt = np.clip(1.6 * big + .9 * mid + .5 * fine - 1.0, 0, 1)
+        height, share = .22 * lines - 1.2 * dents + .3 * salt * fine, .55 * salt
+        tone, rough = 1 + .06 * lines + .05 * mid, .36 + .04 * lines + .10 * np.clip(mid, 0, 1) + .34 * salt
+        metallic, strength = 1 - .75 * salt, .5
+    elif kind == 'charcoal':
+        u, v = x * 80, y * 80                                     # a twill of flat bundles, two over and two under
+        way = (np.floor(u) + np.floor(v)) % 4 < 2
+        bundle = np.where(way, np.sin(np.pi * (u % 1)), np.sin(np.pi * (v % 1))) ** .5
+        scuffs = np.clip(noise(n, 45, 37) - .95, 0, 1)
+        height = .8 * bundle + .15 * fine - 1.2 * scuffs
+        share = np.clip(.9 * (big - .75), 0, .5)
+        tone, rough = np.where(way, 1.12, .84) * (.80 + .25 * bundle) + .8 * scuffs, .44 + .06 * mid + .35 * scuffs
+        strength, clear = .40, (.35, .30)
+    else:
+        rings = np.sin(2 * np.pi * (6 * y + 1.1 * big + .20 * mid))
+        cracks = np.clip(1 - np.abs(noise(n, 9, 38) * 9 + 1.2 * mid), 0, 1) * np.clip(big + .3, 0, 1)
+        height = .10 * rings + .16 * mid - 1.1 * cracks
+        share = np.clip(.14 + .12 * rings + .55 * cracks + .16 * np.clip(mid, 0, 2), 0, 1)
+        tone, rough = 1 + .03 * mid + .02 * fine, .42 + .06 * mid + .25 * cracks
+        strength, clear = .5, (.25, .25)
+    c = (a * (1 - share[..., None]) + b * share[..., None]) * np.clip(tone, .3, 1.6)[..., None]
+    top = max(float(np.percentile(c, 99.8)), .02)                 # the picture uses its whole range, the factor brings it back
+    more = {'KHR_materials_clearcoat': {'clearcoatFactor': clear[0], 'clearcoatRoughnessFactor': clear[1]}} if clear else SOFT
+    orm = np.stack([np.ones((n, n)), np.clip(rough, .15, 1), np.broadcast_to(metallic, (n, n))], -1)
+    return Material(base=(*[min(top / SHADE, 1.)] * 3, 1.), color=image(srgb(c / max(top, SHADE))) if top > SHADE else image(srgb(c / top)),
+                    normal=relief_picture(height, strength), orm=image(orm), metallic=1., double=True, extensions=more, quality=84)
+
+
+def smooth(x):
+    x = np.clip(x, 0, 1)
+    return x * x * (3 - 2 * x)
 
 
 def image(a):
@@ -282,12 +339,21 @@ def place(piece, tile_of):
     return uv * [1, -1] / SIZE.get(tile_of.get(piece['material']), .12)
 
 
+def lightest(look, material):
+    """The colour that, darkened, gives all those that pieces of this material have in an outfit."""
+    all_ = [look[material][1], *(c for k, c in look.get('tints', {}).items() if k.endswith(':' + material))]
+    return '#' + ''.join('%02x' % max(int(c[i:i + 2], 16) for c in all_) for i in (1, 3, 5))
+
+
 def table(look):
     """The materials of an outfit, and which scan each of them uses."""
     (coat, coat_colour), (under, under_colour), (wrap, wrap_colour) = look['coat'], look['under'], look['wrap']
+    if look.get('panels'):                                        # vertex colours only darken: the material takes the lightest of its colours
+        coat_colour, under_colour, wrap_colour = (lightest(look, k) for k in ('coat', 'under', 'wrap'))
     m = {'coat': fabric(coat, coat_colour, look.get('sheen', .35)), 'under': fabric(under, under_colour, .22),
          'leather': leather(look['leather']), 'trim': trims(look), 'wrap': fabric(wrap, wrap_colour, .2),
          'metal': metal(look['metal'])}
     if 'guard' in look:
-        m['guard'] = lacquer(look['guard'])
-    return m, {'coat': coat, 'under': under, 'leather': 'leather', 'wrap': wrap}
+        g = look['guard']
+        m['guard'] = lacquer(g) if isinstance(g, str) else plate(*g)
+    return m, {**({} if isinstance(look.get('guard', ''), str) else {'guard': 'plate'}), 'coat': coat, 'under': under, 'leather': 'leather', 'wrap': wrap}

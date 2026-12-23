@@ -72,14 +72,35 @@ def trousers(w, spec):
     """Straight into the boots, or gathered under the bandages around the shins, over which they then hang a little."""
     spec = {'hem': .385, 'fabric': 'linen', 'triangles': 2900, **spec}
     fabric, goal, top = FABRICS[spec.pop('fabric')], spec.pop('triangles'), w.shins or spec['hem'] + .022
+    panels = spec.pop('panels', None)                             # knees and side seams of another material: {1: .., 2: ..}
     close = top + (.012 if w.shins else .020)                     # up to here they lie close to the leg
     c, e = cut.trousers(w.form, **{'tight': close - spec['hem'] + (.030 if w.shins else .060),
                                    'ease': (1.06, 1.08 if w.shins else 1.01), **spec})
     start = w.space.push(c.points, fabric.thick, 20)
     y = c.points[e['leg_l'][:, 0], 1]
+    finish = dict(name='Trousers', goal=goal, material='under')
+    if panels:
+        panels = {int(k): v for k, v in panels.items()}
+        fortify(w, c, e, y, panels)
+        finish |= dict(trims=tuple(panels), sewn=panels, lift={1: .0030, 2: .0008})
     inside = stick(w, 'trousers', c, start, [e['leg_' + s] for s in 'lr'], close - y, top - .004 - y)
-    w.hang('trousers', c, e, fabric, 1.3, [inside, e['hip_l'][-2:], e['hip_r'][-2:]], start,
-           finish=dict(name='Trousers', goal=goal, material='under'))
+    w.hang('trousers', c, e, fabric, 1.3, [inside, e['hip_l'][-2:], e['hip_r'][-2:]], start, finish=finish)
+
+
+def fortify(w, c, e, y, panels):
+    """What work trousers have beyond plain ones: a stiff second cloth over the knees, and a stripe down the outer seam."""
+    knee, half = w.form.j['calf_l'][1], (e['leg_l'].shape[1] - 1) // 2
+    a, b = np.searchsorted(y, (knee - .078, knee + .090))
+    seam = half - 1, half + 2
+    for name, ids in (('knee_a', lambda g: g[a]), ('knee_b', lambda g: g[b]), ('knee_c', lambda g: g[a:b + 1, 4]),
+                      ('knee_d', lambda g: g[a:b + 1, seam[0]]), ('seam_a', lambda g: g[:, seam[0]]), ('seam_b', lambda g: g[:, seam[1]])):
+        c.line(name, [ids(e['leg_' + s]) for s in 'lr'])
+    for s in 'lr':
+        if 2 in panels:
+            c.mark('leg_' + s, 2, columns=slice(seam[0], seam[1] + 1))
+            c.mark('hip_' + s, 2, columns=slice(seam[0] - 8, seam[1] - 7))
+        if 1 in panels:
+            c.mark('leg_' + s, 1, rows=slice(a, b + 1), columns=slice(4, seam[0] + 1))
 
 
 def upper(w, layer, spec, **finish):
@@ -128,6 +149,31 @@ def tunic(w, spec):
                        'sleeve_gap': (.011, .013, .006), 'ease': (1., .98), 'sleeve_ease': (1.05, 1.05), 'band': (.036, .034),
                        'stand': .004, 'vee': (.56, .86, .97), **spec},
           name='Tunic', material='under', trims=(1,))
+
+
+def shirt(w, spec):
+    """A close shirt with a collar, closed in front, with panels of a second cloth; made to be seen, with nothing over it but armour."""
+    spec = {'fabric': 'cotton', 'triangles': 5600, 'sleeve_rows': 46, 'reach': 1.93, **spec}
+    fabric, goal = FABRICS[spec.pop('fabric')], spec.pop('triangles')
+    panels = {int(k): v for k, v in spec.pop('panels', {1: 'under', 2: 'under'}).items()}
+    calmer = spec.pop('calm', .12)                                # how much of its folds is ironed out: it stretches
+    w.solid = False                                               # guards swing above it when an arm goes up: it goes on below them
+    c, e = cut.shirt(w.form, **spec)
+    e['reach'] = spec['reach']
+    hold = [np.where(c.points[:, 1] < WAIST[1] - .01)[0], e['collar']]
+    start = w.space.push(c.points, .0025, 20)
+    if w.snug:
+        at = np.linspace(0, spec['reach'], spec['sleeve_rows']) - 1 - w.snug
+        hold += [stick(w, 'tunic', c, start, [e['sleeve_' + s] for s in 'lr'], at + .05, at)]
+    pits = [w.form.j['upperarm_' + s] + np.array([.02 if s == 'l' else -.02, -.12, -.03]) for s in 'lr']
+
+    def calm(p):
+        pit = np.min([np.linalg.norm(p - q, axis=1) for q in pits], 0)
+        return np.maximum(calmer, 1 - smooth01((pit - .08) / .07))
+
+    w.hang('tunic', c, e, replace(fabric, thick=.0025), 1.2, hold, start, calm=calm, rounds=6,
+           finish=dict(name='Tunic', goal=goal, material='coat', trims=(1, 2, 3), sewn=panels, strips={3: 'collar'},
+                       lift={1: .0012, 2: .0008, 3: .0010}, tuck=.010, thick=.0022))
 
 
 def coat(w, spec):
@@ -204,6 +250,7 @@ def beside_skirt(w, turn, strip=None):
 def sash(w, spec):
     """A cloth wound around the waist. ends: hanging ends as [angle from the front to the left in degrees, length]; with a knot
     above them."""
+    lump = spec.pop('knot', (.046, .052, .034))
     clear = spec.pop('clear', False)                              # the ends hang in front of the folds, not in them
     ends, material, width = spec.pop('ends', ()), spec.pop('material', 'under'), spec.pop('end_width', .062)
     m = gear.sash(*w.worn(), AXIS, *WAIST, **spec)
@@ -230,7 +277,7 @@ def sash(w, spec):
         out = np.array([np.sin(a), 0, np.cos(a)])
         centre = AXIS * [1, 0, 1] + [0, mix(*WAIST, .45), 0]
         r = np.nanmax(rays(*w.worn(), centre, out, .4, last=True)[0])
-        knot = gear.place(gear.blob((.046, .052, .034)), centre + out * (r + .004), np.cross([0, 1, 0], out), out)
+        knot = gear.place(gear.blob(lump), centre + out * (r + .004), np.cross([0, 1, 0], out), out)
         w.piece('Sash', knot, material, girth(w))
 
 
@@ -289,7 +336,7 @@ def strap(w, spec):
 
 def boots(w, spec):
     """top: how high they reach. straps: heights of buckled straps around the shaft."""
-    straps, goal = spec.pop('straps', ()), spec.pop('triangles', 1300)
+    straps, goal, laced, tread = spec.pop('straps', ()), spec.pop('triangles', 1300), spec.pop('laced', False), spec.pop('sole', {})
     for s in 'lr':
         g, info = gear.boot(w.form, s, **spec)
         closed = np.concatenate([g, g[:, :1]], 1)
@@ -302,7 +349,9 @@ def boots(w, spec):
         w.layer('boot_' + s, m['p'], m['t'])
         ids, t, _ = thin_out(m['p'], m['t'], np.zeros(len(m['t'])), dict(rim=np.unique(border(m['t']))), goal)
         w.piece('Boots', {**{k: m[k][ids] for k in ('p', 'n', 'uv')}, 't': t}, 'leather', rule)
-        w.piece('Boots', gear.sole(g, info), 'leather', rule, dark=.35)
+        w.piece('Boots', gear.sole(g, info, **tread), 'leather', rule, dark=.35)
+        for part, material, dark in gear.laced(g, info) if laced else ():
+            w.piece('Boots', part, material, rule, **({'dark': dark} if dark else {}))
         for y in straps:
             row = g[np.argmin(np.abs(g[:info['shaft_rows']].mean(1)[:, 1] - y))]
             b, line, ways = gear.belt(m['p'], m['t'], row.mean(0), y, .020, thick=.0032, n=20)
@@ -359,15 +408,17 @@ def bracers(w, spec):
 # ------------------------------------------------------------------------------------------------ guards, plates, small things
 
 def plates(w, spec):
-    """Dull iron plates on the outside of the forearms, each held by two straps."""
+    """Plates on the outside of the forearms, each held by two straps. material: dull iron, or that of the guards."""
+    material = spec.get('material', 'metal')
     for s in 'lr':
-        rule, p, t = bone('lowerarm_' + s), *w.worn()
+        # only what is on this arm: hips and fingers are near, too
+        rule, (p, t) = bone('lowerarm_' + s), w.worn('bracer_' + s, skin=False) if 'bracer_' + s in w.layers else w.worn()
         frames = gear.along(w.form, ('lowerarm', 'hand'), s, spec.get('start', .44), spec.get('end', .90), 7)
-        m, g = gear.plate(p, t, frames, spec.get('spread', 52), columns=8)
+        m, g = gear.plate(p, t, frames, spec.get('spread', 52), columns=8, **spec.get('shape', {}))
         for k in (1, 5):
             b, line, ways = gear.belt(p, t, frames[k][0], None, .013, thick=.0026, n=18, axis=frames[k][1])
             w.piece('Plates', b, 'trim', rule, strip='strap')
-        w.piece('Plates', m, 'metal', rule, layer='plate_' + s)
+        w.piece('Plates', m, material, rule, layer='plate_' + s)
         for k, c in ((1, 1), (1, -2), (5, 1), (5, -2)):
             at, out = g[k, c], unit(g[k, c] - frames[k][0])
             w.piece('Plates', gear.place(gear.rivet(.0034, .0020, 6), at + out * .0004, frames[k][1], out), 'metal', rule)
@@ -382,7 +433,7 @@ def guard(w, spec):
         rule = rigid(w)
         middle = g[len(g) // 2, g.shape[1] // 2]
         fixed = lambda p, rule=rule, middle=middle: np.repeat(rule(middle[None]), len(p), 0)
-        w.piece('ShoulderGuard', m, material, fixed, layer=f'guard_{k}')
+        w.piece('ShoulderGuard', m, material, fixed, layer=f"guard_{'r' if side == 'r' else ''}{k}")
         out = unit(g[-1] - mix(a, g[-1].mean(0), .5))
         if rims:
             bead = gear.tube(g[-1] - unit(g[-1] - g[-2]) * .001, .0026, 5, ups=out)
@@ -407,6 +458,14 @@ def pouches(w, spec):
             w.piece('Pouches', gear.place(m, origin, x, out), material, girth(w), **({'dark': .8} if m is bag else {}))
 
 
+def pockets(w, spec):
+    """Flat cargo pockets with a flap on the outside of the thighs. They are sewn on: every point goes with the cloth below it."""
+    high, tall, wide = spec.get('top', .775), spec.get('tall', .150), spec.get('spread', 33)
+    for s in spec.get('sides', 'lr'):
+        for m, material, base in gear.cargo(w.form, *w.worn(), s, high, tall, wide, spec.get('deep', .013)):
+            w.piece('Pockets', m, material, lambda p, base=base: w.grip(base, ('trousers',)))
+
+
 def pendant(w, spec):
     """An amulet on two cords, hanging from the belt."""
     a = np.radians(spec.get('at', -32))
@@ -424,5 +483,5 @@ def pendant(w, spec):
     w.piece('Pendant', gear.place(gear.medallion(spec.get('radius', .018)), line[-1] + out * .001, x, out), 'metal', hang)
 
 
-WEAR = {f.__name__: f for f in (boots, trousers, tunic, coat, skirt, hood, sash, belt, strap, wraps, mitts, bracers, plates,
-                                guard, pouches, pendant)}
+WEAR = {f.__name__: f for f in (boots, trousers, tunic, shirt, coat, skirt, hood, sash, belt, strap, wraps, mitts, bracers, plates,
+                                guard, pouches, pockets, pendant)}

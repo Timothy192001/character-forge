@@ -12,6 +12,7 @@
   "root_motion": "on the bone root; loops stay in place and give their speed in m/s"
  },
  "characters": [{"id": "stone", "name": "Stone", "file": "fighters/stone.glb", "bends": ["stone"], "scale": 1.0909, "height": 1.9267}, {"id": "earth", "name": "Earth", "file": "fighters/earth.glb", "bends": ["earth"], "scale": 1.06, "height": 1.8804}, {"id": "water", "name": "Water", "file": "fighters/water.glb", "bends": ["water", "ice"], "scale": 0.955, "height": 1.7168}, {"id": "fire", "name": "Fire", "file": "fighters/fire.glb", "bends": ["fire"], "scale": 1.01, "height": 1.7911}, {"id": "air", "name": "Air", "file": "fighters/air.glb", "bends": ["air"], "scale": 0.97, "height": 1.7431}],
+ "outfits": [{"id": "stone_battlegear", "name": "Stone, battlegear", "of": "stone", "file": "fighters/stone_battlegear.glb", "scale": 1.0909, "height": 1.9267}, {"id": "earth_battlegear", "name": "Earth, battlegear", "of": "earth", "file": "fighters/earth_battlegear.glb", "scale": 1.06, "height": 1.8804}, {"id": "water_battlegear", "name": "Water, battlegear", "of": "water", "file": "fighters/water_battlegear.glb", "scale": 0.955, "height": 1.7168}, {"id": "fire_battlegear", "name": "Fire, battlegear", "of": "fire", "file": "fighters/fire_battlegear.glb", "scale": 1.01, "height": 1.7911}, {"id": "air_battlegear", "name": "Air, battlegear", "of": "air", "file": "fighters/air_battlegear.glb", "scale": 0.97, "height": 1.7431}],
  "packs": {
   "locomotion": {
    "title": "Locomotion & footwork",

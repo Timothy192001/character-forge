@@ -129,7 +129,7 @@ def boot(form, side, top=.405, leather=.0055, columns=32, shaft_rows=20, heel_ro
     return g, dict(shaft_rows=n0, ahead=ahead, ankle=ankle, side=side, crease=crease)
 
 
-def sole(g, info, thick=.0135, lip=.003, columns=30):
+def sole(g, info, thick=.0135, lip=.003, columns=30, lugs=0.):
     """The sole: the outline of the boot from above, a little wider, with a welt and a rounded edge."""
     p = g[info['shaft_rows']:].reshape(-1, 3)
     p = p[p[:, 1] < .045]
@@ -146,12 +146,51 @@ def sole(g, info, thick=.0135, lip=.003, columns=30):
     ring = lambda grow, y: c * [1, 0, 1] + (f * np.cos(a)[:, None] + s * np.sin(a)[:, None]) * (r + grow)[:, None] + [0, y, 0]
     m = np.array([ring(-.012, FLOOR + thick + .001), ring(lip * .7, FLOOR + thick + .001), ring(lip, FLOOR + thick - .003),
                   ring(lip * .8, FLOOR + .003), ring(0, FLOOR), ring(-r * .55, FLOOR), ring(-r * .999, FLOOR)])
+    if lugs:                                                      # a tread: every other place of the edge is set back
+        m[3:5] -= (unit((m[3:5] - c) * [1, 0, 1])) * lugs * (np.arange(columns) % 2)[None, :, None]
     m = np.concatenate([m, m[:, :1]], 1)
     u = np.r_[0, np.cumsum(np.linalg.norm(np.diff(m[1], axis=0), axis=1))]
     v = np.r_[0, np.cumsum(np.linalg.norm(np.diff(m[:, 0], axis=0), axis=1))]
     out = grid_mesh(m, np.stack(np.broadcast_arrays(u[None], v[:, None]), -1), True, flip=True)
     if (out['n'][out['p'][:, 1] < FLOOR + .0005][:, 1] > 0).any():
         out = grid_mesh(m, np.stack(np.broadcast_arrays(u[None], v[:, None]), -1), True)
+    return out
+
+
+def laced(g, info, pairs=7):
+    """What makes a combat boot of a plain one: a padded rim, two facings down the front with eyelets, laces crossed between them, and
+    a stitched cap over the toes. Returns [(mesh, material, how dark or None)]."""
+    n0, columns = info['shaft_rows'], g.shape[1]
+    centre = np.repeat(g.mean(1, keepdims=True), columns, 1)
+    way = unit(g - centre)
+    front, out = columns // 2, []
+    rim = g[0] + way[0] * .001
+    out.append((tube(np.array([.45 * rim[i - 1] + .55 * rim[i] for i in range(columns)]), .0055, 7, True, ups=way[0]), 'leather', .8))
+    last = n0 + 6                                                 # the facings end on the instep
+    rows = np.arange(1, last)
+    for sg in (1, -1):
+        k = front + sg * np.arange(2, 5)
+        band = g[rows][:, k] + way[rows][:, k] * .0024
+        out.append((sheet(band, centre[rows][:, k], .0022, .003), 'leather', .62))
+    line = lambda sg, r: g[r, front + sg * 2] * .55 + g[r, front + sg * 3] * .45 + way[r, front + sg * 2] * .0034
+    at = np.round(np.linspace(1, last - 2, pairs + 1)).astype(int)
+    for i, r in enumerate(at):
+        for sg in (1, -1):
+            up = unit(way[r, front + sg * 2] + way[r, front + sg * 3])
+            out.append((place(rivet(.0036, .0016, 6), line(sg, r), g[r - 1, front] - g[r + 1, front], up), 'metal', None))
+            if i + 1 < len(at):
+                a, b = line(sg, r), line(-sg, at[i + 1])
+                mid = mix(a, b, .5)
+                r_ = (r + at[i + 1]) // 2
+                lift = max(0, (g[r_, front] - mid) @ way[r_, front]) + .0030 + .0012 * (sg > 0)
+                path = curve([a, mix(a, b, .25) + way[r_, front] * lift * .75, mid + way[r_, front] * lift,
+                              mix(a, b, .75) + way[r_, front] * lift * .75, b], 7)
+                out.append((tube(path, .0017, 4, ups=way[r_, front]), 'leather', .30))
+    toe = np.arange(len(g) - 7, len(g))
+    k = np.arange(5, columns - 4)
+    cap = g[toe][:, k] + unit(g[toe][:, k] - mix(g[-8].mean(0), g[-1].mean(0), .3)) * .0018
+    cap[..., 1] = np.maximum(cap[..., 1], FLOOR + .0125)
+    out.append((sheet(cap, np.broadcast_to(mix(g[-8].mean(0), g[-1].mean(0), .3), cap.shape), .0018, .002), 'leather', .72))
     return out
 
 
@@ -365,6 +404,41 @@ def pouch(size=(.082, .098, .030), columns=11, rows=8):
     f = np.stack([k * w / 2 * (1.06 - .10 * s ** 3), path[:, :1] - .10 * h * s ** 2 * (1 - np.abs(k) ** 2.2) * 1.,
                   path[:, 1:] * (1 - .30 * np.abs(k) ** 5)], -1)
     return bag, sheet(f, np.broadcast_to([0, -h / 2, 0], f.shape), .0026, .005), np.array([0, f[-2, 4, 1] + .004, f[-2, 4, 2]])
+
+
+def cargo(form, points, tris, side, top, tall, spread, deep, columns=11, rows=9):
+    """A flat pocket on the outside of the thigh, over whatever is worn: [(mesh, material, the places on the cloth it is sewn to)]."""
+    a, b = form.j['thigh_' + side], form.j['calf_' + side]
+    share = lambda y: (a[1] - y) / (a[1] - b[1])
+    out = []
+
+    def cloth(y0, y1, wide, rows):
+        """The surface below it: a grid from y0 down to y1, and the way out."""
+        frames = along(form, ('thigh', 'calf'), side, share(y0), share(y1), rows, [1. if side == 'l' else -1., 0, -.12])
+        turn = np.radians(np.linspace(-wide, wide, columns))
+        _, g = shell(points, tris, frames, turn, np.zeros(rows), 0.)
+        return g, unit(g - np.array([f[0] for f in frames])[:, None])
+
+    edge = lambda n: np.clip((1 - np.abs(np.linspace(-1, 1, n))) / .16, 0, 1) ** .5
+    g, way = cloth(top - .022, top - tall, spread, rows)
+    puff = edge(columns)[None] * np.clip((1 - np.linspace(0, 1, rows)) / .10, 0, 1)[:, None] ** .5
+    puff = puff * (1 + .18 * np.sin(np.linspace(0, np.pi, rows))[:, None])
+    bag = g + way * (.0008 + deep * puff)[..., None]
+    mid = np.repeat((g - way * .05), 1, 0)
+    out.append((sheet(bag, mid, .002, .0), 'under', g))
+    g, way = cloth(top, top - .062, spread + 3, 5)
+    flap = g + way * (.003 + (deep + .0022) * edge(columns)[None] * np.array([.10, .75, 1.08, 1.12, 1.10])[:, None])[..., None]
+    out.append((sheet(flap, g - way * .05, .0024, .003), 'under', g))
+    for c in (2, -3):
+        at, w = flap[-1, c] * .75 + flap[-2, c] * .25, way[-1, c]
+        out.append((place(rivet(.0052, .0024, 8), at + w * .0004, [0, 1., 0], w), 'metal', g[-1:, c]))
+    out = [(m, k, near_of(m['p'], g_.reshape(-1, 3))) for m, k, g_ in out]
+    return out
+
+
+def near_of(p, base):
+    """For every point the nearest of the places `base`."""
+    return base[np.linalg.norm(p[:, None] - base[None], axis=2).argmin(1)]
 
 
 def blob(size, sides=10, rows=7):
