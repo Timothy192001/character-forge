@@ -12,6 +12,7 @@ Only the finished .glb files are read. All lengths are at the fighter's own size
            "plain" is the same number without these conditions, for information.
            With gear on (fire_samurai+cape) only the gear is looked at, over and under everything else.
   face     (limit 0) in how many frames clothes or hair hide an eye or a brow, from the front or from 60 degrees beside it.
+           Shoulder guards count from the front only: a raised shoulder comes beside the face anyway.
 FORGE_BENDING=folder: another folder with fighters/, packs/ and animation-manifest.json. Exit code 1 if a limit is broken.
 """
 import argparse
@@ -431,6 +432,8 @@ class Face:
             w = np.cross(v, ab)
             y, far = dot(w, d) / det, dot(ac, w) / det
             hit = (x >= 0) & (y >= 0) & (x + y <= 1) & (far > 0) & (far < .5)
+            if what.endswith('beside'):                           # a raised shoulder is beside the face, with or without a guard on it
+                hit &= self.of != 'ShoulderGuard'
             if hit.any():
                 return f'{self.of[np.argmax(hit)]} hides the {what}'
 
