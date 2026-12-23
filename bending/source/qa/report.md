@@ -1,4 +1,4 @@
-# Measured on the finished files: 565 runs (113 clips, 5 fighters)
+# Measured on the finished files: 625 runs (125 clips, 5 fighters)
 
 | check | limit | worst | where |
 |---|---|---|---|

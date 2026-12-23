@@ -129,7 +129,7 @@ A minus before the stamina means the move gives some back.
 | `Fire_Lightning_Draw` | Lightning | 2.30 | 0.10 m forward | charge 8, charge 8, lightning 51 | 51–53 | 60–70 |  | 34 | 6 |
 | `Fire_Finisher` | Dragon breath | 3.30 | 1.62 m forward | fire_jab 9, fire_jab 15, takeoff 27, fire_kick 34, land 43, gather 52, dragon_breath 70, off 82 | 9–80 | 88–100 |  | 40 | 12 |
 
-## Air bending (9)
+## Air bending (21)
 
 `packs/air_bending.glb`
 
@@ -144,6 +144,18 @@ A minus before the stamina means the move gives some back.
 | `Air_Vacuum_Pull` | Vacuum pull | 1.70 |  | pull 20 | 20–28 | 40–52 |  | 16 | 3 |
 | `Air_Deflect_Vortex` | Vortex deflection | 1.57 |  | vortex 8, return 31 | 31–33 | 37–48 |  | 14 | 2 |
 | `Air_Duel_Emote` | Duel salute | 3.17 |  | salute 34, flourish 72 |  | 1–96 |  | 0 | 0 |
+| `Air_Crescent_Kick` | Crescent wind kick | 1.77 | 0.34 m forward | gather 11, wind_kick 25 | 23–29 | 40–54 | 28–48 → `Air_Back_Snap_Kick` | 14 | 1.4 |
+| `Air_Butterfly_Kick` | Butterfly kick | 1.90 | 0.85 m forward | leap 17, wind_kick 24, wind_kick 28, land 34 | 21–30 | 46–58 |  | 22 | 2.8 |
+| `Air_Tornado_Sweep_Kick` | Tornado sweep kick | 2.03 |  | plant 13, wind_kick 16, updraft 34, tornado 40 | 14–42 | 49–62 |  | 20 | 2.6 |
+| `Air_Flying_Double_Kick` | Flying double kick | 1.90 | 1.60 m forward | leap 16, wind_kick 20, wind_kick 27, land 37 | 19–29 | 46–58 |  | 20 | 2.4 |
+| `Air_Back_Snap_Kick` | Spinning back kick | 1.63 | 0.10 m forward | slip 5, wind_kick 19 | 18–21 | 34–50 | 24–44 → `Air_Tornado_Sweep_Kick` | 12 | 1.6 |
+| `Air_Blade_Volley` | Wind blade volley | 2.03 | 0.62 m forward | wind_blade 11, wind_blade 21, wind_blade 34 | 10–37 | 44–62 | 36–54 → `Air_Wind_Tunnel` | 20 | 2.4 |
+| `Air_Wind_Tunnel` | Wind tunnel | 2.50 | 0.40 m forward | gather 9, tunnel 23, off 49 | 24–49 | 56–76 |  | 26 | 5 |
+| `Air_Cyclone_Shield` | Cyclone shield | 2.30 |  | gather 6, cyclone_wall 20, shield 42, off 57 |  | 56–70 |  | 20 | 4 |
+| `Air_Updraft_Launch` | Updraft launch | 1.83 | 0.30 m forward | gather 15, updraft 23 | 22–29 | 41–56 | 28–48 → `Air_Butterfly_Kick` | 18 | 3 |
+| `Air_Glider_Hover` | Glider hover | 2.40 loop |  | hover 1 |  | 1–73 |  | 0 | 0 |
+| `Air_Spiral_Counter` | Spiral counter | 1.83 | 0.36 m forward | catch 8, spiral 16, return 27 | 26–31 | 36–56 | 29–48 → `Air_Crescent_Kick` | 14 | 2 |
+| `Air_Hurricane_Finisher` | Hurricane | 4.10 | 0.60 m forward | gather 12, cyclone 30, leap 60, hold 72, hurricane 87, off 98 | 32–93 | 108–124 |  | 40 | 12 |
 
 ## Extras beside the 100 (13)
 

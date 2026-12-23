@@ -32,6 +32,9 @@ ABOVE = .10                                                       # what lies fu
 # how far a layer may be set back, in metres; the seat of the trousers further than their legs, which show when a coat flies open
 DEEPEST = dict(Trousers=.012, Tunic=.016, Coat=.010, Hood=.010, Skin=.006)
 SEAT = .038
+# what one fighter needs beyond that: thighs (not the hips: there it would slide along the coat; less than the .02 that count as seat),
+# and the sleeves beside the armholes of the coat, on both sides of its edge (Air's are wide, and the coat's short sleeves slide on them)
+MORE = dict(air=dict(thighs=.019, sleeves=.018))
 INSIDE = .08, .20                                                 # this far from the open edges of the coat an inner layer is its lining:
                                                                   # behind, and in front, where the coat opens and shows the trousers
 SLEEVE = .035                                                     # the same for the tunic: its sleeves show from the armholes on
@@ -81,7 +84,17 @@ class Layers:
         limit = np.array([DEEPEST.get(n, 0.) for n in who.of])
         high, back = who.p[:, 1], who.p[:, 2] - rig.REST[rig.INDEX['pelvis'], 2, 3]
         seat = np.clip((high - .60) / .12, 0, 1) * np.clip((.03 - back) / .05, 0, 1)
-        self.room = np.minimum(self.room, np.where(who.of == 'Trousers', limit + (SEAT - limit) * seat, limit))
+        limit = np.where(who.of == 'Trousers', limit + (SEAT - limit) * seat, limit)
+        more = MORE.get(name, {})
+        if 'thighs' in more:
+            k = (who.of == 'Trousers') & (high > .80)
+            limit[k] = np.maximum(limit[k], more['thighs'] * np.clip((.96 - high[k]) / .04, 0, 1))
+        self.room = np.minimum(self.room, limit)
+        if 'sleeves' in more:
+            c, i = who.covers['Coat'], np.flatnonzero((who.of == 'Tunic') & (np.abs(who.p[:, 0]) > .20))
+            q, edge = x[c.ids][c.first], c.inward < .03
+            off = np.sqrt(((x[i, None] - q[edge]) ** 2).sum(2)).min(1)
+            self.room[i] = np.maximum(self.room[i], more['sleeves'] * np.clip((.07 - off) / .03, 0, 1))
 
     def out(self, P, m):
         """How far every point would have to go back in one pose to lie SPARE below what covers it when the fighter stands."""

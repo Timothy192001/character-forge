@@ -4,6 +4,7 @@
 """
 import copy
 import os
+import struct
 import sys
 import tempfile
 import unittest
@@ -14,6 +15,7 @@ import numpy as np                                                # noqa: E402
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'source'))
 import rig                                                        # noqa: E402
+import catalog                                                    # noqa: E402
 import checks                                                     # noqa: E402
 import clips                                                      # noqa: E402
 import motion                                                     # noqa: E402,F401
@@ -197,6 +199,13 @@ class Settled(unittest.TestCase):
             os.makedirs(os.path.join(home, 'fighters')), os.makedirs(os.path.join(home, 'packs'))
             for f in ('animation-manifest.json', pack, 'fighters/air.glb'):
                 shutil.copy(os.path.join(was, f), os.path.join(home, f))
+            # Air's nine moves of the 100, which this was measured with: what the deepest of the others leave would hide what it looks for
+            g = settle.Glb(os.path.join(home, pack))
+            g.j['animations'] = [a for a in g.j['animations'] if a['name'] in catalog.ROLE_OF]
+            j = json.dumps(g.j).encode()
+            j += b' ' * (-len(j) % 4)
+            with open(os.path.join(home, pack), 'wb') as f:
+                f.write(struct.pack('<4sIIII', b'glTF', 2, 28 + len(j) + len(g.bin), len(j), 0x4E4F534A) + j + struct.pack('<II', len(g.bin), 0x004E4942) + g.bin)
             file = lambda: settle.Glb(os.path.join(home, 'fighters', 'air.glb'))
             try:
                 check_garments.HOME = delivered.HOME = settle.HOME = home

@@ -231,6 +231,7 @@ class Wardrobe:
         # sleeves end under something that starts at this share of the forearm
         self.snug = None
         self.fitted = False                                       # without loose folds: the layers below lie a little deeper
+        self.collar_turns = False                                 # the tunic's collar turns with a raised hood, not only with the neck
         self.lining = None                                        # the material inside of a raised hood, if it is another one
         self.shins = None                                         # trousers end under something that starts at this height
         self.within = {}                                          # the points of each layer that are stuck into something else
@@ -325,8 +326,10 @@ class Wardrobe:
             o = self.cloth[above][2]
             level = np.zeros(len(p))
             level[o['grid'].ravel()] = np.repeat(o['level'], o['columns'])
-            pairs = [(np.arange(len(x)), t[(level[t] >= o['head_rows'] +
-                                            (o['neck_rows'] if name == 'coat' or o['down'] else 2)).all(1)])]
+            first = o['head_rows'] + (o['neck_rows'] if name == 'coat' or o['down'] else 2)
+            if name == 'tunic' and self.collar_turns:             # then nothing slides on it when the head turns far
+                first = 0
+            pairs = [(np.arange(len(x)), t[(level[t] >= first).all(1)])]
         elif above == 'skirt':                                    # each leg follows the half of its side
             o = self.cloth[above][2]
             pairs = [(np.unique(np.r_[e['leg_' + s].ravel(), e['hip_' + s].ravel()]), t[np.isin(t, o['skirt_' + s]).all(1)])

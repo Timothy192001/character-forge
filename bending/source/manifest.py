@@ -136,8 +136,8 @@ def build(folder):
               'metres from where the fighter stood on frame 1, for a fighter of scale 1.0909; multiply by scale / 1.0909 for the others.',
         rig=dict(bones=65, cloth_bones=list(rig.DRAPE), scale=rig.SCALE, up='+Y', front='+Z', root_motion='on the bone root; loops stay in place and give their speed in m/s'),
         characters=fighters(folder), packs=table,
-        clips={n: done[n][1] for n in catalog.PACK_OF if n in done},
-        extra_clips={n: {**done[n][1], 'needed_by_game': False} for n in catalog.EXTRAS if n in done})
+        clips={n: done[n][1] for n in catalog.ROLE_OF if n in done},
+        extra_clips={n: {**done[n][1], 'needed_by_game': False} for n in catalog.BESIDE if n in done})
     path = os.path.join(folder, 'animation-manifest.json')
     with open(path, 'w') as f:
         f.write(compact(manifest))
@@ -147,7 +147,7 @@ def build(folder):
     here = os.path.join(rig.HERE, 'qa') if os.path.realpath(folder) == os.path.realpath(os.path.join(rig.ROOT, 'bending')) else folder
     with open(os.path.join(here, 'clips.json'), 'w') as f:
         json.dump([keep(r) for r in rows], f, indent=0, default=str)
-    print(f'animation-manifest.json  {len(manifest["clips"])} clips of 100, {len(manifest["extra_clips"])} extras')
+    print(f'animation-manifest.json  {len(manifest["clips"])} clips of 100, {len(manifest["extra_clips"])} beside them')
     return done, bad
 
 

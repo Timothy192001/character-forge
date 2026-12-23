@@ -1,7 +1,8 @@
-"""The two pictures in the guide, taken from the finished files.   python3 bending/source/preview/pictures.py [fighters|moves]
+"""The pictures in the guide, taken from the finished files.   python3 bending/source/preview/pictures.py [fighters|moves|air]
 
   bending/pictures/fighters.jpg   the five fighters side by side
   bending/pictures/moves.jpg      a few moments out of the moves
+  bending/pictures/air_moves.jpg  the twelve moves that Air has beside the 100, four moments of each
 
 Set FORGE_BENDING=<folder> to take them from another folder. Needs Node (npm install once), Playwright and Pillow.
 """
@@ -26,6 +27,12 @@ MOVES = (('stone', 'Earth_Splitstone', None, 'quarter', 0, 1.), ('earth', 'Earth
          ('fire', 'Fire_Spin_Kick', None, 'quarter', 0, 1.), ('fire', 'Fire_Lightning_Draw', None, 'quarter', 0, 1.),
          ('fire', 'Fire_Jab_Left', None, 'quarter', 0, 1.), ('air', 'Air_Cyclone_Spin', None, 'quarter', 0, 1.), ('air', 'Air_Wind_Leap', 33, 'quarter', 0, 1.),
          ('air', 'Air_Gale_Push', None, 'quarter', 0, 1.), ('earth', 'Sprint_Loop', 8, 'quarter', 0, 1.))
+
+# the twelve further moves of Air: four frames of each, from the wind-up to the landing
+AIR = {'Air_Crescent_Kick': (10, 20, 26, 38), 'Air_Butterfly_Kick': (11, 22, 28, 40), 'Air_Tornado_Sweep_Kick': (9, 17, 24, 35),
+       'Air_Flying_Double_Kick': (10, 21, 28, 41), 'Air_Back_Snap_Kick': (6, 14, 20, 32), 'Air_Blade_Volley': (7, 12, 22, 35),
+       'Air_Wind_Tunnel': (12, 24, 34, 58), 'Air_Cyclone_Shield': (8, 21, 34, 46), 'Air_Updraft_Launch': (8, 16, 24, 38),
+       'Air_Glider_Hover': (1, 19, 37, 55), 'Air_Spiral_Counter': (8, 17, 28, 40), 'Air_Hurricane_Finisher': (20, 48, 62, 88)}
 
 
 def font(size):
@@ -67,7 +74,7 @@ def sheet(name, pictures, columns, words, quality=86):
 
 
 def main():
-    only = sys.argv[1:] or ['fighters', 'moves']
+    only = sys.argv[1:] or ['fighters', 'moves', 'air']
     with ThreadPoolExecutor(2) as pool:
         if 'fighters' in only:
             idle = {'stone': 'Idle_Stone', 'earth': 'Idle_Earth', 'water': 'Idle_Water', 'fire': 'Idle_Fire', 'air': 'Idle_Air'}
@@ -76,6 +83,10 @@ def main():
         if 'moves' in only:
             got = list(pool.map(lambda m: shoot(*m[:4], (300, 300), *m[4:], fit=('--fit',)), MOVES))
             sheet('moves.jpg', [g[0] for g in got], 5, [g[1] for g in got])
+        if 'air' in only:
+            jobs = [('air', clip, frame, 'quarter', (200, 236)) for clip, frames in AIR.items() for frame in frames]
+            got = list(pool.map(lambda j: shoot(*j, fit=('--fit',)), jobs))
+            sheet('air_moves.jpg', [g[0] for g in got], 8, [t if j[2] == AIR[j[1]][0] else f'frame {j[2]}' for (_, t), j in zip(got, jobs)], 84)
 
 
 if __name__ == '__main__':

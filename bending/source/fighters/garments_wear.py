@@ -123,6 +123,7 @@ def upper(w, layer, spec, **finish):
 
 
 def tunic(w, spec):
+    w.collar_turns = spec.pop('collar_turns', False)
     upper(w, 'tunic', {'fabric': 'linen', 'triangles': 2700, 'gap': .006, 'sleeve_rows': 46, 'reach': 1.93, 'armhole': .010,
                        'sleeve_gap': (.011, .013, .006), 'ease': (1., .98), 'sleeve_ease': (1.05, 1.05), 'band': (.036, .034),
                        'stand': .004, 'vee': (.56, .86, .97), **spec},
