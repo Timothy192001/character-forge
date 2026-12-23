@@ -2479,10 +2479,7 @@
 "frames": 48,
 "loop": false,
 "bad": [],
-"see": [
-"body 9 at 26",
-"turn 74 at calf_l 26"
-],
+"see": [],
 "slide": 0.0,
 "under": 0.0,
 "arm": 0.0,
@@ -2490,9 +2487,9 @@
 "twist": 0.0,
 "legs": 0.0,
 "skim": 17.69,
-"body": 9.27,
-"limb": 29.71,
-"turn": 73.94
+"body": 8.69,
+"limb": 41.72,
+"turn": 41.39
 },
 {
 "name": "DoubleJump_BackFlip",
@@ -2507,9 +2504,9 @@
 "twist": 0.0,
 "legs": 0.0,
 "skim": 18.83,
-"body": 6.97,
-"limb": 29.32,
-"turn": 55.61
+"body": 7.19,
+"limb": 29.26,
+"turn": 40.32
 },
 {
 "name": "DoubleJump_SideFlip_Left",
@@ -2517,8 +2514,7 @@
 "loop": false,
 "bad": [],
 "see": [
-"body 9 at 28",
-"turn 66 at calf_r 28"
+"body 10 at 28"
 ],
 "slide": 0.0,
 "under": 0.0,
@@ -2527,9 +2523,9 @@
 "twist": 0.0,
 "legs": 0.0,
 "skim": 0.0,
-"body": 9.15,
-"limb": 31.32,
-"turn": 65.65
+"body": 9.69,
+"limb": 38.4,
+"turn": 39.0
 },
 {
 "name": "DoubleJump_SideFlip_Right",
@@ -2544,9 +2540,9 @@
 "twist": 0.0,
 "legs": 0.0,
 "skim": 0.0,
-"body": 7.68,
-"limb": 33.9,
-"turn": 57.45
+"body": 7.94,
+"limb": 38.81,
+"turn": 48.56
 },
 {
 "name": "GroundPound_Drop",
@@ -2563,9 +2559,9 @@
 "twist": 0.0,
 "legs": 0.0,
 "skim": 0.0,
-"body": 14.97,
-"limb": 30.57,
-"turn": 35.54
+"body": 15.19,
+"limb": 32.27,
+"turn": 37.43
 },
 {
 "name": "GroundPound_Impact",
@@ -2582,8 +2578,8 @@
 "twist": 0.0,
 "legs": 0.0,
 "skim": 0.0,
-"body": 9.84,
-"limb": 28.92,
-"turn": 60.1
+"body": 9.91,
+"limb": 28.59,
+"turn": 58.64
 }
 ]

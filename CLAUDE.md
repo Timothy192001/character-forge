@@ -170,7 +170,7 @@ design choices. Read `README.md` for the user-facing picture.
   Air alone has `collar_turns` (recipe: the undershirt's collar turns with the raised hood) and an entry in `settle.MORE` (room at thighs and armholes).
 - **Double jump (2026-12-23):** `source/moves/acrobatics.py` -> `packs/acrobatics.glb` (`catalog.ACROBATICS`; packs beside the 100 are in `catalog.BESIDE`). Flips start from
   `Jump_Apex@1`; `whirling()` solves a flip several times and spreads the turn so that angular momentum stays the same (key only the body's shape and
-  the first `tumble` and the one 5 frames after `land`; Tim wants the flips wide and fluid, no tight ball: `test_motion.py` checks both). `GroundPound_Drop` starts at `DoubleJump_FrontFlip@14`, `GroundPound_Impact` at the end of the drop (`LOW` = its root height there).
+  the first `tumble` and the one 5 frames after `land`; Tim wants the flips wide and fluid, no tight ball, with leaning backs and slightly bent knees that never lock: `test_motion.py` checks all of it; `soft_knees` / `billows` are set in `aloft()` only, so other clips stay byte-identical). `GroundPound_Drop` starts at `DoubleJump_FrontFlip@14`, `GroundPound_Impact` at the end of the drop (`LOW` = its root height there).
 - **After changing bodies or clothes, in this order:** `source/envelope.py bending/fighters/*.glb` (outer shape the arms keep clear of),
   `source/clips.py build`, `source/fighters/settle.py` (gives covered trousers a `...Lining` of the
   coat's cloth, plays all clips, sets inner cloth back where it comes out; start it from freshly built fighters), `source/game_file.py`,
@@ -194,6 +194,11 @@ design choices. Read `README.md` for the user-facing picture.
   Checks know geared fighters as `fire_samurai+forged+cape` (`delivered.SETS`: every item in at least one set; only the gear is measured there).
   Tight spots: the elbow end of forged gauntlets presses on the ribs when arms cross (starts late, narrow above); pauldrons over robes stop behind the ridge of the shoulder
   (`Land_Roll` rolls over it) and need four plates to follow a raised arm; the cape needs room over a robe's skirt. The game's folder reader gets none of this yet.
+- **Realistic look (2026-12-23):** `runtime/src/realism.ts` (materials by name through `surfaceOf`, own shader parts in `onBeforeCompile`) and `runtime/src/studio.ts`
+  (`CharacterLights`: key, fill, two rims, soft-box surroundings) work while drawing; no GLB changes. `loadCharacter` applies the materials itself (`{ plain: true }` leaves them
+  out); the bending viewer uses `RealisticLook` (`refresh()` after `wear()`, `update(dt)` for the ripple). The viewer therefore needs `runtime/`. A new material name must fit
+  `surfaceOf` or it stays plain. `Material.clone()` drops the shader parts: clone first, then `realisticMaterial`. The ripple only moves cloth outward (at most 14 mm, cloth
+  bones only), so nothing below can come through. Compare with `shoot.mjs --look`; tests: `runtime/test/realism.test.ts`.
 - **Never commit** V68's own file (private, both repositories are public). Fighters here are made only from CC0 parts (`bending/CREDITS.md`).
 
 ## Roadmap

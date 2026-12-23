@@ -2,8 +2,9 @@
 // ../game/bending-library.ts.
 import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { type Bender, BendingLibrary, type ClipInfo, type FighterName, type Fx, type Gear, type Hitbox, type Outfit } from '../game/bending-library.ts'
+import { RealisticLook } from '../../runtime/src/realism.ts'
+import { CharacterLights } from '../../runtime/src/studio.ts'
 
 const $ = <E extends HTMLElement>(id: string) => document.getElementById(id) as E
 const FIGHTERS: [FighterName, string, number][] = [['stone', 'Stone', 0x9a8f80], ['earth', 'Earth', 0x7d9a4e], ['water', 'Water', 0x3f8fd0], ['fire', 'Fire', 0xe0592a], ['air', 'Air', 0xe8c777]]
@@ -25,16 +26,7 @@ view.prepend(renderer.domElement)
 const scene = new T.Scene()
 scene.background = new T.Color(0x6f757c)
 scene.fog = new T.Fog(0x6f757c, 12, 34)
-scene.environment = new T.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture
-scene.environmentIntensity = 0.5
-const sun = new T.DirectionalLight(0xfff0dc, 2.4)
-sun.castShadow = true
-sun.shadow.mapSize.set(2048, 2048)
-Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3.4, bottom: -3, near: 0.5, far: 14 })
-sun.shadow.bias = -0.0004
-sun.shadow.normalBias = 0.012
-const rim = new T.DirectionalLight(0xbcd4ff, 0.9)
-scene.add(sun, sun.target, rim, rim.target)
+const lights = new CharacterLights(renderer, scene, { reach: 3.4 })
 const floor = new T.Mesh(new T.CircleGeometry(40, 64).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: 0x6b6862, roughness: 0.95 }))
 floor.receiveShadow = true
 const grid = new T.GridHelper(80, 80, 0x3d3f42, 0x55575a)
@@ -77,7 +69,7 @@ blow.visible = false
 scene.add(blow)
 
 // ---- what is on
-let fighter: Bender | undefined, who: FighterName = 'stone', outfit: Outfit = 'robe', clip = '', info: ClipInfo | undefined
+let fighter: Bender | undefined, look: RealisticLook | undefined, who: FighterName = 'stone', outfit: Outfit = 'robe', clip = '', info: ClipInfo | undefined
 const gear = new Set<Gear>()
 let running = true, rest = 0, ticket = 0, bones: T.SkeletonHelper | undefined
 const checked = (id: string) => $<HTMLInputElement>(id).checked
@@ -92,8 +84,10 @@ async function pickFighter(name: FighterName, first = '') {
   await next.wear(...gear)
   if (mine !== ticket) return
   fighter?.root.removeFromParent()
+  look?.dispose()
   bones?.removeFromParent()
   fighter = next
+  look = new RealisticLook(next.root)
   fighter.on = {
     fx: (fx: Fx) => {
       if (!checked('marks')) return
@@ -138,6 +132,7 @@ async function toggle(item: Gear) {
   const mine = ticket
   busy.textContent = 'Loading gear'
   await fighter?.wear(...gear)
+  look?.refresh()
   if (mine === ticket) busy.textContent = ''
 }
 const showGear = () => $('gear').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(gear.has(b.dataset.gear as Gear))))
@@ -303,6 +298,7 @@ function frame() {
     }
     if (checked('stay')) fighter.root.position.set(0, 0, 0)
     if (fighter.root.position.length() > 25) restart()
+    if (running) look?.update(dt)
     // the camera goes along
     fighter.root.updateMatrixWorld(true)
     fighter.root.getObjectByName('pelvis')!.getWorldPosition(now)
@@ -325,10 +321,8 @@ function frame() {
     if (u >= 1) s.mesh.removeFromParent(), s.mesh.material.dispose(), sparks.splice(i, 1)
   }
   orbit.update()
-  sun.position.copy(orbit.target).add(new T.Vector3(2.4, 5, 3))
-  sun.target.position.copy(orbit.target)
-  rim.position.copy(orbit.target).add(new T.Vector3(-3, 3, -4))
-  rim.target.position.copy(orbit.target)
+  camera.updateMatrixWorld()
+  lights.follow(orbit.target, camera)
   renderer.render(scene, camera)
 }
 const [start, first, worn, extra] = location.hash.slice(1).split('/')

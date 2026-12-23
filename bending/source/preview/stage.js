@@ -3,6 +3,8 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { RealisticLook } from '/root/runtime/src/realism.ts'
+import { CharacterLights } from '/root/runtime/src/studio.ts'
 
 const FPS = 30
 const VIEWS = { // direction from the target to the camera (x left of the character, y up, z in front), height of the target, distance
@@ -50,7 +52,8 @@ window.shoot = async (c) => {
   Object.assign(sun.shadow.camera, { left: -2.2, right: 2.2, top: 2.6, bottom: -2.2, near: .5, far: 12 })
   sun.shadow.bias = -.0004
   sun.shadow.normalBias = .012
-  scene.add(sun, sun.target)
+  const lights = c.look ? new CharacterLights(renderer, scene) : null
+  if (!lights) scene.add(sun, sun.target)
   const floor = new T.Mesh(new T.PlaneGeometry(60, 60), new T.MeshStandardMaterial({ color: 0x7d7f82, roughness: .95 }))
   floor.rotation.x = -Math.PI / 2
   floor.receiveShadow = true
@@ -69,8 +72,9 @@ window.shoot = async (c) => {
     if (c.hide.includes(o.name) || (c.only.length && !c.only.includes(o.name))) o.visible = false
     if (c.clay) o.material = clay
     if (c.wire) o.material = Object.assign(o.material.clone(), { wireframe: true })
-    for (const m of [o.material].flat()) for (const k of ['map', 'normalMap', 'roughnessMap']) if (m[k]) m[k].anisotropy = 8
+    if (!c.look) for (const m of [o.material].flat()) for (const k of ['map', 'normalMap', 'roughnessMap']) if (m[k]) m[k].anisotropy = 8
   })
+  const look = c.look && !c.clay && !c.wire ? new RealisticLook(model) : null
   const bone = (n) => model.getObjectByName(n), at = (n) => bone(n).getWorldPosition(new T.Vector3())
   let clip = null, frames = [1], action = null, mixer = null, events = {}
   if (c.pack || c.clip) {
@@ -126,6 +130,7 @@ window.shoot = async (c) => {
   c.views.forEach((name, v) => {
     const [dir, what, dist] = VIEWS[name] ?? VIEWS.quarter
     frames.forEach((f, i) => {
+      if (look && action && f > 1) for (const t of [.5, .4, .3, .2, .1, 0]) pose(Math.max(1, f - t * FPS)), look.update(.1) // the cloth remembers the last half second
       pose(f)
       const p = c.fixed ? mid.clone() : path.get(f).clone()
       const target = new T.Vector3(p.x, typeof what === 'number' ? (c.fixed ? Math.max(mid.y, what * .9) : Math.max(what, p.y)) : 1, p.z)
@@ -146,6 +151,8 @@ window.shoot = async (c) => {
       cam.lookAt(target)
       sun.position.set(p.x + 2.2, 5, p.z + 3.2)
       sun.target.position.set(p.x, .9, p.z)
+      cam.updateMatrixWorld()
+      lights?.follow(new T.Vector3(p.x, 1, p.z), cam)
       renderer.render(scene, cam)
       const x = (i % cols) * w * q, y = (v * rowsPer + Math.floor(i / cols)) * (h * q + bar)
       g.drawImage(renderer.domElement, x, y + bar)
