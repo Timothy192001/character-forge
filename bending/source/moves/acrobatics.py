@@ -299,7 +299,7 @@ def impact():
     m.root_seat, m.enter = (chain.seat('GroundPound_Drop', last), None), (0, .7)
     m.free('L', None, A, (.22, T + .34, 10), into=2).free('R', None, A, (-.20, T - .46, -8), into=2)
     m.air(None, A, speed=7.)
-    m.hold('R', B, 29, (-.21, T + .345, .138), point=FIST[0], palm=FIST[1], into=3, out=7)
+    m.hold('R', B, 29, (-.21, T + .345, .1405), point=FIST[0], palm=FIST[1], into=3, out=7)
     # the feet take the first of it; hips and chest turn into the blow, the elbow leads, the fist comes last
     m.k(A, tumble=(0, 4, 0), sink=.16, weight=.58, lean=(0, .03), pelvis=(-4, 20, -2), chest=(-26, 30, -8), look=(0, T + 1.2, .1), heelL=0, heelR=40, handR=(-.30, .30, .34), elbowR=76, poseR='fist',
         handL=(.54, .22, .04), elbowL=62)
