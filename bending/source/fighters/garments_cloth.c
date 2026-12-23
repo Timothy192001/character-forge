@@ -179,6 +179,21 @@ void daylight(const real *V, int nt, const int *T, int n, const real *P, const r
   fell(&t);
 }
 
+/* how much of the sky small discs (c: middles, n: their ways, area, own: how much of its light each one takes) hide from places */
+void sky(int n, const real *P, const real *N, int m, const real *C, const real *W, const real *area, const real *own, real reach, real *out) {
+  for (int i = 0; i < n; i++) {
+    const real *p = &P[3 * i], *u = &N[3 * i];
+    real sum = 0;
+    for (int k = 0; k < m; k++) {
+      real x = C[3 * k] - p[0], y = C[3 * k + 1] - p[1], z = C[3 * k + 2] - p[2], r2 = MAX(x * x + y * y + z * z, 1e-12);
+      real a = u[0] * x + u[1] * y + u[2] * z, b = -(W[3 * k] * x + W[3 * k + 1] * y + W[3 * k + 2] * z);
+      real v = a * b / r2 * area[k] * own[k] / (3.141592653589793 * r2 + area[k]);
+      sum += a > 0 && b > 0 && r2 < reach * reach ? v : 0;
+    }
+    out[i] = MIN(MAX(sum, 0), 1);
+  }
+}
+
 /* ---------------------------------------------------------------- distance field of a mesh: negative inside, only near the surface.
    solid: the inside is filled. Otherwise it is one layer of clothing; beyond its open edges (rim points) it only repels. */
 void field(const real *V, const real *N, const unsigned char *rim, int nt, const int *T, const real *org, real h, const int *dim, real band, int solid, float *out) {

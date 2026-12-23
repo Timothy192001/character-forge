@@ -4,6 +4,7 @@
 //   const fighter = await lib.spawn('stone')                     // a fresh copy each time, all copies share their pictures
 //   scene.add(fighter.root)
 //   const other = await lib.spawn('stone', 'battlegear')         // the same fighter without the robe; every move plays on both
+//   await other.wear('forged', 'menpo', 'cape')                  // gear over any outfit; wear() takes it all off again
 //   await lib.pack('earth_stone')                                // packs load when a clip is first used, or ahead of time like this
 //   fighter.on.fx = (fx) => spawnEffect(fx.name, fighter.place(fx))
 //   fighter.on.hit = (box, first) => first && strike(fighter.place(box), box.radius, box.damage)
@@ -16,8 +17,10 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 
 export type FighterName = 'earth' | 'stone' | 'water' | 'fire' | 'air'
-/** What a fighter wears: the robe, or close-fitting battlegear. Same body, same bones, same moves. */
-export type Outfit = 'robe' | 'battlegear'
+/** What a fighter wears: the robe, close-fitting battlegear, or laced samurai armour. Same body, same bones, same moves. */
+export type Outfit = 'robe' | 'battlegear' | 'samurai'
+/** What goes on over an outfit. Of gear for the same place (arms, face, head, shoulders, back) only one can be on. */
+export type Gear = 'forged' | 'kote' | 'wraps' | 'menpo' | 'headband' | 'pauldrons' | 'cape'
 export type Place = [left: number, up: number, forward: number]
 /** First and last frame. */
 export type Frames = [number, number]
@@ -75,6 +78,8 @@ export type Manifest = {
   characters: { id: string; name: string; file: string; bends: string[]; scale: number; height: number }[]
   /** The fighters again in other clothes; `of` says who it is. */
   outfits?: { id: string; name: string; of: string; file: string; scale: number; height: number }[]
+  /** hides: parts of the outfit whose names begin like this make room for the item. files: by fighter, all items for all outfits in one. */
+  gear?: { items: Record<Gear, { name: string; slot: string; hides: string[] }>; files: Record<FighterName, string> }
   packs: Record<string, { title: string; file: string; clips: string[] }>
   clips: Record<string, ClipInfo>
   extra_clips: Record<string, ClipInfo>
@@ -126,6 +131,7 @@ function takeTravel(clip: T.AnimationClip, info: ClipInfo, rest: T.Quaternion): 
 
 export class BendingLibrary {
   private fighters = new Map<string, Promise<T.Group>>()
+  private gears = new Map<string, Promise<T.SkinnedMesh[]>>()
   private packs = new Map<string, Promise<Map<string, Ready>>>()
   private names = new Map<string, string>()
   private all: Record<string, ClipInfo>
@@ -167,7 +173,17 @@ export class BendingLibrary {
   async spawn(name: FighterName, outfit: Outfit = 'robe') {
     const id = outfit === 'robe' ? name : `${name}_${outfit}`
     const model = await this.once(this.fighters, id, () => this.open(`fighters/${id}.glb`).then((g) => g.scene))
-    return new Bender(this, clone(model) as T.Group)
+    return new Bender(this, clone(model) as T.Group, name, outfit)
+  }
+
+  /** The meshes of all gear of a fighter; each says in `userData` which item it is and for which outfit it is made. */
+  gear(name: FighterName): Promise<T.SkinnedMesh[]> {
+    return this.once(this.gears, name, async () => {
+      const out: T.SkinnedMesh[] = []
+      const { scene } = await this.open(this.manifest.gear!.files[name])
+      scene.traverse((o) => o instanceof T.SkinnedMesh && out.push(o))
+      return out
+    })
   }
 
   pack(name: string): Promise<Map<string, Ready>> {
@@ -217,9 +233,18 @@ export class Bender {
   private origin = new T.Matrix4()
   private ticket = 0
   private lib: BendingLibrary
+  /** The gear that is on. */
+  worn: Gear[] = []
+  readonly name: FighterName
+  readonly outfit: Outfit
+  private clothes: T.SkinnedMesh[] = []
+  private extra: T.SkinnedMesh[] = []
+  private dressing = 0
 
-  constructor(lib: BendingLibrary, model: T.Group) {
+  constructor(lib: BendingLibrary, model: T.Group, name: FighterName, outfit: Outfit = 'robe') {
     this.lib = lib
+    this.name = name
+    this.outfit = outfit
     const armature = model.getObjectByName('Armature')
     if (!armature) throw Error('This is not one of the fighters')
     this.size = armature.scale.x / lib.manifest.rig.scale
@@ -227,10 +252,40 @@ export class Bender {
       if (o instanceof T.SkinnedMesh) {
         o.frustumCulled = false // the box of the rest pose says nothing about a leap
         o.castShadow = o.receiveShadow = true
+        this.clothes.push(o)
       }
     })
     this.root.add(model)
     this.mixer = new T.AnimationMixer(model)
+  }
+
+  /** Put on exactly this gear, and take off whatever else was on. Of two items for the same place the later one stays. It moves with the
+      fighter at once, in the middle of a clip too. False if other gear was asked for while the file was still loading. */
+  async wear(...gear: Gear[]): Promise<boolean> {
+    const mine = ++this.dressing
+    const items = this.lib.manifest.gear?.items
+    for (const g of gear) if (!items?.[g]) throw Error('No gear called ' + g)
+    const on = gear.filter((g, i) => !gear.slice(i + 1).some((later) => items![later].slot === items![g].slot))
+    const all = on.length ? await this.lib.gear(this.name) : []
+    if (mine !== this.dressing) return false
+    for (const o of this.extra) o.removeFromParent()
+    const beside = this.clothes[0]
+    this.extra = all
+      .filter((o) => o.userData.outfit === this.outfit && on.includes(o.userData.item))
+      .map((from) => {
+        const o = new T.SkinnedMesh(from.geometry, from.material)
+        o.name = from.name
+        o.userData = from.userData
+        o.bind(beside.skeleton, from.bindMatrix)
+        o.frustumCulled = false
+        o.castShadow = o.receiveShadow = true
+        beside.parent!.add(o)
+        return o
+      })
+    const hides = on.flatMap((g) => items![g].hides)
+    for (const o of this.clothes) o.visible = !hides.some((h) => o.name.startsWith(h))
+    this.worn = on
+    return true
   }
 
   /** The frame that is on the screen, counted from 1. */

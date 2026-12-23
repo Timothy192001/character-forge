@@ -2,6 +2,7 @@
 //
 //   node bending/source/preview/shoot.mjs --out sheet.png [--fighter F.glb] [--pack P.glb --clip NAME]
 //        [--frames 1,8,20 | --count 12 | --every 4] [--views quarter,side] [--cell 300x400] [--columns 6]
+//        [--gear forged,menpo,cape]                       (put on over the fighter's outfit, see bending/gear/)
 //        [--trail hand_l,hand_r] [--clay] [--light studio|outdoor|room] [--fixed] [--zoom 1.2] [--turn 30] [--bones] [--quality 2] [--plain] [--fit]
 //
 // Frames count from 1. Each row of the sheet is one view. Views: front, quarter, quarter2, side, side2, back, top, low, face, face34,
@@ -42,6 +43,12 @@ const config = {
   views: String(arg.views ?? 'quarter,side').split(','), cell: String(arg.cell ?? '300x400').split('x').map(Number), columns: arg.columns ? +arg.columns : null,
   trail: arg.trail ? String(arg.trail).split(',') : [], clay: !!arg.clay, fixed: !!arg.fixed, zoom: +(arg.zoom ?? 1), bones: !!arg.bones, turn: +(arg.turn ?? 0),
   quality: +(arg.quality ?? 1), light, hide: arg.hide ? String(arg.hide).split(',') : [], only: arg.only ? String(arg.only).split(',') : [], wire: !!arg.wire, plain: !!arg.plain, fit: !!arg.fit, exposure: +(arg.exposure ?? 1),
+}
+if (arg.gear) { // whose it is and what he wears: from the name of the file
+  const [who, outfit = 'robe'] = fighter.split('/').pop().replace('.glb', '').split('_')
+  const folder = join(dirname(resolve(fighter)), '../gear'), { file, items } = JSON.parse(readFileSync(join(folder, 'gear.json'), 'utf8'))[who]
+  const worn = String(arg.gear).split(',')
+  config.gear = { file: give(join(folder, file.split('/').pop())), outfit, items: worn, hides: worn.flatMap((i) => items[i].hides) }
 }
 const server = createServer((q, r) => {
   const url = decodeURI(q.url.split('?')[0])

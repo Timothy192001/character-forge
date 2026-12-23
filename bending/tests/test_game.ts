@@ -7,7 +7,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as T from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { Bender, BendingLibrary, type FighterName, type Fx, type Hitbox, type Manifest } from '../game/bending-library.ts'
+import { Bender, BendingLibrary, type FighterName, type Fx, type Hitbox, type Manifest, type Outfit } from '../game/bending-library.ts'
 
 const HOME = process.env.FORGE_BENDING ?? resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const g = globalThis as any
@@ -232,9 +232,9 @@ await test('a file that did not come is asked for again, and nothing is paid for
   assert.equal(other.stamina, 100 - manifest.clips.Air_Gale_Push.stamina, 'stamina after two moves of which one played')
 })
 
-await test('battlegear: the same person on the same bones, so every move puts them in the same place', async () => {
-  for (const who of ['stone', 'earth', 'water', 'fire', 'air'] as FighterName[]) {
-    const robe = await lib.spawn(who), gear = await lib.spawn(who, 'battlegear')
+await test('battlegear and samurai armour: the same person on the same bones, so every move puts them in the same place', async () => {
+  for (const outfit of ['battlegear', 'samurai'] as Outfit[]) for (const who of ['stone', 'earth', 'water', 'fire', 'air'] as FighterName[]) {
+    const robe = await lib.spawn(who), gear = await lib.spawn(who, outfit)
     const bones = (b: Bender) => {
       const out: T.Bone[] = []
       b.root.traverse((o) => { if ((o as T.Bone).isBone) out.push(o as T.Bone) })
@@ -254,6 +254,39 @@ await test('battlegear: the same person on the same bones, so every move puts th
       a.forEach((x, i) => x.matrixWorld.elements.forEach((v, k) => near(b[i].matrixWorld.elements[k], v, 1e-4, `${who}, ${name}: ${x.name}`)))
     }
   }
+})
+
+await test('gear: goes on over every outfit, takes the place of what it replaces, moves with the fighter and comes off again', async () => {
+  const meshes = (b: Bender) => {
+    const out: T.SkinnedMesh[] = []
+    b.root.traverse((o) => { if ((o as T.SkinnedMesh).isSkinnedMesh) out.push(o as T.SkinnedMesh) })
+    return out
+  }
+  for (const who of ['stone', 'earth', 'water', 'fire', 'air'] as FighterName[]) for (const outfit of ['robe', 'battlegear', 'samurai'] as Outfit[]) {
+    const f = await lib.spawn(who, outfit), other = await lib.spawn(who, outfit)
+    const before = meshes(f)
+    await f.play('Fire_Jab_Left', { fade: 0 })
+    assert(await f.wear('kote', 'menpo', 'pauldrons', 'cape', 'forged'))
+    assert.deepEqual(f.worn, ['menpo', 'pauldrons', 'cape', 'forged'], 'one pair of gauntlets at a time')
+    const on = meshes(f).filter((o) => !before.includes(o))
+    assert.deepEqual(new Set(on.map((o) => o.userData.item)), new Set(f.worn))
+    assert(on.every((o) => o.userData.outfit === outfit && o.skeleton === before[0].skeleton))
+    for (const o of before) assert.equal(o.visible, !/^(Bracers|Plates|HandWraps|Wraps|ShoulderGuard)/.test(o.name), `${who} ${outfit}: ${o.name}`)
+    assert.equal(meshes(other).length, before.length, 'the copies have their own gear')
+    const plate = on.find((o) => o.userData.item === 'forged' && o.name.includes('Plates'))!, tip = new T.Vector3()
+    const place = () => (f.root.updateMatrixWorld(true), plate.skeleton.update(), plate.getVertexPosition(0, tip), plate.localToWorld(tip.clone()))
+    f.update(0.01)
+    const far = place().distanceTo(at(f, 'hand_l'))
+    f.update(0.25)
+    if (plate.geometry.getAttribute('position').getX(0) > 0) near(place().distanceTo(at(f, 'hand_l')), far, 0.12, `${who} ${outfit}: the gauntlet stays on the arm`)
+    assert(await f.wear())
+    assert.equal(meshes(f).length, before.length)
+    assert(before.every((o) => o.visible), 'the outfit is whole again')
+  }
+  await assert.rejects(async () => (await lib.spawn('fire')).wear('helmet' as any))
+  const f = await lib.spawn('air')
+  const [first, second] = await Promise.all([f.wear('cape'), f.wear('menpo')])
+  assert.deepEqual([first, second, f.worn], [false, true, ['menpo']], 'the later wish counts')
 })
 
 console.log(`${checked} groups of tests passed`)

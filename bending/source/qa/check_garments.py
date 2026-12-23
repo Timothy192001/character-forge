@@ -1,7 +1,7 @@
 """Do the clothes hold in motion? Every clip on every finished fighter, exactly as a game would play it. A few minutes for all of
 them.
 
-  python3 bending/source/qa/check_garments.py [--fighters earth,fire] [--packs fire,air] [--clips Fire_Jab_Left] [--every 3]
+  python3 bending/source/qa/check_garments.py [--fighters earth,fire_samurai+forged+cape] [--packs fire,air] [--clips Fire_Jab_Left] [--every 3]
                                               [--jobs 4] [--all]
 
 Only the finished .glb files are read. All lengths are at the fighter's own size.
@@ -10,6 +10,7 @@ Only the finished .glb files are read. All lengths are at the fighter's own size
            fingertip that someone sees with the covering garment all around it. What lies behind a hood, or shows beside a hem, is
            none; nor are the parts of the legs that lie within 8 cm of the coat's opening or hem: there they are meant to show.
            "plain" is the same number without these conditions, for information.
+           With gear on (fire_samurai+cape) only the gear is looked at, over and under everything else.
   face     (limit 0) in how many frames clothes or hair hide an eye or a brow, from the front or from 60 degrees beside it.
 FORGE_BENDING=folder: another folder with fighters/, packs/ and animation-manifest.json. Exit code 1 if a limit is broken.
 """
@@ -27,15 +28,15 @@ from PIL import Image                                             # noqa: E402
 
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
 import rig                                                        # noqa: E402
-from delivered import HOME, FIGHTERS, N4, Fighter, read_clip, read_skin              # noqa: E402
+from delivered import DRESSED, FIGHTERS, HOME, N4, Dress, Fighter, read_clip                  # noqa: E402
 from glb_pack import Glb                                          # noqa: E402
 
 LIMIT = dict(through=25., face=0)
 GOAL = 10.                                                        # what every clip should keep; those that do not are listed
 SMALL = ('Buckles', 'Straps', 'Trim', 'Lining', 'Panels')                             # parts of a garment have its name and one of these
 COVERS = ('Trousers', 'Tunic', 'Coat', 'Hood', 'Boots', 'Bracers', 'Wraps', 'ShinWraps', 'HandWraps', 'Belt', 'Sash', 'Strap',
-          'ShoulderGuard')
-INNER = ('Skin', 'Hair') + COVERS[:-4]
+          'ShoulderGuard', 'Cuirass', 'Tassets', 'Greaves', 'Mask', 'Headband', 'Cape')
+INNER = ('Skin', 'Hair') + COVERS[:9]
 NEAR = .040                                                       # layers that lie on each other are closer than this
 # square metres; difference of two colours that is clearly seen (CIE Lab)
 FINGERTIP, OTHER = 1.2e-4, 10.
@@ -230,18 +231,19 @@ class Dressed:
     """A finished fighter with the pairs of layers that lie on each other."""
 
     def __init__(self, name):
-        g = Glb(os.path.join(HOME, 'fighters', f'{name}.glb'))
-        order = read_skin(g)
-        self.name, self.size, parts, k = name, float(g.j['nodes'][0]['scale'][0]), [], 0
-        for m in g.j['meshes']:
-            for q in m['primitives']:
-                a, kind = q['attributes'], garment(m['name'])
-                if kind in INNER + COVERS:
-                    part = dict(name=kind, p=g.array(a['POSITION']).astype(float), j=order[g.array(a['JOINTS_0']).astype(int)],
-                                w=g.array(a['WEIGHTS_0']).astype(float), t=g.array(q['indices']).reshape(-1, 3).astype(int) + k,
-                                lab=colour(g, q))
-                    k += len(part['p'])
-                    parts.append(part)
+        dress = Dress(name)
+        self.name, self.size, parts, k = name, float(dress.glb.j['nodes'][0]['scale'][0]), [], 0
+        gear = set()
+        for g, order, part, _, q, new in dress.meshes:
+            a, kind = q['attributes'], garment(part)
+            if kind in INNER + COVERS:
+                if new:
+                    gear.add(kind)
+                part = dict(name=kind, p=g.array(a['POSITION']).astype(float), j=order[g.array(a['JOINTS_0']).astype(int)],
+                            w=g.array(a['WEIGHTS_0']).astype(float), t=g.array(q['indices']).reshape(-1, 3).astype(int) + k,
+                            lab=colour(g, q))
+                k += len(part['p'])
+                parts.append(part)
         self.A = np.concatenate([Fighter.matrix(q, np.ones(len(q['p']), bool)) for q in parts])
         self.of = np.concatenate([np.full(len(q['p']), q['name'], dtype='U16') for q in parts])
         self.p = np.concatenate([q['p'] for q in parts])
@@ -271,14 +273,14 @@ class Dressed:
             for inner in INNER:
                 i = np.flatnonzero((self.of == inner) & used & (x > own.min(0) - NEAR).all(1) & (x < own.max(0) + NEAR).all(1))
                 i = i[np.unique(np.round(self.p[i] * 2e4).astype(int), axis=0, return_index=True)[1]]
-                if inner == outer or not len(i):
+                if inner == outer or not len(i) or gear and not {inner, outer} & gear:      # the outfit alone has its own runs
                     continue
                 h, f, share = c.depth(x[i], own)
                 free = outer == 'Coat' and inner in LEGS
                 on = (h < .003) & (self.p[i][:, 1] < UNDER_BELT if free else h > -NEAR)
                 if on.sum() > 4 and (np.median(h[np.abs(h) < NEAR]) < 0 or inner == 'Skin'):               # else it lies on top
                     self.pairs.append(dict(inner=inner, outer=outer, i=i[on], f=f[on], share=share[on], free=free))
-        self.face = Face(self, g, order, tris)
+        self.face = Face(self, dress.glb, tris)
 
     @staticmethod
     def outside(x, t):
@@ -362,8 +364,11 @@ class Dressed:
             way = unit(way)
             u = unit(np.cross(way, b if abs(way @ b) < .5 else a))
             # (triangles, corners, right / up / near)
-            c = ((P - P[i]) @ np.stack([u, np.cross(way, u), way], 1))[self.t]
-            if self.high(c, np.zeros((len(c), 2), int)).max() > .004:                 # something is in front of it
+            q, wide = (P - P[i]) @ np.stack([u, np.cross(way, u), way], 1), (n + 1) * step
+            over = (q[:, 0] > wide) + 2 * (q[:, 0] < -wide) + 4 * (q[:, 1] > wide) + 8 * (q[:, 1] < -wide)
+            tris = self.t[(over[self.t[:, 0]] & over[self.t[:, 1]] & over[self.t[:, 2]]) == 0]         # the others lie wholly beside the square
+            c = q[tris]
+            if self.high(c, np.zeros((len(c), 2), int)).max(initial=-np.inf) > .004:                 # something is in front of it
                 continue
             # which places of the grid each triangle can cover: from, to; then one row for every triangle and place
             lo = np.clip(np.ceil(c[..., :2].min(1) / step), -n, n + 1).astype(int)
@@ -376,7 +381,7 @@ class Dressed:
             front = np.argsort(high, kind='stable')               # the nearest is written last
             front = front[np.isfinite(high[front])]
             seen = np.full((2 * n + 3, 2 * n + 3), '', self.of.dtype)
-            seen[at[front, 0] + n + 1, at[front, 1] + n + 1] = self.of[self.t[k[front], 0]]
+            seen[at[front, 0] + n + 1, at[front, 1] + n + 1] = self.of[tris[k[front], 0]]
             beside = lambda q: np.roll(q, 1, 0) | np.roll(q, -1, 0) | np.roll(q, 1, 1) | np.roll(q, -1, 1)
             mine, spread, count = seen == self.of[i], np.zeros(seen.shape, bool), 0
             spread[n:n + 3, n:n + 3] = mine[n:n + 3, n:n + 3]
@@ -391,7 +396,7 @@ class Dressed:
 class Face:
     """What must stay in sight, and everything that could get in front of it, in the space of the head."""
 
-    def __init__(self, who, g, order, tris):
+    def __init__(self, who, g, tris):
         eyes = np.concatenate([g.array(q['attributes']['POSITION']) for m in g.j['meshes']
                                if m.get('extras', {}).get('kind') == 'eyes'
                                for q in m['primitives']]).astype(float)
@@ -404,7 +409,7 @@ class Face:
                 for name, d in (('in front', (0, 0, 1.)), ('beside', (sg * np.sin(side), 0, np.cos(side)))):
                     spots.append(at + np.array(d) * .012), ways.append(d), self.what.append(f'{what} from {name}')
         self.at, self.way = np.array(spots), np.array(ways, float)
-        t = np.concatenate([tris[n] for n in ('Hood', 'Coat', 'Tunic', 'Hair') if n in tris])
+        t = np.concatenate([tris[n] for n in ('Hood', 'Coat', 'Tunic', 'Hair', 'Mask', 'Headband', 'Cape', 'ShoulderGuard') if n in tris])
         near = (np.linalg.norm(who.p[t] - eye * [0, 1, 1], axis=2) < .34).any(1)
         self.head = rig.INDEX['Head']
         arm = [k for k, b in enumerate(rig.BONES) if b.startswith(('upperarm', 'lowerarm', 'hand'))]
@@ -463,13 +468,16 @@ def measure(job):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('--fighters', default=','.join(FIGHTERS))
+    p.add_argument('--fighters', help='the fifteen in their outfits if none are named')
+    p.add_argument('--gear', action='store_true', help='every outfit with every set of gauntlets and accessories instead')
     p.add_argument('--packs')
     p.add_argument('--clips')
-    p.add_argument('--every', type=int, default=3)
+    p.add_argument('--every', type=int, help='every so many frames; 3, with --gear 6')
     p.add_argument('--jobs', type=int, default=os.cpu_count())
     p.add_argument('--all', action='store_true', help='a line for every run, not only for the bad ones')
     a = p.parse_args()
+    a.fighters = a.fighters or ','.join(n for n in FIGHTERS if '+' in n) if a.gear else a.fighters or ','.join(DRESSED)
+    a.every = a.every or (6 if a.gear else 3)
     with open(os.path.join(HOME, 'animation-manifest.json')) as f:
         packs = list(json.load(f)['packs'])
     jobs = [(n, k, a.clips and a.clips.split(','), a.every) for n in a.fighters.split(',')
@@ -479,7 +487,7 @@ def main():
     bad = [r for r in rows if r['through'] > LIMIT['through'] or r['face'] > LIMIT['face']]
     for r in sorted(rows if a.all else [r for r in rows if r['through'] > GOAL or r in bad], key=lambda r: -r['through']):
         face = f"; {r['hides']}, {r['face']} frames" if r['face'] else ''
-        print(f"{r['fighter']:18}{r['clip']:30}{r['through']:5.1f} mm on frame {r['at']:3}  {r['where']}{face}")
+        print(f"{r['fighter'] + ' ':18}{r['clip']:30}{r['through']:5.1f} mm on frame {r['at']:3}  {r['where']}{face}")
     for n in a.fighters.split(','):
         mine = [r for r in rows if r['fighter'] == n]
         w = max(mine, key=lambda r: r['through'])

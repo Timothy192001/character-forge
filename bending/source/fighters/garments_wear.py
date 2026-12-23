@@ -8,6 +8,7 @@ from dataclasses import replace
 
 import numpy as np
 
+import garments_armour as armour
 import garments_cut as cut
 import garments_gear as gear
 from garments_cloth import Fabric, border, nearest, rays, thin_out
@@ -484,4 +485,5 @@ def pendant(w, spec):
 
 
 WEAR = {f.__name__: f for f in (boots, trousers, tunic, shirt, coat, skirt, hood, sash, belt, strap, wraps, mitts, bracers, plates,
-                                guard, pouches, pockets, pendant)}
+                                guard, pouches, pockets, pendant,
+                                armour.cuirass, armour.tassets, armour.greaves, armour.sode, armour.kote)}

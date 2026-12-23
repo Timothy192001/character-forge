@@ -1,7 +1,7 @@
 // Do the finished files open?   node bending/source/qa/validate.mjs [FILE.glb ...]
 //
 // Two judges: the official glTF validator of the Khronos Group (npm: gltf-validator), and the very loader that the game uses
-// (three.js, plain GLTFLoader, without any decoder plugged in). No files named: all fighters, packs and the one-file version.
+// (three.js, plain GLTFLoader, without any decoder plugged in). No files named: all fighters, their gear, packs and the one-file version.
 // Exit code 0 = all fine, 1 = something is wrong, 2 = could not be checked (run `npm install` in this project once).
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve } from 'node:path'
@@ -11,7 +11,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 const HOME = process.env.FORGE_BENDING ?? join(ROOT, 'bending')
 const glbs = (d) => (existsSync(d) ? readdirSync(d).filter((f) => f.endsWith('.glb')).sort().map((f) => join(d, f)) : [])
 let paths = process.argv.slice(2)
-if (!paths.length) paths = ['fighters', 'packs', 'game'].flatMap((d) => glbs(join(HOME, d)))
+if (!paths.length) paths = ['fighters', 'gear', 'packs', 'game'].flatMap((d) => glbs(join(HOME, d)))
 
 let validator, GLTFLoader
 try {

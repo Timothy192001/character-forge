@@ -22,9 +22,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, 'cache')
 # what a piece is mostly made of (else cloth); the rest of it gets a longer name
 OWN = {'Boots': 'leather', 'Bracers': 'leather', 'ShoulderGuard': 'leather', 'Pouches': 'leather', 'Belt': 'trim',
-       'Strap': 'trim', 'Pendant': 'metal', 'Plates': 'metal', 'Pockets': 'under'}
+       'Strap': 'trim', 'Pendant': 'metal', 'Plates': 'metal', 'Pockets': 'under', 'Cuirass': 'armour', 'Tassets': 'armour',
+       'Greaves': 'armour', 'Cape': 'wrap', 'Headband': 'wrap', 'Mask': 'armour'}
 KINDS = {'coat': 'cloth', 'under': 'cloth', 'wrap': 'cloth', 'leather': 'leather', 'metal': 'metal', 'guard': 'leather',
-         'trim': 'cloth'}
+         'trim': 'cloth', 'armour': 'metal'}
 
 
 def fingerprint(body, recipe):
@@ -52,10 +53,16 @@ def covered(body, recipe):
 def build(body, recipe):
     """The clothes of a fighter: (list of Part, {name: Material})."""
     z, look = load(body, recipe), recipe['outfit']['look']
-    table, tiles = materials.table(look)
+    pieces = [piece | {a: z[f'{k}{a}'] for a in ('p', 't', 'uv', 'n', 'open', 'low', 'rim', 'joints', 'weights')}
+              for k, piece in enumerate(json.loads(str(z['info'])))]
+    return assemble(body, pieces, look)
+
+
+def assemble(body, pieces, look, made=None):
+    """Finished pieces (as in the cache) -> (list of Part in the rest pose, {name: Material}). made: the materials, if they are there already."""
+    table, tiles = made or materials.table(look)
     groups = {}
-    for k, piece in enumerate(json.loads(str(z['info']))):
-        piece |= {a: z[f'{k}{a}'] for a in ('p', 't', 'uv', 'n', 'open', 'low', 'rim', 'joints', 'weights')}
+    for piece in pieces:
         groups.setdefault((piece['name'], piece['material']), []).append(piece)
     parts = []
     for (name, material), pieces in groups.items():
@@ -104,6 +111,8 @@ def dye(piece, look, material):
     patches = .75 + .5 * np.sin(p[:, :1] * 31 + p[:, 2:] * 27) * np.sin(p[:, 1:2] * 43)
     k = (piece['low'] / 255.)[:, None] * look.get('dusty', .35) * patches
     c = c + (np.minimum(dust, 1) - c) * np.clip(k, 0, 1)
+    if piece.get('shade') is not None:                            # places that are dark in any light: the mouth of a mask
+        c *= piece['shade'][:, None]
     if piece.get('dark'):
         c *= piece['dark']
     return np.clip(c, 0, 1)

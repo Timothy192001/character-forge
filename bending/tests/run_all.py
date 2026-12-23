@@ -3,7 +3,7 @@
   --quick   leaves out the slow ones that measure every clip on every fighter
   name ...  only these, for example: run_all.py library game
 
-Takes a few minutes. Exit code 0 only if everything that could be run is fine; what could not be run is named at the end.
+Takes about 25 minutes on four cores. Exit code 0 only if everything that could be run is fine; what could not be run is named at the end.
 """
 import os
 import shutil
@@ -19,7 +19,8 @@ QA = 'bending/source/qa/'
 # name: (what it proves, command, does it take long)
 TESTS = {
     'delivered': ('feet, floor and arms: every clip on every fighter', [sys.executable, QA + 'delivered.py', '--jobs', '2'], True),
-    'garments': ('robes and faces: every clip on every fighter', [sys.executable, QA + 'check_garments.py'], True),
+    'garments': ('robes, armour and faces: every clip on every fighter in every outfit', [sys.executable, QA + 'check_garments.py'], True),
+    'gear': ('gauntlets and accessories: every clip, over every outfit', [sys.executable, QA + 'check_garments.py', '--gear'], True),
     'motion': ('the motion solver keeps its promises', [sys.executable, 'bending/tests/test_motion.py'], False),
     'checks': ('the checks find what they should find', [sys.executable, 'bending/tests/test_checks.py'], False),
     'library': ('the files are what the manifest says', [sys.executable, 'bending/tests/test_library.py'], False),

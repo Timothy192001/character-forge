@@ -32,6 +32,7 @@ class Part:
     color: np.ndarray = None                                      # (v, 3 or 4) linear 0..1, multiplies the base colour (folds, wear)
     uv1: np.ndarray = None                                        # (v, 2) second, unique layout, for an occlusion picture
     kind: str = 'cloth'                                           # skin | eyes | hair | cloth | leather | metal: for checks
+    more: dict = None                                             # what else the file says about this mesh
 
 
 @dataclass
@@ -51,6 +52,7 @@ class Material:
     double: bool = False
     extensions: dict = field(default_factory=dict)                # KHR_materials_sheen / clearcoat / specular
     quality: int = 88                                             # of JPEG pictures; pictures with alpha become PNG
+    relief: int = 92                                              # of the JPEG of the normal map, at least `quality`
 
 
 def vertex_normals(points, tris):
@@ -141,7 +143,7 @@ def write_fighter(path, parts, materials, scale=rig.SCALE, extras=None, name='fi
             if m.occlusion:
                 out['occlusionTexture'] = {'index': t, 'texCoord': m.occlusion_uv}
         if m.normal is not None:
-            out['normalTexture'] = {'index': texture(m.normal, max(m.quality, 92)), 'scale': m.normal_scale}
+            out['normalTexture'] = {'index': texture(m.normal, max(m.quality, m.relief)), 'scale': m.normal_scale}
         if m.extensions:
             out['extensions'] = m.extensions
             used |= set(m.extensions)
@@ -170,7 +172,7 @@ def write_fighter(path, parts, materials, scale=rig.SCALE, extras=None, name='fi
         t = np.asarray(p.tris)
         idx = w.accessor(t.reshape(-1, 1).astype(np.uint16 if t.max() < 65535 else np.uint32), 'SCALAR', INDICES)
         j['meshes'].append({'name': p.name, 'primitives': [{'attributes': att, 'indices': idx, 'material': order.index(p.material)}],
-                            'extras': {'kind': p.kind}})
+                            'extras': {'kind': p.kind, **(p.more or {})}})
         j['nodes'].append({'name': p.name, 'mesh': len(j['meshes']) - 1, 'skin': 0})
         j['scenes'][0]['nodes'].append(len(j['nodes']) - 1)       # beside the bones, not under them: only the bones move a skinned mesh
     if used:
