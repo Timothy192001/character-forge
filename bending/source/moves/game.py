@@ -18,7 +18,7 @@ def rock_gauntlets():
     key(m, 17, sink=.50, chest=(-24, 74, -6), pelvis=(-24, 36, 0), handL=(.24, .20, -.48), handR=(-.24, .06, -.55), pose=DOWN, elbow=30, weight=.45)
     tremble(m, 13, 20, 1.4)
     key(m, 20.5, handR=(-.30, .16, -.44), poseR=((0, .75, -.65), (-.2, .65, .75)), handL=(.24, .36, -.06), poseL='fist', pitch=42, elbowR=18)
-    strike(m, 25, 2, jolt=.6, stop=False, weight=.80, lean=(0, .03), sink=.0, pelvis=(14, -8, 3), chest=(32, -14, 9), look=(0, 4, 1.7), handR=(-.12, .40, .28), handL=(.30, .04, -.22),
+    strike(m, 25, 2, jolt=.6, stop=False, weight=.80, lean=(0, .03), sink=.03, pelvis=(14, -6, 3), chest=(32, -14, 9), look=(0, 4, 1.7), handR=(-.12, .40, .28), handL=(.30, .04, -.22),
            poseR=RISE, poseL=CHAMBER, elbowR=28, heelR=36)
     key(m, 28, handR=(-.08, .26, .47), poseR=RISE, chest=(42, -17, 10), sink=-.01, heelR=38, handL=(.44, -.04, -.10), elbowL=62)
     key(m, 33, weight=.30, sink=.10, pelvis=(-22, -4, 0), chest=(-34, -14, -6), handL=(.44, .08, .34), handR=(-.20, .38, .14), poseL=AXE, poseR='fist', elbowL=76, heelR=8)
@@ -43,10 +43,10 @@ def stone_ride():
     m.k(1, root=(0, 0, 0, 0, 0, 0)).k(9, root=(0, 0, 0, 0, 0, 0)).k(11, root=(0, .02, .05, 0, -3, 1)).k(17, root=(.0, .08, SLAB, 0, -5, -2)).k(24, root=(.02, .2, SLAB, 3, 0, 1))
     m.k(32, root=(.16, .32, SLAB, 26, 0, 22)).k(36, root=(.14, .38, SLAB, 23, 0, 19)).k(45, root=(-.16, .42, SLAB, -26, 0, -22)).k(49, root=(-.14, .38, SLAB, -22, 0, -18))
     m.k(56, root=(0, .16, .24, 0, -9, 0)).k(62, root=(0, .02, .0, 0, 0, 0)).k(73, root=(0, 0, 0, 0, 0, 0))
-    m.step('L', 2, 9, (.21, .30, -6), lift=.40, heel=22, stamp=True)
-    m.k(3, weight=.10)
+    m.step('L', 2, 9, (.21, .20, -6), lift=.40, heel=22, stamp=True)
+    m.k(3, weight=.10).k(8, sink=.13)
     key(m, 6, sink=.0, pelvis=(-22, -2, -4), chest=(-26, -6, -4), both=(.44, .20, .16), pose=AXE, grip='fist', elbow=68)
-    m.jolt(9, 1.2)
+    m.k(9, sink=.20).jolt(9, 1.4)
     key(m, 11.5, weight=.5, sink=.26, pelvis=(-26, 12, 0), chest=(-30, 28, 0), look=(0, 3, .9), both=(.42, .26, -.32), pose='press', grip='splay', elbow=48)
     key(m, 15.5, sink=.36, pelvis=(-34, 16, 0), chest=(-36, 32, 0), both=(.46, .10, -.34), pose='press', elbow=50)
     m.air(18, 24).free('L', 18, 24, SURF['feet'][0], out=2, into=3).free('R', 18, 25, SURF['feet'][1], out=2, into=3)

@@ -195,6 +195,8 @@ Needs Python 3 with numpy and Pillow, a C compiler for the cloth, and Node (`npm
   moves have their new weight, but the cloth goes stiffly with the body as before.
 - **How lively a move is** can be measured: `python3 bending/source/qa/lifelike.py` prints wind-up, twist between hips and
   shoulders, travel of the weight and stillness; with `--old <folder>` it compares two versions.
+- **How hard a move lands** can be measured too: `python3 bending/source/qa/blows.py` prints for every Earth, Stone, Water and Ice blow whether
+  the power runs from the hips to the hand, how long the hand stands in the target, and how much the standing foot slips.
 - In Blender (File > Import > glTF) a fighter stands upright on Z and looks along −Y, like V68. Each move arrives as an action
   with its name (Blender adds `_Armature` behind it). Set the scene to 30 frames a second first.
 - Rocks, water, fire and wind are the game's part. The moves say where and when.
