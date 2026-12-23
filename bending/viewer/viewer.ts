@@ -2,7 +2,7 @@
 // ../game/bending-library.ts.
 import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import { type Bender, BendingLibrary, type ClipInfo, type FighterName, type Fx, type Gear, type Hitbox, type Outfit } from '../game/bending-library.ts'
+import { type Bender, BendingLibrary, EXPRESSIONS, type Expression, type ClipInfo, type FighterName, type Fx, type Gear, type Hitbox, type Outfit } from '../game/bending-library.ts'
 import { RealisticLook } from '../../runtime/src/realism.ts'
 import { CharacterLights } from '../../runtime/src/studio.ts'
 
@@ -40,7 +40,7 @@ orbit.enableDamping = true
 orbit.maxPolarAngle = Math.PI * 0.55
 orbit.minDistance = 0.5
 orbit.maxDistance = 16
-const VIEWS: [string, [number, number, number], number, number][] = [['Game', [-0.35, 0.42, -1], 1.1, 6], ['Front', [0, 0.08, 1], 1, 4.6], ['Side', [1, 0.08, 0], 1, 4.6], ['Face', [0.25, 0.05, 1], 1.68, 1.5], ['Free', [0.55, 0.16, 0.8], 1, 4.8]]
+const VIEWS: [string, [number, number, number], number, number][] = [['Game', [-0.35, 0.42, -1], 1.1, 6], ['Front', [0, 0.08, 1], 1, 4.6], ['Side', [1, 0.08, 0], 1, 4.6], ['Face', [0.25, 0.05, 1], 1.68, 1.05], ['Free', [0.55, 0.16, 0.8], 1, 4.8]]
 for (const [name, dir, height, far] of VIEWS) {
   const b = document.createElement('button')
   b.textContent = name
@@ -72,6 +72,8 @@ scene.add(blow)
 let fighter: Bender | undefined, look: RealisticLook | undefined, who: FighterName = 'stone', outfit: Outfit = 'robe', clip = '', info: ClipInfo | undefined
 const gear = new Set<Gear>()
 let running = true, rest = 0, ticket = 0, bones: T.SkeletonHelper | undefined
+let face: Expression | 'auto' = 'auto'
+const strength = () => +$<HTMLInputElement>('strength').value / 100
 const checked = (id: string) => $<HTMLInputElement>(id).checked
 
 async function pickFighter(name: FighterName, first = '') {
@@ -82,6 +84,7 @@ async function pickFighter(name: FighterName, first = '') {
   busy.textContent = 'Loading ' + name
   const next = await lib.spawn(name, outfit)
   await next.wear(...gear)
+  next.setExpression(face, strength())
   if (mine !== ticket) return
   fighter?.root.removeFromParent()
   look?.dispose()
@@ -136,6 +139,14 @@ async function toggle(item: Gear) {
   if (mine === ticket) busy.textContent = ''
 }
 const showGear = () => $('gear').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(gear.has(b.dataset.gear as Gear))))
+
+/** Show a face; 'auto' lets the moves choose. */
+function pickFace(name: Expression | 'auto') {
+  face = name
+  fighter?.setExpression(face, strength())
+  $('faces').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.face === face)))
+  $<HTMLInputElement>('strength').disabled = face === 'auto' || face === 'neutral'
+}
 
 function restart() {
   if (!fighter) return
@@ -238,6 +249,16 @@ for (const [title, slots] of [['Gauntlets', ['arms']], ['Accessories', ['face', 
   }
   $('gear').append(label, row)
 }
+for (const name of ['auto', ...EXPRESSIONS] as const) {
+  const b = document.createElement('button')
+  b.textContent = { auto: 'Auto', neutral: 'Neutral', focus: 'Focus', effort: 'Shout', pain: 'Pain', smirk: 'Smirk' }[name]
+  b.title = name === 'auto' ? 'The move chooses the face' : `fighter.setExpression('${name}', ${name === 'neutral' ? 1 : 'strength'})`
+  b.dataset.face = name
+  b.onclick = () => pickFace(name)
+  $('faces').append(b)
+}
+$('strength').oninput = () => pickFace(face)
+pickFace(face)
 for (const [, pack] of Object.entries(lib.manifest.packs)) {
   const box = document.createElement('section'), h = document.createElement('h2')
   h.textContent = `${pack.title} (${pack.clips.length})`
@@ -296,6 +317,7 @@ function frame() {
         fighter.root.position.z += info.speed.forward * k
       }
     }
+    if (!running || (!info.loop && fighter.current.time >= info.duration)) fighter.express(dt) // the face lives on in a pause
     if (checked('stay')) fighter.root.position.set(0, 0, 0)
     if (fighter.root.position.length() > 25) restart()
     if (running) look?.update(dt)
@@ -331,4 +353,4 @@ for (const g of (extra ?? '').split('+')) if (lib.manifest.gear && g in lib.mani
 showGear()
 await pickFighter(FIGHTERS.some(([n]) => n === start) ? (start as FighterName) : 'stone', first)
 frame()
-;(window as any).viewer = { lib, go, pickClip, pickFighter, get fighter() { return fighter } }
+;(window as any).viewer = { lib, go, pickClip, pickFighter, pickFace, get fighter() { return fighter } }

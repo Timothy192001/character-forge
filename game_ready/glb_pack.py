@@ -37,6 +37,12 @@ class Glb:
 
     def array(self, i, floats=True):
         a = self.j['accessors'][i]
+        if 'sparse' in a:                                         # only some rows are written down, the others are 0
+            s, n = a['sparse'], SIZE[a['type']]
+            at = lambda q, kind, size: np.frombuffer(self.view(q['bufferView']), kind, s['count'] * size, q.get('byteOffset', 0))
+            out = np.zeros((a['count'], n), KIND[a['componentType']])
+            out[at(s['indices'], KIND[s['indices']['componentType']], 1)] = at(s['values'], out.dtype, n).reshape(-1, n)
+            return out
         v, dt, n = self.j['bufferViews'][a['bufferView']], np.dtype(KIND[a['componentType']]), SIZE[a['type']]
         step = v.get('byteStride') or dt.itemsize * n
         start = v.get('byteOffset', 0) + a.get('byteOffset', 0)
@@ -77,9 +83,24 @@ class Writer:
         self.seen[key] = len(self.accessors) - 1
         return self.seen[key]
 
+    def sparse(self, a, rows):
+        """An accessor (n, 3) of floats that is 0 everywhere but in some rows: how a face moves, for example."""
+        a, rows = np.ascontiguousarray(a, np.float32), np.asarray(rows if len(rows) else [0])
+        low, kind = np.minimum(a.min(0), 0), np.uint16 if len(a) < 65536 else np.uint32
+        rows = rows.astype(kind)
+        key = 'rows', rows.tobytes()                              # a move and its turned normals name the same rows
+        if key not in self.seen:
+            self.seen[key] = self.view(key[1])
+        self.accessors.append({'componentType': 5126, 'count': len(a), 'type': 'VEC3', 'min': low.tolist(), 'max': np.maximum(a.max(0), 0).tolist(),
+                               'sparse': {'count': len(rows), 'indices': {'bufferView': self.seen[key], 'componentType': CODE[np.dtype(kind)]},
+                                          'values': {'bufferView': self.view(a[rows].tobytes())}}})
+        return len(self.accessors) - 1
+
     def save(self, path, j):
         at = {k: self.view(bytes(v)) for k, v in self.pools.items()}
         for a in self.accessors:
+            if 'bufferView' not in a:                             # sparse
+                continue
             a['bufferView'] = at.get(a['bufferView'], a['bufferView'])
         self.bin += b'\0' * (-len(self.bin) % 4)
         j = {**j, 'accessors': self.accessors, 'bufferViews': self.views, 'buffers': [{'byteLength': len(self.bin)}]}

@@ -19,7 +19,7 @@ CENTRES = np.array([1.03, 1.20, 1.36, 1.52])                      # the height a
 LOW, STEP, HIGH = .88, .025, 1.60                                 # heights of the rings
 RINGS = np.arange(LOW, HIGH + 1e-6, STEP)
 SECTORS = 36
-NOT_TORSO = ('Hood', 'Hair', 'Eyes', 'Brows', 'Lashes', 'Mantle', 'Pendant', 'Cape', 'Mask', 'Headband')
+NOT_TORSO = ('Hood', 'Hair', 'Eyes', 'Brows', 'Lashes', 'Mouth', 'Mantle', 'Pendant', 'Cape', 'Mask', 'Headband')
 
 
 def meshes(path):

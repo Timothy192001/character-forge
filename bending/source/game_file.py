@@ -40,6 +40,9 @@ def join(fighter, packs, out, names=None):
         for p in m['primitives']:
             p['attributes'] = {k: copy_accessor(g, w, i, VERTICES) for k, i in p['attributes'].items()}
             p['indices'] = copy_accessor(g, w, p['indices'], INDICES)
+            if 'targets' in p:                                    # the expressions of the face
+                moved = [{k: g.array(i) for k, i in t.items()} for t in p['targets']]
+                p['targets'] = [{k: w.sparse(a, np.flatnonzero(np.any([b.any(1) for b in t.values()], 0))) for k, a in t.items()} for t in moved]
     for s in j['skins']:
         s['inverseBindMatrices'] = copy_accessor(g, w, s['inverseBindMatrices'])
     for image in j.get('images', []):

@@ -277,19 +277,20 @@ def layout(n=1024, sheet='trim'):
     return out
 
 
-def trims(look, n=1024):
-    """The trim sheet: 'collar', 'edge' and 'hem' of cloth with embroidery, 'belt' and 'strap' of stitched leather."""
+def trims(look, n=2048, size=1536, gloss=1024):
+    """The trim sheet: 'collar', 'edge' and 'hem' of cloth with embroidery, 'belt' and 'strap' of stitched leather. Drawn at n pixels, twice
+    the rows of `layout`, and kept at `size`: single threads and stitches need that to stay sharp from near."""
     t = look['trim']
     cloth, thread = linear(t['cloth']), linear(t['thread'])
     hide, seam = linear(look['leather']), linear(t.get('stitch', '#a8946f'))
     shiny = float(t.get('metallic', 0))
-    weave, leather_ = scan(t.get('tile', 'twill')), scan('leather')
+    weave, leather_ = ([np.repeat(np.repeat(a, n // 1024, 0), n // 1024, 1) for a in scan(k)] for k in (t.get('tile', 'twill'), 'leather'))
     colour, height, slopes = np.zeros((n, n, 3)), np.zeros((n, n)), np.zeros((n, n, 2))
     rough, metallic = np.full((n, n), .9), np.zeros((n, n))
     px = n / LENGTH
-    rows = layout(n)
+    rows = {k: (a * n // 1024, b * n // 1024) for k, (a, b) in layout().items()}
     for k, (a, b) in rows.items():
-        lo, hi = max(a - 14, 0), min(b + 14, n)
+        lo, hi = max(a - 14 * n // 1024, 0), min(b + 14 * n // 1024, n)
         x, y = np.meshgrid((np.arange(n) + .5) / px, (np.arange(lo, hi) - a + .5) / px)
         w, s = STRIPS[k], slice(lo, hi)
         edge = np.minimum(y, w - y)
@@ -304,7 +305,10 @@ def trims(look, n=1024):
             crease = np.exp(-((edge - .0085) / .0006) ** 2) * .5
             height[s] = 1.8 * np.clip(edge / .003, 0, 1) - groove - crease + sew * 2.4
             mask = np.clip(sew * 2.2, 0, 1)[..., None]
-            colour[s] = colour[s] * (1 - mask) + seam * (.75 + .25 * c[s]) * mask
+            # the needle holes and the groove hold dirt; the thread has two strands
+            hole = np.exp(-((edge - .0052) / .0010) ** 2) * (1 - mask[..., 0])
+            strand = 1 - .28 * np.exp(-((np.abs(edge - .0052) - .00012 * np.sin(2 * np.pi * x / .0016)) / .00014) ** 2)
+            colour[s] = colour[s] * (1 - .50 * hole - .30 * crease)[..., None] * (1 - mask) + seam * (.75 + .25 * c[s]) * strand[..., None] * mask
             rough[s] = rough[s] * (1 - mask[..., 0]) + .85 * mask[..., 0]
             continue
         c, g, r = weave
@@ -320,14 +324,17 @@ def trims(look, n=1024):
         height[s] = -.8 * np.exp(-((edge - .0032) / .0012) ** 2) + sew * 1.3 + inside * (1.1 + 1.5 * dome + .42 * satin)
         mask = np.maximum(inside, np.clip(sew * 1.8, 0, 1) * .85)[..., None]
         colour[s] = colour[s] * (1 - mask) + thread * (.88 + .16 * satin * inside)[..., None] * mask
-        colour[s] *= (1 - .45 * np.exp(-(np.maximum(d, 0) / .0007) ** 2) * (1 - inside))[..., None]
+        colour[s] *= (1 - .60 * np.exp(-(np.maximum(d, 0) / .0006) ** 2) * (1 - inside))[..., None]
+        colour[s] *= (1 - .34 * np.exp(-((edge - .0032) / .0009) ** 2) * (1 - mask[..., 0]) - .25 * np.clip(1 - edge / .0009, 0, 1))[..., None]
         slopes[s] *= (1 - inside)[..., None]
         rough[s] = rough[s] * (1 - inside) + (.50 if shiny else .62) * inside
         metallic[s] = inside * shiny
     orm = np.stack([np.ones((n, n)), rough, metallic], -1)
     top = max(1., float(np.percentile(colour, 99.7)) / .92)
-    return Material(base=(*[min(top / SHADE, 1.)] * 3, 1.), color=image(srgb(colour / max(top, SHADE))),
-                    normal=relief_picture(height, .55, slopes), orm=image(orm), metallic=1., double=True, extensions=SOFT)
+    small = lambda picture, size: picture.resize((size, size), Image.Resampling.LANCZOS)
+    return Material(base=(*[min(top / SHADE, 1.)] * 3, 1.), color=small(image(srgb(colour / max(top, SHADE))), size),
+                    normal=small(relief_picture(height, .62 * n / 1024, slopes), size), orm=small(image(orm), gloss), metallic=1., double=True,
+                    extensions=SOFT)
 
 
 # ------------------------------------------------------------------------------------------------ armour
@@ -465,7 +472,8 @@ def table(look):
     if look.get('panels'):                                        # vertex colours only darken: the material takes the lightest of its colours
         coat_colour, under_colour, wrap_colour = (lightest(look, k) for k in ('coat', 'under', 'wrap'))
     m = {'coat': fabric(coat, coat_colour, look.get('sheen', .35)), 'under': fabric(under, under_colour, .22),
-         'leather': leather(look['leather']), 'trim': trims(look), 'wrap': fabric(wrap, wrap_colour, .2),
+         'leather': leather(look['leather']), 'trim': trims(look, size=1024, gloss=768) if 'armour' in look or isinstance(look.get('guard'), list) else trims(look),
+         'wrap': fabric(wrap, wrap_colour, .2),
          'metal': metal(look['metal'])}
     if 'armour' in look:
         m['armour'] = armour(look)
