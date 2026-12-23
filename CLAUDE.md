@@ -143,13 +143,15 @@ design choices. Read `README.md` for the user-facing picture.
 
 ## Bending library (2026-12-22)
 
-- `bending/` is self-contained: 5 fighters (`fighters/*.glb`), 100 clips + 13 extras (`packs/*.glb`), `animation-manifest.json`,
+- `bending/` is self-contained: 5 fighters (`fighters/*.glb`), 100 clips + 12 more for Fire + 13 extras (`packs/*.glb`), `animation-manifest.json`,
   `CLIPS.md`, loader `game/bending-library.ts`, viewer (`npm run bending`), sources, tests. Plain guide: `bending/README.md`.
 - **Rig:** the 65-bone UBC skeleton (`source/skeleton65.json`, `source/rig.py`: `BODY`) + 13 cloth bones (`DRAPE`: skirt, hem, sleeve, cuff, hood; `BONES` = both), files at size 1 (1.80 m), the `Armature` node scales each
   fighter. Files are glTF axes (+Y up, facing +Z); authoring is (own left, forward, up). Frame 1 = time 0.
 - **Moves:** `source/moves/*.py` write key poses with `source/motion/clip.py` (read `source/moves/GUIDE.md` first); `source/motion/solver.py`
   turns them into motion (balance over the feet, flight, planted feet, arm clearance). numpy only, no Blender.
   `python3 bending/source/clips.py show|check|build`. `source/catalog.py` has names, packs, the game's roles and effect words.
+- **More moves than the game's 100 roles:** `catalog.BESIDE` puts them in the pack of their element; the manifest lists them under `extra_clips` without a
+  role (Fire has 12, 2026-12-23). `moves/fire.py`: `fire()` = clip with leans and `life` .9, `leg()` aims a free leg in the world from turned, leaned hips.
 - **Life and cloth:** `source/motion/alive.py` adds wind-up, overshoot, breath and sway to every clip (`m.life`, `m.quiet`);
   `source/motion/drape.py` works out the swing of the cloth bones from the finished motion; `source/fighters/drape.py` hangs the garments
   on them when a fighter is built. The game's folder reader ignores unknown bones, so cloth only swings where the file's tracks are played.

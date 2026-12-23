@@ -1,4 +1,4 @@
-// The bending library in a three.js game: five fighters, one skeleton, 100 clips in six packs and a few extras.
+// The bending library in a three.js game: five fighters, one skeleton, 100 clips in six packs and some more beside them.
 //
 //   const lib = await BendingLibrary.load('bending/')            // the folder with animation-manifest.json, fighters/ and packs/
 //   const fighter = await lib.spawn('stone')                     // a fresh copy each time, all copies share their pictures

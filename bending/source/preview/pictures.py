@@ -1,7 +1,8 @@
-"""The two pictures in the guide, taken from the finished files.   python3 bending/source/preview/pictures.py [fighters|moves]
+"""The pictures in the guide, taken from the finished files.   python3 bending/source/preview/pictures.py [fighters|moves|fire]
 
   bending/pictures/fighters.jpg   the five fighters side by side
   bending/pictures/moves.jpg      a few moments out of the moves
+  bending/pictures/fire_moves.jpg the twelve newer fire moves, six moments of each
 
 Set FORGE_BENDING=<folder> to take them from another folder. Needs Node (npm install once), Playwright and Pillow.
 """
@@ -27,6 +28,11 @@ MOVES = (('stone', 'Earth_Splitstone', None, 'quarter', 0, 1.), ('earth', 'Earth
          ('fire', 'Fire_Jab_Left', None, 'quarter', 0, 1.), ('air', 'Air_Cyclone_Spin', None, 'quarter', 0, 1.), ('air', 'Air_Wind_Leap', 33, 'quarter', 0, 1.),
          ('air', 'Air_Gale_Push', None, 'quarter', 0, 1.), ('earth', 'Sprint_Loop', 8, 'quarter', 0, 1.))
 
+FIRE = {'Fire_Roundhouse_Kick': (6, 13, 15, 17, 20, 25), 'Fire_Spinning_Heel_Kick': (7, 15, 18, 20, 23, 34), 'Fire_Axe_Kick': (6, 14, 18, 23, 26, 30),
+        'Fire_Tornado_Kick': (5, 15, 21, 26, 29, 43), 'Fire_Low_Sweep_Kick': (6, 14, 17, 20, 24, 35), 'Fire_Wall': (7, 17, 23, 27, 33, 39),
+        'Fire_Whip_Lash': (9, 13, 16, 19, 28, 34), 'Fire_Shield_Disperse': (7, 10, 17, 26, 32, 37), 'Fire_Combustion_Blast': (10, 17, 25, 29, 31, 36),
+        'Fire_Lightning_Charged': (12, 23, 46, 58, 70, 86), 'Fire_Jet_Hover': (11, 16, 24, 38, 54, 82), 'Fire_Combo_Barrage': (9, 15, 22, 34, 51, 64)}
+
 
 def font(size):
     for f in ('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', '/System/Library/Fonts/Supplemental/Arial Bold.ttf'):
@@ -50,6 +56,21 @@ def shoot(fighter, clip, frame, view, cell, turn=0, zoom=1., quality=2, fit=()):
         return Image.open(out).convert('RGB').crop((0, BAR, cell[0] * quality, BAR + cell[1] * quality)).resize(cell, Image.LANCZOS), c['title']
 
 
+def strip(clip, frames, cell=(170, 200)):
+    """Moments of one move side by side, with its name."""
+    m = json.load(open(os.path.join(HOME, 'animation-manifest.json')))
+    c = {**m['clips'], **m['extra_clips']}[clip]
+    with tempfile.TemporaryDirectory() as tmp:
+        out = os.path.join(tmp, 'x.png')
+        r = subprocess.run(['node', os.path.join(HERE, 'shoot.mjs'), '--out', out, '--fighter', f'{HOME}/fighters/fire.glb', '--pack', os.path.join(HOME, c['file']), '--clip', clip,
+                            '--frames', ','.join(map(str, frames)), '--views', 'quarter', '--cell', f'{cell[0]}x{cell[1]}', '--columns', str(len(frames)), '--quality', '2',
+                            '--light', 'studio', '--plain', '--zoom', '.88'], capture_output=True, text=True)
+        if r.returncode:
+            sys.exit(f'{clip}: {r.stderr[-400:]}')
+        im = Image.open(out).convert('RGB')
+        return im.crop((0, BAR, im.width, BAR + cell[1] * 2)).resize((cell[0] * len(frames), cell[1]), Image.LANCZOS), c['title']
+
+
 def sheet(name, pictures, columns, words, quality=86):
     w, h = pictures[0].size
     rows = -(-len(pictures) // columns)
@@ -67,7 +88,7 @@ def sheet(name, pictures, columns, words, quality=86):
 
 
 def main():
-    only = sys.argv[1:] or ['fighters', 'moves']
+    only = sys.argv[1:] or ['fighters', 'moves', 'fire']
     with ThreadPoolExecutor(2) as pool:
         if 'fighters' in only:
             idle = {'stone': 'Idle_Stone', 'earth': 'Idle_Earth', 'water': 'Idle_Water', 'fire': 'Idle_Fire', 'air': 'Idle_Air'}
@@ -76,6 +97,9 @@ def main():
         if 'moves' in only:
             got = list(pool.map(lambda m: shoot(*m[:4], (300, 300), *m[4:], fit=('--fit',)), MOVES))
             sheet('moves.jpg', [g[0] for g in got], 5, [g[1] for g in got])
+        if 'fire' in only:
+            got = list(pool.map(lambda x: strip(*x), FIRE.items()))
+            sheet('fire_moves.jpg', [g[0] for g in got], 2, [g[1] for g in got])
 
 
 if __name__ == '__main__':

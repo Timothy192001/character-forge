@@ -1,4 +1,4 @@
-"""The 100 clips: which pack each one is in, which of the game's 100 roles it plays, and the effect words the game sets off by itself.
+"""The clips: which pack each one is in, which of the game's 100 roles it plays, and the effect words the game sets off by itself.
 
 What a clip does and what the game needs to know about it (effects, blows, windows, stamina) stands next to its motion in
 moves/<pack>.py. This list only says what has to exist, so that a missing or doubled clip is noticed.
@@ -43,12 +43,17 @@ LIBRARY = {
         'Air_Dive_Slam': 'air.slam', 'Air_Wind_Blade': 'air.blade', 'Air_Vacuum_Pull': 'air.vacuum', 'Air_Deflect_Vortex': 'air.deflect',
         'Air_Duel_Emote': 'air.emote'}),
 }
-PACKS = {p: (title, list(roles)) for p, (title, roles) in LIBRARY.items()}
+# More moves in the same packs. The game has no role for them: it plays them when its code asks for them by name.
+BESIDE = {
+    'fire': ['Fire_Roundhouse_Kick', 'Fire_Spinning_Heel_Kick', 'Fire_Axe_Kick', 'Fire_Tornado_Kick', 'Fire_Low_Sweep_Kick', 'Fire_Wall', 'Fire_Whip_Lash',
+             'Fire_Shield_Disperse', 'Fire_Combustion_Blast', 'Fire_Lightning_Charged', 'Fire_Jet_Hover', 'Fire_Combo_Barrage'],
+}
+PACKS = {p: (title, [*roles, *BESIDE.get(p, [])]) for p, (title, roles) in LIBRARY.items()}
 PACK_OF = {n: p for p, (_, names) in PACKS.items() for n in names}
 # A pack must not have the file name of a fighter: the game would take the two for the same thing.
 FILE_OF = {p: f"packs/{p}{'_bending' if p in ('fire', 'air') else ''}.glb" for p in (*PACKS, 'extras')}
 ROLE_OF = {n: r for _, roles in LIBRARY.values() for n, r in roles.items()}
-assert len(PACK_OF) == 100 == len(set(ROLE_OF.values())), 'the library has exactly 100 clips, each with a role of its own'
+assert len(ROLE_OF) == 100 == len(set(ROLE_OF.values())), 'the library has exactly 100 clips, each with a role of its own'
 
 # Thirteen more, in a pack of their own (packs/extras.glb): quick parries to go with the held guards, a rising water column, the whole Tidal Rush
 # in one clip, the pose before a match, the way out of the ice straight into a dash, a flying kick, a water spout, and three that only exist in
@@ -92,6 +97,21 @@ CUES = {
     'Fire_Lightning_Draw': [(8, 'small spark hands'), (24, 'spark hands'), (38, 'spark hands'), (51, 'big spark right hand')],
     'Fire_Finisher': [(9, 'flame left hand'), (15, 'flame right hand'), (34, 'big flame right foot'), (43, 'dust'), (52, 'flame left hand'),
                       (70, 'big flame hands'), (76, 'big flame hands'), (70, 'shake')],
+    'Fire_Roundhouse_Kick': [(12, 'small dust'), (15, 'swish'), (15, 'flame right foot'), (17, 'big flame right foot'), (20, 'small flame right foot')],
+    'Fire_Spinning_Heel_Kick': [(12, 'small dust'), (17, 'swish'), (18, 'flame right foot'), (20, 'big flame right foot'), (23, 'flame right foot'), (33, 'dust')],
+    'Fire_Axe_Kick': [(16, 'flame right foot'), (22, 'swish'), (23, 'big flame right foot'), (26, 'big dust'), (26, 'crack ground'), (26, 'small shake')],
+    'Fire_Tornado_Kick': [(19, 'dust'), (25, 'swish'), (26, 'flame right foot'), (29, 'big flame right foot'), (32, 'flame right foot'), (37, 'dust')],
+    'Fire_Low_Sweep_Kick': [(12, 'dust'), (14, 'flame right foot'), (18, 'big flame right foot'), (22, 'flame right foot'), (18, 'swish')],
+    'Fire_Wall': [(12, 'small flame hands'), (20, 'dust'), (23, 'big flame hands'), (23, 'small shake'), (38, 'big flame hands')],
+    'Fire_Whip_Lash': [(9, 'small flame right hand'), (17, 'swish'), (19, 'big flame right hand'), (32, 'swish'), (33, 'big flame right hand')],
+    'Fire_Shield_Disperse': [(7, 'flame hands'), (17, 'flame hands'), (26, 'flame hands'), (35, 'big flame hands'), (35, 'dust')],
+    'Fire_Combustion_Blast': [(14, 'small flame hands'), (29, 'shake'), (29, 'dust')],
+    'Fire_Lightning_Charged': [(10, 'small spark hands'), (24, 'spark hands'), (38, 'spark hands'), (46, 'big spark hands'), (53, 'spark hands'), (60, 'spark right hand'),
+                               (70, 'big spark right hand'), (70, 'dust'), (75, 'big spark right hand')],
+    'Fire_Jet_Hover': [(13, 'big flame hands'), (13, 'dust'), (24, 'flame hands'), (34, 'flame hands'), (44, 'flame hands'), (54, 'flame hands'), (64, 'small flame hands'),
+                       (77, 'small dust')],
+    'Fire_Combo_Barrage': [(9, 'flame left hand'), (15, 'flame right hand'), (22, 'flame left hand'), (34, 'big flame right foot'), (41, 'small dust'), (50, 'flame right hand'),
+                           (63, 'big flame hands'), (63, 'small shake')],
     'Air_Gale_Push': [(9, 'small gust hands'), (26, 'big gust hands'), (26, 'dust')],
     'Air_Cyclone_Spin': [(18, 'gust hands'), (34, 'big gust hands'), (34, 'leaves'), (34, 'dust')],
     'Air_Scooter': [(1, 'gust feet'), (25, 'gust feet')], 'Air_Wind_Leap': [(14, 'big gust feet'), (14, 'dust'), (40, 'small dust')],
