@@ -247,7 +247,7 @@ def sweep(m, o):
     """The wave, o frames into the clip. From WOUND the rear arm falls through a great circle behind him, the front leg reaches out, and hips,
     chest and two wide arms carry the water low past the right side and out in front of him. They press once more as it breaks (o + 22 to o + 28),
     run out to the left, and the last of the swing brings him home."""
-    m.step('L', o + 1.6, o + 9, (.16, .66, 0), lift=.20, heel=-8).pivot('R', o + 7, o + 15, -10)
+    m.step('L', o + 1.6, o + 9, (.16, .62, 0), lift=.20, heel=-8).pivot('R', o + 7, o + 15, -10)
     m.step('L', o + 30, o + 39, m.home('L'), lift=.055, heel=16).pivot('R', o + 30, o + 40, -34)
     m.k(o + 5, weight=.0, sink=.15, chest=(-82, 2, -13), handL=(.08, .47, .16), handR=(-.66, .0, .06), heelR=8, heelL=8, elbowL=52, elbowR=52,
         poseL=((-.25, .95, .15), (-.35, .15, -.92)), poseR=((.90, .30, -.10), (-.10, .80, .55)))
