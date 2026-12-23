@@ -24,6 +24,30 @@ class Air(Clip):
         self.spot, self.whips = (f0, f1, 360 * turns), whips
         return self
 
+    def head_whips(self, turns, *spans):
+        """The head for a turn that is drawn with keys and not with `spiral`: turns < 0 goes round to the right. It lets go in each span."""
+        self.spot, self.whips = (spans[0][0], spans[-1][1], 360 * turns), spans
+        return self
+
+    def aimed(self, f, part, way):
+        """A direction of the world (lat, fwd, up) the way the pelvis or the chest sees it on frame f, with all turns in it."""
+        c = self.sample(f)
+        self._fine = None                                         # more keys may follow
+        return turn(back(ypr(c['tumble']) @ ypr(c[part])), unit(way) * STAGE) * STAGE
+
+    def kick(self, f, side, way, long=.91, **more):
+        """The leg points along `way`, a direction of the world, on frame f; long: from the hip to the ankle (.92 = straight). Call it when the
+        keys of the hips are all there."""
+        v = self.aimed(f, 'pelvis', way) * long
+        return self.k(f, **{'leg' + side: (v[0] * (1 if side == 'L' else -1), v[1], v[2])}, **{k + side: x for k, x in more.items()})
+
+    def reach(self, f, side, way, palm, out=1., **more):
+        """A long arm along `way` with the palm facing `palm`, both directions of the world, on frame f. Call it when the keys of the chest
+        are all there."""
+        sg = np.array([1 if side == 'L' else -1, 1, 1])
+        palm = palm if isinstance(palm, str) else tuple(self.aimed(f, 'chest', palm) * sg)
+        return self.k(f, **arm(side, self.aimed(f, 'chest', way) * sg, palm, out), **{k + side: x for k, x in more.items()})
+
     def sample(self, f):
         c = super().sample(f)
         if self.whips:
@@ -45,11 +69,11 @@ def seen(chest, side, place=None, point=None, palm=None):
 
 def arm(side, way, palm, out=1.):
     """A long arm: from the shoulder along `way` (outward, fwd, up in the chest's axes), the hand carries the line on and the palm faces
-    `palm` (or palm names a whole hand pose). out: 1 = just straight; an arm that is raised high needs a little more, because the shoulder
+    `palm` (or palm is a whole hand pose: its name, or both directions). out: 1 = just straight; an arm that is raised high needs a little more, because the shoulder
     goes up with it."""
     way, sg = unit(way), 1 if side == 'L' else -1
     return {'hand' + side: (sg * (.23 + .57 * out * way[0]), .57 * out * way[1], .57 * out * way[2]),
-            'pose' + side: palm if isinstance(palm, str) else (tuple(way), palm)}
+            'pose' + side: palm if isinstance(palm, str) or np.ndim(palm) == 2 else (tuple(way), palm)}
 
 
 def gale_push():
@@ -305,5 +329,364 @@ def duel_emote():
     return m.event(34, 'salute').event(72, 'flourish').cancel(1, 96).cost(0, 0)
 
 
+# ------------------------------------------------------------------------------------------------------------------------- kicks
+def crescent_kick():
+    """Coils to the left over a turned-in front foot, spins round to the right, and the long rear leg opens like a gate: up from the left, over the
+    top and down on the right, with the arms swinging against it."""
+    m, T = Air('Air_Crescent_Kick', 54, 'Crescent wind kick'), .34
+    m.step('L', 4, 10, m.home('L', (0, T))[:2] + (-52,), lift=.05, heel=18).pivot('L', 11, 32, -352).pivot('L', 41, 47, -360)
+    m.free('R', 13, 37, (-.27, -.26 + T, -404), out=4, into=6).step('R', 43, 50, m.home('R', (0, T), -360), lift=.04)
+    m.spiral(8, 33, -1, whips=((12, 21),))
+    # the coil: everything goes left while the front foot turns in
+    m.k(3, weight=.35).k(6, weight=.15, sink=.09, pelvis=(-14, 4, 0), chest=(2, 6, 2), handL=(.46, .30, .04), handR=(-.06, .40, -.20), gripL='water', gripR='water')
+    m.k(11, weight=.9, sink=.19, pelvis=(12, 8, 2), chest=(42, 14, 4), **arm('L', (.8, -.1, -.25), (.1, .1, -1)), handR=(.10, .44, -.12),
+        poseR=((-.7, .7, .1), (-.1, .2, -1)), elbowR=55, elbowL=40)
+    # round: arms gathered, tall over the ball of the left foot
+    m.k(17, weight=1, sink=.10, heelL=14, pelvis=(-6, 2, 0), chest=(-26, 2, 0), handL=(.14, .40, .06), handR=(-.22, .34, -.06), elbowL=60, elbowR=50,
+        poseL=((-.6, .7, .3), (-.3, .2, -.9)), poseR='scoop')
+    # the gate
+    m.k(23, sink=.05, heelL=10, pelvis=(4, -8, -6), chest=(16, -14, -8)).k(28, sink=.06, heelL=8, pelvis=(4, -8, 4), chest=(12, -10, 6))
+    m.k(16, legR=(.10, .02, -.80), flexR=30)
+    m.kick(20.5, 'R', (.95, .30, -.35), .86, flex=38).kick(23.5, 'R', (.62, .85, .46), .91, flex=20).kick(26, 'R', (-.10, 1., .60), .91, flex=16)
+    m.kick(28.5, 'R', (-.80, .75, .22), .90, flex=30).kick(32, 'R', (-.75, -.10, -.72), .86, flex=34)
+    m.k(23.5, **arm('L', (.7, .6, .35), (0, .3, -1)), **arm('R', (.85, .45, .25), (0, .3, -1)))
+    m.k(29, **arm('L', (1, -.15, .2), (0, .2, -1)), **arm('R', (.35, .85, .35), (-.1, .4, -1)))
+    m.k(22, gripL='balance', gripR='balance')
+    # down into a low stance: the last of the turn runs out through the palms
+    m.k(37, weight=.72, sink=.20, heelL=0, pelvis=(-18, 8, 0), chest=(-34, 14, -2)).k(40, sink=.22)
+    m.reach(37, 'L', (.55, .85, .0), (-.2, .3, -1)).reach(37, 'R', (-.75, -.35, .30), (0, .2, -1))
+    m.k(43, weight=.5, sink=.15, chest=(-46, 8, -2), handL=(.36, .46, .02), handR=(-.42, .10, -.18), poseL='down', poseR='lift', gripL='water', gripR='water')
+    m.guard(54, travel=T)
+    m.event(11, 'gather').event(25, 'wind_kick', foot='r')
+    return m.hit(23, 29, 'foot_r', .5, reach=3.5, damage=16, push=2.5).cancel(40, 54).combo('Air_Back_Snap_Kick', 28, 48).cost(14, 1.4)
+
+
+def butterfly_kick():
+    """Swings low from one foot to the other, throws the chest level with the ground, and both legs fly round behind it in a wide fan, one after the
+    other; the first leg over is the first one down."""
+    m, T = Air('Air_Butterfly_Kick', 58, 'Butterfly kick'), .85
+    m.step('R', 3, 9, (-.20, .30, -20), lift=.05, heel=16).step('L', 9, 14.5, (.18, .44, 60), lift=.04, heel=12).pivot('L', 14.5, 17, 92)
+    m.free('R', 13, 34, (-.10, T + .06, 318), out=4, into=5).free('L', 17, 39, m.home('L', (0, T))[:2] + (370,), out=3, into=6)
+    m.pivot('R', 35, 44, 326).step('R', 46, 52, m.home('R', (0, T), 360), lift=.03).pivot('L', 44, 51, 360)
+    m.air(17, 34, gravity=.8)
+    # the whole body turns once round upright; when it lies level the same turn becomes the fan of the legs
+    for f, yaw, pitch in ((6, 0, 0), (10, 0, 2), (14, 38, 10), (17, 84, 30), (21, 150, 62), (25, 216, 70), (29, 274, 56), (32, 314, 30), (35, 340, 8), (40, 357, 0), (46, 360, 0)):
+        m.k(f, tumble=(yaw, pitch, 0))
+    # low swing to the right, then under and through to the left
+    m.k(5, weight=.7, sink=.12, pelvis=(-34, 8, 0), chest=(-58, 14, -4), **arm('R', (.8, -.2, -.1), (0, .1, -1)), handL=(.08, .46, -.10), elbowL=50, poseL=((-.7, .7, .1), (0, .1, -1)),
+        gripL='balance', gripR='balance')
+    m.k(10, weight=.2, sink=.30, pelvis=(-22, 26, 0), chest=(-52, 40, -10), look=(0, 3, .9), **arm('R', (.75, -.3, .2), (0, .1, -1)), **arm('L', (-.1, .8, -.55), (0, .1, -1), .95))
+    m.k(14, weight=1, sink=.27, pelvis=(-4, 24, 0), chest=(-6, 38, 6), **arm('L', (.9, .3, .0), (0, .2, -1)), **arm('R', (.3, .7, -.6), (-.2, .1, -1), .95))
+    m.k(17, sink=.02, heelL=50, pelvis=(-4, 14, 0), chest=(24, 8, 10), **arm('L', (1, -.1, .3), (0, .2, -1)), **arm('R', (.7, .7, -.1), (0, .2, -1)), look=(0, 5, 1.4))
+    m.k(13, legR=(.06, -.16, -.80), flexR=34).k(16, legR=(.22, -.46, -.64), flexR=44).k(18.5, legR=(.30, -.68, -.48), flexR=46, legL=(.03, -.04, -.90), flexL=48)
+    # the fan: the right leg high, the left one follows and passes it
+    m.k(22, pelvis=(0, -8, 0), chest=(14, -26, 4), legR=(.44, -.60, -.50), flexR=46, legL=(.22, -.22, -.82), flexL=48, **arm('L', (1, .1, .15), (0, .2, -1)), **arm('R', (1, .15, .1), (0, .2, -1)))
+    m.k(26, chest=(8, -28, 0), legR=(.42, -.22, -.76), legL=(.42, -.66, -.44), flexR=36, flexL=48, **arm('L', (.95, -.2, .1), (0, .2, -1)), **arm('R', (.9, .5, .1), (0, .3, -1)))
+    m.k(30, pelvis=(0, -2, 0), chest=(6, -8, 0), legR=(.20, .16, -.80), legL=(.46, -.62, -.44), flexR=14)
+    m.k(34, sink=.08, weight=0, heelR=16, pelvis=(-6, 12, 0), chest=(2, 20, 0), legR=(.08, .10, -.84), legL=(.36, -.44, -.62), flexL=30, look=(0, 4 + T, 1.4),
+        **arm('L', (.9, .3, .35), (0, .3, -1)), **arm('R', (.85, .4, -.1), (0, .3, -1)))
+    # it sinks over the first foot, and the second one sweeps in and sets down softly
+    m.k(39, sink=.30, heelR=0, weight=.2, pelvis=(-14, 16, 0), chest=(-10, 28, 0), **arm('L', (.8, .55, -.2), (0, .2, -1)), **arm('R', (.95, -.1, .15), (0, .3, -1)))
+    m.k(43, sink=.29, weight=.5).k(48, sink=.12, chest=(-24, 10, 0), handL=(.42, .40, -.16), handR=(-.36, .28, -.22), poseL='press', poseR='press', gripL='water', gripR='water')
+    m.guard(58, travel=T).k(58, tumble=(360, 0, 0))
+    m.event(17, 'leap', foot='l').event(24, 'wind_kick', foot='r').event(28, 'wind_kick', foot='l').event(34, 'land', foot='r')
+    m.hit(21, 25, 'foot_r', .5, reach=2., damage=14, push=1.5).hit(26, 30, 'foot_l', .5, reach=2., damage=14, push=3.)
+    return m.window('immune', 17, 26).cancel(46, 58).cost(22, 2.8)
+
+
+def tornado_sweep_kick():
+    """Drops onto one bent leg and sweeps the other right round just above the floor, a hand on the ground as the pole of the turn; the circle does not
+    stop there but winds upwards, legs together and arms overhead, and lifts the wind with it."""
+    m, T = Air('Air_Tornado_Sweep_Kick', 62, 'Tornado sweep kick'), .0
+    m.pivot('L', 9, 31, 400).step('R', 4, 9, (-.44, -.36, -30), lift=.04, heel=14)
+    m.step('R', 11, 29, m.home('R', (0, T))[:2] + (436,), lift=.02, heel=0, around=378, tuck=.84)
+    m.spiral(9, 47, 2, whips=((13, 23), (31, 40)))
+    m.pivot('R', 29, 47, 686).free('L', 31, 48, m.home('L', (0, T), 720), out=4, into=6)
+    m.k(31, legL=(.05, .05, -.80), flexL=25).k(36, legL=(.10, .26, -.52), kneeL=34, flexL=40).k(42, legL=(.10, .24, -.54), kneeL=30).k(47, legL=(.05, .12, -.84), kneeL=8, flexL=20)
+    m.k(1, aim=(0, -.05, 0)).k(9, aim=(.06, .02, 200)).k(14, aim=(.16, .12, 700)).k(24, aim=(.17, .13, 700)).k(32, aim=(.06, .04, 200)).k(38, aim=(0, 0, 0))
+    # against the turn first: high to the right
+    m.k(6, weight=.35, sink=.10, pelvis=(-36, 6, 0), chest=(-70, 8, -6), **arm('R', (.75, -.2, .35), (0, .2, -1)), handL=(.02, .46, .02), elbowL=60,
+        poseL=((-.8, .6, .1), (0, .2, -1)), gripL='water', gripR='water')
+    # down: the left palm finds the floor, the long leg is already on its way
+    m.k(12, weight=1, sink=.55, heelL=22, pelvis=(-6, 26, 6), chest=(26, 50, 14), look=(0, 3, .5), **arm('R', (.9, -.2, .3), (0, .1, -1)))
+    m.k(20, sink=.52, heelL=24, pelvis=(-2, 12, 8), chest=(24, 40, 18), **arm('L', (.9, .3, -.15), (0, .1, -1)), **arm('R', (.85, .1, .5), (0, .2, -1)))
+    m.k(26, sink=.34, heelL=20, pelvis=(0, 16, 4), chest=(26, 28, 8), look=(0, 4, 1.2), **arm('L', (.9, .1, .1), (0, .1, -1)), **arm('R', (.8, .5, .1), (0, .2, -1)))
+    # the wind goes up: hips, chest, arms screw out of the ground
+    m.k(31, sink=.13, weight=.35, heelL=8, heelR=10, pelvis=(8, 4, 0), chest=(20, 4, 0), **arm('L', (.45, .4, .7), (-.4, .6, -.4)), **arm('R', (.3, .8, .2), (-.4, .2, .8)))
+    m.k(39, sink=.0, weight=.0, heelR=34, pelvis=(0, -3, 0), chest=(16, -12, 2), look=(0, 4, 2.3), **arm('L', (.0, .05, 1), (-.8, .5, 0), 1.18), **arm('R', (-.02, .2, 1), (-.8, .5, 0), 1.15), nod=-3)
+    m.k(44, sink=.01, heelR=26, chest=(12, -10, 0), **arm('L', (.45, .1, .85), (.4, .5, -.6), 1.12), **arm('R', (.5, .1, .85), (.4, .5, -.6), 1.12), gripL='burst', gripR='burst')
+    m.k(48, weight=.2).k(52, sink=.12, weight=.55, heelR=0, look=(0, 4, 1.62), nod=1, pelvis=(-12, 5, 0), chest=(-10, 10, 0), **arm('L', (.9, .4, .0), (0, .2, -1)), **arm('R', (.9, .3, -.1), (0, .2, -1)), gripL='water', gripR='water')
+    m.guard(62, travel=T)
+    m.event(13, 'plant', foot='l').event(16, 'wind_kick', foot='r').event(34, 'updraft').event(40, 'tornado', at=(0, .2, 1.))
+    m.hit(14, 27, 'foot_r', .45, reach=2.6, damage=14, push=1.).hit(36, 42, (0, .3, 1.), 1.5, damage=8, push=2.)
+    return m.cancel(49, 62).cost(20, 2.6)
+
+
+def flying_double_kick():
+    """Runs up two steps and jumps; the left foot snaps out first, the legs change over in the air and the right one flies through higher and longer.
+    The feet come down one after the other, without a sound."""
+    m, T = Air('Air_Flying_Double_Kick', 58, 'Flying double kick'), 1.6
+    m.step('L', 2, 8, (.12, .40, 0), lift=.05, heel=-8).step('R', 6, 13.5, (-.09, .62, -8), lift=.07, heel=-8)
+    m.k(1, aim=(0, -.05, 0)).k(8, aim=(.02, .30, 300)).k(13, aim=(-.03, .52, 500)).k(16, aim=(-.04, .68, 300)).k(20, aim=(0, .8, 0))
+    m.free('L', 12, 37, (.15, T + .10, 2), out=4, into=5).free('R', 16, 41, (-.16, T - .22, -26), out=3, into=6)
+    m.air(16, 37, gravity=.72)
+    m.k(4, weight=.3, sink=.11, pelvis=(-18, 10, 0), chest=(-30, 18, 0), **arm('L', (.3, .5, -.6), (-.5, 0, -.8), .85), **arm('R', (.45, .0, -.85), (-.8, 0, -.4), .9), gripL='water', gripR='water')
+    # deep into the right leg, arms far back, then everything goes up at once
+    m.k(10, weight=.6, sink=.17, pelvis=(-10, 16, 0), chest=(-2, 26, 0), **arm('L', (.35, -.6, -.6), (-.6, 0, -.7)), **arm('R', (.35, -.7, -.6), (-.6, 0, -.7)), elbowL=80, elbowR=80)
+    m.k(13, weight=0, sink=.23, pelvis=(-6, 14, 0), chest=(2, 24, 0), **arm('L', (.2, .45, -.85), (-1, 0, -.1), .92), **arm('R', (.25, .3, -.9), (-1, 0, -.1), .92), elbowL=60, elbowR=60)
+    m.k(16, sink=-.05, heelR=54, pelvis=(-14, -4, 0), chest=(4, -4, 0), **arm('L', (.35, .85, .35), (-.2, .3, -1)), **arm('R', (.35, .8, .30), (-.2, .3, -1)), elbowL=50, elbowR=50)
+    m.k(21, pelvis=(-20, -16, 0), chest=(8, -2, 0), **arm('L', (.95, .25, .15), (0, .3, -1)), **arm('R', (.55, .7, .30), (-.1, .3, -1)), gripL='balance', gripR='balance')
+    m.k(27, pelvis=(20, -20, 0), chest=(-10, 6, 0), **arm('R', (.95, -.1, .15), (0, .3, -1)), **arm('L', (.35, .9, .1), (-.1, .3, -1)))
+    m.k(33, pelvis=(4, 2, 0), chest=(-6, 12, 0), **arm('R', (.9, .2, .45), (0, .3, -1)), **arm('L', (.85, .4, .45), (0, .3, -1)))
+    # left: knee, foot, back again
+    m.k(14, legL=(.02, .22, -.68), flexL=10).k(16.5, legL=(.02, .46, -.26), flexL=6)
+    m.kick(20.5, 'L', (0, 1, .14), .91, flex=36).k(23.5, legL=(.03, .46, -.40), flexL=20)
+    # right: trails, passes it, goes all the way through
+    m.k(18.5, legR=(.03, -.16, -.86), flexR=45).k(21.5, legR=(.04, -.02, -.60), flexR=30).k(24, legR=(.03, .52, -.22), flexR=8)
+    m.kick(27, 'R', (.04, 1, .58), .915, flex=40).kick(29, 'R', (.02, 1, .44), .90, flex=36).k(32, legR=(.04, .56, -.42), flexR=20)
+    m.k(28, legL=(.04, -.08, -.60), flexL=30).k(33, legL=(.03, .14, -.82), flexL=12).k(36, legR=(.05, .10, -.68), flexR=14)
+    # one foot, the other, and the knees drink up the rest
+    m.k(37, sink=.05, heelL=18, weight=1, pelvis=(-8, 8, 0), chest=(-10, 16, 0)).k(41, heelL=0, sink=.26).k(44, weight=.6, sink=.33, pelvis=(-16, 14, 0), chest=(-20, 30, 0), look=(0, 4 + T, 1.4),
+        **arm('L', (.75, .6, -.35), (0, .1, -1)), **arm('R', (.8, .1, -.35), (0, .1, -1)), gripL='water', gripR='water')
+    m.step('R', 47, 53, m.home('R', (0, T)), lift=.03).step('L', 50, 55, m.home('L', (0, T)), lift=.02)
+    m.k(51, sink=.12, weight=.55, chest=(-24, 10, 0), handL=(.44, .36, -.24), handR=(-.32, .30, -.28), poseL='press', poseR='press')
+    m.guard(58, travel=T)
+    m.event(16, 'leap', foot='r').event(20, 'wind_kick', foot='l').event(27, 'wind_kick', foot='r').event(37, 'land', foot='l')
+    m.hit(19, 22, 'foot_l', .4, reach=2., damage=12, push=.8).hit(26, 29, 'foot_r', .45, reach=4., damage=18, push=4.)
+    return m.window('immune', 16, 24).cancel(46, 58).cost(20, 2.4)
+
+
+def back_snap_kick():
+    """Lets a blow pass by slipping back and away, shows the back for a moment, looks over the shoulder, and the right heel snaps straight out from under
+    the coat; the leg folds again before the body turns home."""
+    m, T = Air('Air_Back_Snap_Kick', 50, 'Spinning back kick'), .10
+    m.step('L', 2, 8, (.10, -.02, -70), lift=.05, heel=16).pivot('L', 9, 17, -168).pivot('L', 24, 38, -352).pivot('L', 40, 45, -360)
+    m.step('L', 38.5, 45, m.home('L', (0, T), -360), lift=.03)
+    m.free('R', 11, 34, (-.24, -.24 + T, -398), out=4, into=6).step('R', 40, 47, m.home('R', (0, T), -360), lift=.03)
+    m.head_whips(-1, (10, 17))
+    m.k(1, tip_pelvis=(0, 0), tip_chest=(0, 0))
+    # the slip: hips back, chest away to the right, one palm still brushes the blow aside
+    m.k(4.5, weight=.3, sink=.10, pelvis=(-26, 0, 0), chest=(-22, -8, -4), handL=(.30, .50, -.06), handR=(-.22, .30, -.16), elbowL=36, poseL='push', gripL='water', gripR='water')
+    m.k(9, weight=.65, sink=.20, pelvis=(-70, 4, 0), chest=(-84, 2, -8), handL=(.10, .46, .06), handR=(-.36, .16, -.22), elbowL=60, elbowR=40, poseL=((-.8, .6, .2), (-.2, .3, -.9)))
+    # back to the enemy, leg folded under
+    m.k(14, weight=1, sink=.13, pelvis=(-150, 14, 0), chest=(-182, 18, 0), handL=(.22, .34, -.06), handR=(-.24, .26, -.22), elbowR=20)
+    m.k(18.5, sink=.09, heelL=8, pelvis=(-196, 14, 0), chest=(-222, 14, 0), tip_pelvis=(0, -36), tip_chest=(0, -44))
+    m.k(21.5, pelvis=(-202, 14, 0), chest=(-226, 14, 0), tip_pelvis=(0, -36), tip_chest=(0, -46))
+    m.k(14, legR=(.04, .22, -.52), flexR=-5, kneeR=2)
+    m.kick(18.6, 'R', (-.04, 1, .24), .915, flex=-14).kick(20.2, 'R', (-.04, 1, .25), .905, flex=-14)
+    m.k(25, sink=.12, pelvis=(-238, 8, 0), chest=(-262, 10, 0), tip_pelvis=(0, -10), tip_chest=(0, -14), legR=(.14, .10, -.52), flexR=12)
+    m.k(18.6, **arm('L', (.45, .85, .15), (-.1, .3, -1)), **arm('R', (.55, -.25, -.75), (0, .1, -1), .92)).k(18, gripL='balance', gripR='balance')
+    # round and home: the free leg draws a low half circle, the palms follow it
+    m.k(30, sink=.14, pelvis=(-320, 6, 0), chest=(-336, 8, 0), tip_pelvis=(0, 0), tip_chest=(0, 0), legR=(.34, .02, -.76), flexR=30)
+    m.reach(29, 'L', (.75, .55, .1), (0, .3, -1)).reach(29, 'R', (-.9, .2, .1), (0, .3, -1))
+    m.k(36, weight=.75, sink=.21, heelL=0, pelvis=(-394, 6, 0), chest=(-418, 9, -3), handL=(.18, .52, .02), handR=(-.46, .08, -.10), poseL='push', poseR='balance', gripL='water', gripR='water')
+    m.k(42, weight=.5, sink=.11, chest=(-404, 8, 0), handL=(.34, .44, -.06), handR=(-.34, .24, -.24), poseL='down', poseR='lift')
+    m.guard(50, travel=T, pelvis=(-380, 1.5, 0), chest=(-387, 6.4, 0))
+    m.event(5, 'slip', hand='l').event(19, 'wind_kick', foot='r')
+    return m.window('immune', 4, 13).hit(18, 21, 'foot_r', .4, reach=5., damage=18, push=4.).cancel(34, 50).combo('Air_Tornado_Sweep_Kick', 24, 44).cost(12, 1.6)
+
+
+# ------------------------------------------------------------------------------------------------------------------------- wind
+def blade_volley():
+    """Three cuts out of one stream: the rear hand sweeps across, the turn it leaves behind throws the front hand back the other way, and both
+    cross low and tear apart on a long step."""
+    m, T = Air('Air_Blade_Volley', 62, 'Wind blade volley'), .62
+    m.step('R', 5, 12, (-.16, .02, -24), lift=.05, heel=16).step('L', 14, 21, (.20, .15 + .40, 8), lift=.06, heel=18)
+    m.step('L', 27, 34, (.18, .15 + T, 4), lift=.07, heel=20).step('R', 45, 53, m.home('R', (0, T)), lift=.05).pivot('L', 46, 52, 0)
+    # wind up over the rear hip
+    m.k(5, weight=.6, sink=.09, pelvis=(-40, 4, -2), chest=(-66, 4, -5), **arm('R', (.85, -.3, .35), (0, .3, -1)), handL=(.12, .46, .0), elbowL=50, poseL='down', gripL='spear', gripR='spear')
+    # first: right hand, from the outside across
+    m.k(11, weight=.7, sink=.17, pelvis=(4, 8, 0), chest=(8, 10, 3), **arm('R', (.35, .95, .08), (-.4, .1, -.9)), handL=(.36, .22, -.24), poseL='press')
+    m.k(14.5, weight=.55, sink=.18, pelvis=(20, 8, 2), chest=(46, 10, 5), **arm('R', (-.55, .8, -.2), (-.4, -.2, -.9), .95), handL=(.42, .10, -.12), elbowL=60)
+    # second: the left one comes back over it
+    m.k(17, weight=0, chest=(40, 6, 4), **arm('L', (.8, .1, .45), (0, .3, -1)))
+    m.k(21, weight=.75, sink=.21, pelvis=(-10, 9, 0), chest=(-12, 12, -3), **arm('L', (.30, .95, .08), (-.4, .1, -.9)), handR=(-.32, .20, -.26), poseR='press', heelR=26)
+    m.k(24.5, weight=.6, pelvis=(-28, 8, -3), chest=(-52, 10, -7), **arm('L', (-.45, .85, -.25), (-.4, -.2, -.9), .95), handR=(-.40, .06, -.20), elbowR=60)
+    # third: both gather under the ribs ...
+    m.k(29, weight=.1, sink=.24, pelvis=(-34, 12, 0), chest=(-44, 24, -3), handL=(.02, .40, -.26), handR=(.0, .33, -.16), elbowL=64, elbowR=60, heelR=0,
+        poseL=((-.75, .6, .1), (-.2, .1, 1)), poseR=((-.75, .6, .1), (-.2, .1, -1)))
+    # ... and fly apart
+    m.k(34.5, weight=.85, sink=.27, pelvis=(-4, 4, 0), chest=(2, 2, 0), heelR=32, **arm('L', (.55, .85, .32), (.2, .4, -.9), 1.04), **arm('R', (.6, .8, .12), (.2, .4, -.9), 1.04))
+    m.k(38, weight=.9, sink=.25, pelvis=(2, 1, 0), chest=(6, -6, 0), heelR=42, **arm('L', (.95, .15, .35), (.1, .5, -.8), 1.04), **arm('R', (1, .05, .0), (.1, .5, -.8), 1.02))
+    m.k(46, sink=.12, weight=.75, pelvis=(-8, 4, 0), chest=(-8, 7, 0), **arm('L', (.8, .5, -.15), (0, .2, -1)), **arm('R', (.8, .5, -.3), (0, .2, -1)), gripL='water', gripR='water')
+    m.guard(62, travel=T)
+    m.event(11, 'wind_blade', hand='r').event(21, 'wind_blade', hand='l').event(34, 'wind_blade', at=(0, T + .6, 1.3))
+    m.hit(10, 13, 'hand_r', .45, reach=8, damage=8, push=.6).hit(20, 23, 'hand_l', .45, reach=8, damage=8, push=.6)
+    return m.hit(33, 37, (0, 1.5, 1.3), .9, reach=9, damage=12, push=2.).cancel(44, 62).combo('Air_Wind_Tunnel', 36, 54).cost(20, 2.4)
+
+
+def wind_tunnel():
+    """Winds a ball of air at the rear hip, drives it out along both arms and keeps it blowing: the hands turn round each other like the two ends of a
+    rope while the body leans against the push. When it lets go, he rocks back."""
+    m, T = Air('Air_Wind_Tunnel', 76, 'Wind tunnel'), .40
+    m.step('L', 5, 11, (.18, .20, 10), lift=.08, heel=24).step('L', 15, 23, (.20, .28 + T, -4), lift=.06, heel=20).pivot('R', 16, 23, -58)
+    m.step('L', 56, 63, m.home('L', (0, T)), lift=.04).step('R', 62, 70, m.home('R', (0, T)), lift=.05)
+    ball = lambda f, a, r=.15: m.k(f, handL=(-.10 + r * np.cos(a), .38, -.20 + r * np.sin(a)), handR=(-.30 - r * np.cos(a), .24, -.20 - r * np.sin(a)))
+    # the ball at the hip, hands circling
+    m.k(4, weight=.35, sink=.07, pelvis=(-26, 4, 0), chest=(-34, 6, 0), handL=(.40, .40, .06), handR=(-.24, .34, -.24), gripL='ball', gripR='ball')
+    ball(9, 1.3), ball(12.5, 0.), ball(16, -1.0, .13)
+    m.k(9, weight=.15, sink=.16, pelvis=(-44, 5, -2), chest=(-68, 8, -5), poseL=((-.8, .5, -.2), (-.1, .1, -1)), poseR=((-.3, .9, .0), (-.1, .1, 1)), elbowL=66, elbowR=40)
+    m.k(16, weight=0, sink=.24, pelvis=(-54, 5, -4), chest=(-88, 6, -8), elbowL=70, elbowR=50)
+    # out: hips, chest, palms
+    m.k(22, weight=.75, sink=.27, pelvis=(-6, 11, 0), heelR=16)
+    m.k(23, chest=(4, 17, 0), **arm('L', (-.18, 1, .12), 'push', 1.02), **arm('R', (-.18, 1, -.10), 'push', 1.02), gripL='splay', gripR='splay', elbowL=48, elbowR=48)
+    # it blows: two and a half turns of the hands, the body gives and pushes again
+    for i, f in enumerate(range(26, 48, 3)):
+        a = np.pi / 2 - np.pi * .66 * (i + 1)
+        x, z = np.cos(a), np.sin(a)
+        L, R = (-.20 + .24 * x, 1, .02 + .24 * z), (-.20 - .24 * x, 1, .02 - .24 * z)
+        m.k(f, **arm('L', L, ((.5 * x, .45, .75 + .25 * z), (-.2, 1, -.2)), .98), **arm('R', R, ((-.5 * x, .45, .75 - .25 * z), (-.2, 1, -.2)), .98))
+    m.k(29, weight=.82, sink=.28, pelvis=(-4, 14, 0), chest=(7, 21, 1)).k(34, weight=.74, sink=.265, pelvis=(-8, 11, 0), chest=(0, 16, -2))
+    m.k(39, weight=.84, sink=.285, pelvis=(-3, 14, 0), chest=(8, 22, 2)).k(44, weight=.76, sink=.27, pelvis=(-7, 12, 0), chest=(1, 17, -1))
+    m.k(48, weight=.88, sink=.29, pelvis=(0, 15, 0), chest=(10, 25, 0), heelR=26, **arm('L', (-.05, 1, .05), 'push', 1.05), **arm('R', (-.05, 1, .05), 'push', 1.05), gripL='burst', gripR='burst')
+    # it is gone: he rocks back and lets the arms float down
+    m.k(55, weight=.25, sink=.13, pelvis=(-20, 0, 0), chest=(-20, -5, 0), heelR=0, **arm('L', (.55, .75, .45), (.1, .5, -.8)), **arm('R', (.6, .75, .35), (.1, .5, -.8)), gripL='water', gripR='water')
+    m.k(64, sink=.08, weight=.5, chest=(-28, 8, 0), handL=(.48, .34, -.18), handR=(-.38, .28, -.26), poseL='press', poseR='press')
+    m.guard(76, travel=T)
+    m.event(9, 'gather', hand='r').event(23, 'tunnel', at=(0, 1.3, 1.25)).event(49, 'off')
+    return m.hit(24, 49, (0, 2.2, 1.25), .8, reach=9, damage=20, push=6.).cancel(56, 76).cost(26, 5)
+
+
+def cyclone_shield():
+    """Walks once round the smallest circle there is, toes in, toes out, one palm above and one below; the wall of wind closes behind the hands, and both
+    palms hold it."""
+    m = Air('Air_Cyclone_Shield', 70, 'Cyclone shield')
+    m.step('L', 3, 9, (.14, .12, 62), lift=.05, heel=16).pivot('L', 11, 18, 118)
+    m.step('R', 10, 18, (.02, .24, 158), lift=.06, heel=18).pivot('R', 20, 28, 214)
+    m.step('L', 19, 27, (-.12, .20, 262), lift=.06, heel=18).pivot('L', 28, 35, 300)
+    m.step('R', 27, 36, (-.22, -.20, 308), lift=.06, heel=18, around=100, tuck=.26).step('L', 35, 42, (.19, .19, 358), lift=.05, heel=16)
+    m.step('R', 57, 63, m.home('R', turn=0)[:2] + (326,), lift=.04).step('L', 61, 66, m.home('L')[:2] + (360,), lift=.03)
+    m.spiral(4, 41, 1, whips=((14, 24),))
+    # the coil
+    m.k(4, weight=.3, sink=.07, pelvis=(-26, 3, 0), chest=(-46, 5, -3), handL=(.10, .44, -.18), handR=(-.36, .22, .06), poseL='scoop', poseR='down', elbowL=40, elbowR=60, gripL='water', gripR='water')
+    # the walk: the chest is always ahead of the hips, the inner arm high, the outer one low
+    m.k(11, weight=.8, sink=.17, pelvis=(-10, 4, 2), chest=(18, 4, 5), **arm('L', (.7, .55, .45), (-.1, .6, -.6)), **arm('R', (-.2, .75, -.4), (-.2, .1, 1), .85))
+    m.k(19, weight=.3, sink=.19, pelvis=(-8, 4, 2), chest=(22, 2, 6), **arm('L', (.9, .3, .3), (0, .7, -.6)), **arm('R', (.55, .8, -.25), (-.1, .2, 1), .95))
+    m.k(28, weight=.7, sink=.17, pelvis=(-8, 3, 1), chest=(20, -2, 4), **arm('L', (.8, .35, -.35), (0, .3, 1)), **arm('R', (.8, .35, .5), (0, .7, -.6)))
+    m.k(35, weight=.4, sink=.16, pelvis=(-12, 3, 0), chest=(6, 2, 0), **arm('L', (.2, .75, -.45), (-.2, .3, 1), .85), **arm('R', (.45, .55, .75), (0, .8, -.4)))
+    # it stands: one palm up, one down, sunk into both knees
+    m.k(42, weight=.5, sink=.25, pelvis=(-12, 5, 0), chest=(-8, 6, 0), handL=(.24, .46, .17), handR=(-.22, .45, -.22), poseL=((-.15, .35, .92), (.1, 1, -.3)), poseR=((.25, .55, -.70), (.0, .9, .3)),
+        elbowL=66, elbowR=52, gripL='splay', gripR='splay')
+    m.k(49, sink=.27, chest=(-12, 8, 0), handL=(.26, .49, .19), handR=(-.24, .48, -.24)).k(55, sink=.25, chest=(-10, 5, 0), handL=(.27, .47, .18), handR=(-.25, .46, -.23))
+    # the wall opens like a curtain
+    m.k(61, sink=.10, **arm('L', (.8, .55, .05), (0, .4, -1)), **arm('R', (.8, .55, -.1), (0, .4, -1)), elbowL=40, elbowR=40, gripL='water', gripR='water')
+    m.guard(70)
+    m.event(6, 'gather').event(20, 'cyclone_wall').event(42, 'shield').event(57, 'off')
+    return m.window('block', 12, 57).cancel(56, 70).cost(20, 4)
+
+
+def updraft_launch():
+    """Sinks deep with both hands at the ground, then unrolls from the feet up onto one leg like a crane, and the palms throw the air, and whoever
+    stands in it, at the sky."""
+    m, T = Air('Air_Updraft_Launch', 56, 'Updraft launch'), .30
+    m.step('L', 4, 11, (.20, .24 + T, 6), lift=.07, heel=20).free('R', 20, 40, m.home('R', (0, T)), out=4, into=7).step('L', 44, 50, m.home('L', (0, T)), lift=.03)
+    # the hands circle out and down as the body sinks
+    m.k(5, weight=.3, sink=.06, pelvis=(-24, 2, 0), chest=(-30, 0, 0), **arm('L', (.7, .5, .45), (0, .4, -1)), **arm('R', (.75, .4, .4), (0, .4, -1)), gripL='water', gripR='water')
+    m.k(10, weight=.35, sink=.27, pelvis=(-26, 18, 0), chest=(-34, 34, -2), **arm('L', (.8, .2, -.5), (-.2, .2, -1)), **arm('R', (.85, .0, -.5), (-.2, .2, -1)))
+    m.k(15.5, weight=.72, sink=.42, pelvis=(-16, 30, 0), chest=(-14, 56, 0), look=(0, 2.4, .7), handL=(.16, .28, -.50), handR=(-.10, .24, -.50), elbowL=36, elbowR=36,
+        poseL=((-.5, .85, -.1), (-.2, .1, 1)), poseR=((-.5, .85, -.1), (-.2, .1, 1)), gripL='scoop', gripR='scoop')
+    # feet, hips, chest, hands
+    m.k(20, weight=1, sink=.16, pelvis=(-4, 8, 0), chest=(2, 20, 0), handL=(.18, .50, -.16), handR=(-.12, .46, -.24), look=(0, 3, 1.6))
+    m.k(24, sink=-.03, heelL=30, pelvis=(4, -5, 0), chest=(10, -12, 0), look=(0, 3.4, 2.8), **arm('L', (.12, .55, .85), (-.2, -.5, .8), 1.08), **arm('R', (.05, .65, .75), (-.2, -.5, .8), 1.05))
+    m.k(22, legR=(.03, .10, -.70), flexR=30).k(25, legR=(.04, .48, -.22), flexR=40, kneeR=6)
+    m.k(29, sink=-.01, heelL=26, pelvis=(6, -6, 0), chest=(12, -16, 0), look=(0, 3.4, 3.2), legR=(.05, .46, -.25), flexR=42, **arm('L', (.25, .1, 1), (.5, .3, .7), 1.16), **arm('R', (.15, .25, 1), (.5, .3, .7), 1.14),
+        gripL='burst', gripR='burst')
+    # the arms fall open, the knee comes down last
+    m.k(36, sink=.06, heelL=8, pelvis=(-6, 0, 0), chest=(-4, -2, 0), look=(0, 4 + T, 2.), legR=(.06, .20, -.62), kneeR=8, flexR=26, **arm('L', (.9, .25, .4), (0, .3, -1)), **arm('R', (.9, .2, .4), (0, .3, -1)), gripL='balance', gripR='balance')
+    m.k(43, sink=.17, heelL=0, weight=.6, pelvis=(-18, 7, 0), chest=(-20, 13, 0), look=(0, 4 + T, 1.62), handL=(.50, .34, -.24), handR=(-.42, .26, -.28), poseL='press', poseR='press', gripL='water', gripR='water')
+    m.guard(56, travel=T)
+    m.event(15, 'gather', at=(0, .9, .1)).event(23, 'updraft', at=(0, 1.3, .0))
+    return m.hit(22, 29, (0, 1.4, 1.1), .9, reach=3.5, damage=14, push=1.).cancel(41, 56).combo('Air_Butterfly_Kick', 28, 48).cost(18, 3)
+
+
+def glider_hover():
+    """Hangs on the wind: the body slants forward, the arms carry like wings and the legs trail; every gust lifts one wing, and hips and feet answer it a
+    little later."""
+    m = Air('Air_Glider_Hover', 73, 'Glider hover', loop=True)
+    m.blend = .3
+    m.free('L', None, None).free('R', None, None).float(-99, 999)
+    m.k(1, hips=(0, 0, 1.52), pelvis=(0, 46, 0), chest=(0, 38, 0), look=(0, 5, 1.7), legL=(.06, -.20, -.86), legR=(.05, -.02, -.70), kneeL=6, kneeR=8, flexL=44, flexR=48,
+        **arm('L', (1, .02, .16), (0, .12, -1), 1.02), **arm('R', (1, .02, .16), (0, .12, -1), 1.02), gripL='balance', gripR='balance', elbowL=70, elbowR=70)
+    # one long bank to either side, two breaths of the wind under it
+    m.wave('hips', (.10, 0, 0), 1).wave('hips', (0, .05, 0), 1, .3).wave('hips', (0, 0, .055), 2, .1)
+    m.wave('chest', (3, 0, 11), 1, .06).wave('chest', (0, 5, 0), 2, .35).wave('pelvis', (2, 0, 8), 1, -.04).wave('pelvis', (0, 5, 0), 2, .22)
+    m.wave('handL', (0, .03, .07), 2, .30).wave('handR', (0, .03, .07), 2, .24).wave('pointL', (0, 0, .22), 2, .16).wave('pointR', (0, 0, .22), 2, .10)
+    m.wave('legL', (.03, .07, 0), 1, .55).wave('legL', (0, .06, .02), 2, .0).wave('legR', (.03, -.09, .03), 1, .5).wave('legR', (0, .06, 0), 2, .9)
+    m.wave('flexL', (8,), 2, .8).wave('flexR', (8,), 2, .7)
+    return m.event(1, 'hover').cancel(1, 73).cost(0, 0)
+
+
+def spiral_counter():
+    """Bagua's palm change: steps off the line, the front hand meets the blow and winds round it, the turn of the waist leads it past, and the rear palm drills
+    up through the opening."""
+    m, T = Air('Air_Spiral_Counter', 56, 'Spiral counter'), .36
+    m.step('L', 3, 9, (.30, .16, -30), lift=.05, heel=16).pivot('R', 4, 11, -64)
+    m.step('R', 18, 26, (.06, .52, 24), lift=.06, heel=18).pivot('L', 18, 27, 34)
+    m.step('R', 38, 46, m.home('R', (0, T)), lift=.06, heel=20).step('L', 44, 51, m.home('L', (0, T)), lift=.05, heel=14)
+    # it meets the blow outside
+    m.k(4, weight=.4, sink=.06, pelvis=(-16, 3, 0), chest=(-12, 3, 0), handL=(.42, .40, .06), handR=(-.14, .34, -.24), elbowL=34, gripL='water', gripR='water', poseR='scoop')
+    m.k(9, weight=.75, sink=.15, pelvis=(-30, 2, 3), chest=(-40, -4, 5), handL=(.16, .50, .16), handR=(-.08, .34, -.20), elbowL=52, poseL=((-.15, .5, .85), (-.85, .4, -.1)))
+    # winds round it: over, outside, under
+    m.k(13, weight=.65, sink=.19, pelvis=(-48, 3, 1), chest=(-72, -4, 2), handL=(-.02, .50, .06), elbowL=66, poseL=((-.55, .8, .1), (-.5, .1, -.85)), handR=(-.16, .30, -.20))
+    m.k(17, weight=.75, sink=.23, pelvis=(-50, 5, -2), chest=(-80, 6, -6), handL=(.02, .44, -.24), handR=(-.34, .14, -.20), elbowL=58, elbowR=36, poseL=((-.55, .75, -.3), (-.2, -.1, 1)), poseR=((-.2, .9, .3), (-.1, .1, 1)))
+    # through: the rear side becomes the front
+    m.k(22, weight=1, sink=.22, pelvis=(-6, 6, 0), chest=(-18, 10, -3), handL=(.18, .36, -.26), handR=(-.12, .40, -.12), elbowR=30)
+    m.k(26, weight=.45, sink=.21, pelvis=(38, 5, 0), heelL=20)
+    m.k(27, chest=(68, 4, -4), **arm('R', (.70, .68, .16), ((-.1, .4, .9), (.4, .9, -.2)), 1.04), handL=(.40, .10, -.28), poseL='press', elbowL=50, elbowR=36, gripR='splay')
+    m.k(31, weight=.30, sink=.23, pelvis=(44, 5, 0), chest=(74, 5, -5), heelL=30, **arm('R', (.78, .62, .22), ((.0, .4, .9), (.4, .9, -.2)), 1.05), handL=(.46, .02, -.22))
+    # the last of the spiral runs out in a wide arc
+    m.k(38, weight=.65, sink=.13, heelL=0, pelvis=(16, 4, 0), chest=(20, 6, 0), **arm('R', (.75, .5, .45), (0, .5, -.9)), **arm('L', (.85, .4, -.1), (0, .2, -1)), gripR='water')
+    m.k(46, weight=.4, sink=.08, chest=(-22, 8, 0), handL=(.44, .38, -.14), handR=(-.30, .36, -.10), poseL='down', poseR='down')
+    m.guard(56, travel=T)
+    m.event(8, 'catch', hand='l').event(16, 'spiral').event(27, 'return', hand='r')
+    return m.window('block', 5, 20).hit(26, 31, 'hand_r', .5, reach=6, damage=18, push=4.).cancel(36, 56).combo('Air_Crescent_Kick', 29, 48).cost(14, 2)
+
+
+def hurricane_finisher():
+    """The whole sky in three breaths: draws the wind in low, turns twice through it while the arms climb, leaps up into the eye of the storm and hangs there
+    wide open, and brings all of it down through both palms."""
+    m, T = Air('Air_Hurricane_Finisher', 124, 'Hurricane'), .60
+    up, down = 60, 86
+    # one: draws it in
+    m.step('L', 5, 13, (.34, .16, 14), lift=.06, heel=18)
+    m.k(6, weight=.35, sink=.07, pelvis=(-18, 2, 0), chest=(-22, -2, 0), **arm('L', (.9, .35, .35), (0, .3, -1)), **arm('R', (.9, .3, .3), (0, .3, -1)), gripL='water', gripR='water')
+    m.k(14, weight=.55, sink=.30, pelvis=(-12, 14, 0), chest=(-14, 26, 0), look=(0, 3.4, 1.2), **arm('L', (.8, .45, -.45), (-.4, .3, -.8)), **arm('R', (.8, .45, -.45), (-.4, .3, -.8)))
+    m.k(21, weight=.35, sink=.34, pelvis=(-24, 14, 0), chest=(-40, 24, -3), handL=(.10, .42, -.12), handR=(-.14, .36, -.34), elbowL=66, elbowR=36, poseL=((-.8, .6, -.1), (0, .1, -1)), poseR=((-.6, .8, .0), (0, .1, 1)),
+        gripL='ball', gripR='ball')
+    m.k(26, weight=.7, sink=.30, pelvis=(-34, 8, 0), chest=(-68, 10, -4), handL=(.02, .46, -.02), handR=(-.38, .10, -.26), look=(0, 4, 1.6))
+    # two: twice round on the left foot, the free leg first wide and low, then drawn in
+    m.spiral(26, 57, 2, whips=((31, 39), (45, 52)))
+    m.pivot('L', 27, 55, 726).free('R', 29, 54, (-.20, -.06, 698), out=4, into=6)
+    m.k(30, weight=1, sink=.22, heelL=14, pelvis=(-8, 8, 0), chest=(20, 14, 4), **arm('L', (.95, .1, -.1), (0, .2, -1)), **arm('R', (.8, .4, -.35), (0, .2, -1)), legR=(.44, -.22, -.68), flexR=32, gripL='balance', gripR='balance')
+    m.k(37, sink=.14, heelL=20, pelvis=(0, 5, 0), chest=(20, 4, 4), **arm('L', (.9, .2, .35), (0, .3, -1)), **arm('R', (.95, .25, .0), (0, .3, -1)), legR=(.44, -.08, -.66))
+    m.k(44, sink=.06, heelL=24, pelvis=(0, 1, 0), chest=(16, -4, 2), **arm('L', (.45, .3, .85), (-.3, .5, -.6), 1.1), **arm('R', (.6, .55, .55), (-.2, .5, -.7), 1.03), legR=(.14, .26, -.52), kneeR=30, flexR=40)
+    m.k(50, **arm('L', (.75, .45, .45), (-.1, .3, -.9)), **arm('R', (.8, .4, .35), (-.1, .3, -.9))).k(51, sink=.08, heelL=10, chest=(4, -2, 0), legR=(.05, .02, -.82), kneeR=8, flexR=16)
+    # three: down into the knees, and up
+    m.leap(up, down, L=(.24, .20 + T, 726), R=(-.24, -.10 + T, 694), dip=4, crouch=.34, land=.16, give=4, absorb=.50, into=5)
+    m.airs[0] = (up, down, .62, None)
+    m.air(76, down, gravity=1.5)                                  # hangs in the eye, then the storm throws him down
+    m.k(56, weight=.5, heelL=0, pelvis=(-10, 20, 0), chest=(-8, 34, 0), **arm('L', (.45, .1, -.85), (-.8, 0, -.4), .9), **arm('R', (.45, .1, -.85), (-.8, 0, -.4), .9), elbowL=40, elbowR=40)
+    m.k(61, pelvis=(-4, -4, 0), chest=(-2, -10, 0), look=(0, 5, 2.6), **arm('L', (.15, .45, .9), (-.5, .4, -.3), 1.12), **arm('R', (.15, .4, .9), (-.5, .4, -.3), 1.12), elbowL=50, elbowR=50,
+        legL=(.02, -.08, -.90), legR=(.02, -.16, -.87), flexL=45, flexR=45)
+    m.k(68, pelvis=(-6, -10, 0), chest=(-4, -22, 0), **arm('L', (.7, -.1, .75), (.3, .7, -.4), 1.12), **arm('R', (.7, -.1, .75), (.3, .7, -.4), 1.12), legL=(.06, -.30, -.70), legR=(.08, -.48, -.48), flexL=46, flexR=46,
+        gripL='burst', gripR='burst')
+    m.k(75, pelvis=(-6, -10, 0), chest=(-4, -24, 0), look=(0, 3.4, 1.), **arm('L', (.5, -.15, .9), (.2, .8, -.4), 1.14), **arm('R', (.5, -.15, .9), (.2, .8, -.4), 1.14), legL=(.07, -.34, -.62), legR=(.09, -.50, -.42))
+    m.k(81, pelvis=(-4, 12, 0), chest=(-2, 26, 0), look=(0, 2.6, .5), **arm('L', (.15, .75, .65), (0, .8, -.6), 1.06), **arm('R', (.15, .75, .65), (0, .8, -.6), 1.06), legL=(.08, .22, -.58), legR=(.09, .04, -.58), flexL=16, flexR=16)
+    m.k(down + 2, weight=.55, pelvis=(-6, 32, 0), chest=(-8, 54, 0), handL=(.34, .46, -.34), handR=(-.32, .46, -.36), poseL=((.2, .7, .65), (.1, .5, -.85)), poseR=((.2, .7, .65), (.1, .5, -.85)), gripL='splay', gripR='splay')
+    m.jolt(down, .9)
+    m.k(96, sink=.46, pelvis=(-8, 28, 0), chest=(-10, 48, 0), look=(0, 4 + T, 1.2), handL=(.37, .44, -.34), handR=(-.36, .44, -.35))
+    # he rises out of it and the last breeze leaves his sleeves
+    m.k(106, sink=.14, weight=.5, pelvis=(-12, 6, 0), chest=(-14, 8, 0), look=(0, 4 + T, 1.62), **arm('L', (.9, .4, .0), (0, .4, -1)), **arm('R', (.9, .35, -.05), (0, .4, -1)), gripL='water', gripR='water')
+    m.step('R', 103, 111, m.home('R', (0, T), 720), lift=.04).step('L', 109, 116, m.home('L', (0, T), 720), lift=.03)
+    m.guard(124, travel=T)
+    m.event(12, 'gather').event(30, 'cyclone').event(up, 'leap').event(72, 'hold', at=(0, .3, 3.)).event(down + 1, 'hurricane', at=(0, T + .5, .1)).event(98, 'off')
+    m.hit(32, 50, (0, .1, 1.1), 2., damage=10, push=-1.).hit(down + 1, down + 7, (0, T + .6, .7), 3.6, damage=44, push=8.)
+    return m.window('armor', 14, down + 6).cancel(108, 124).cost(40, 12)
+
+
 CLIPS = dict(Air_Gale_Push=gale_push, Air_Cyclone_Spin=cyclone_spin, Air_Scooter=scooter, Air_Wind_Leap=wind_leap, Air_Dive_Slam=dive_slam, Air_Wind_Blade=wind_blade,
-             Air_Vacuum_Pull=vacuum_pull, Air_Deflect_Vortex=deflect_vortex, Air_Duel_Emote=duel_emote)
+             Air_Vacuum_Pull=vacuum_pull, Air_Deflect_Vortex=deflect_vortex, Air_Duel_Emote=duel_emote,
+             Air_Crescent_Kick=crescent_kick, Air_Butterfly_Kick=butterfly_kick, Air_Tornado_Sweep_Kick=tornado_sweep_kick,
+             Air_Flying_Double_Kick=flying_double_kick, Air_Back_Snap_Kick=back_snap_kick,
+             Air_Blade_Volley=blade_volley, Air_Wind_Tunnel=wind_tunnel, Air_Cyclone_Shield=cyclone_shield, Air_Updraft_Launch=updraft_launch,
+             Air_Glider_Hover=glider_hover, Air_Spiral_Counter=spiral_counter, Air_Hurricane_Finisher=hurricane_finisher)

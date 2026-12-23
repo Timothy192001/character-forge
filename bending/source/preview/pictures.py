@@ -1,8 +1,9 @@
-"""The pictures in the guide, taken from the finished files.   python3 bending/source/preview/pictures.py [fighters|moves|fire|acrobatics]
+"""The pictures in the guide, taken from the finished files.   python3 bending/source/preview/pictures.py [fighters|moves|fire|air|acrobatics]
 
   bending/pictures/fighters.jpg   the five fighters side by side
   bending/pictures/moves.jpg      a few moments out of the moves
   bending/pictures/fire_moves.jpg the twelve newer fire moves, six moments of each
+  bending/pictures/air_moves.jpg  the twelve moves that Air has beside the 100, four moments of each
   bending/pictures/acrobatics.jpg the flips of the double jump and the ground pound, moment by moment
 
 Set FORGE_BENDING=<folder> to take them from another folder. Needs Node (npm install once), Playwright and Pillow.
@@ -33,6 +34,12 @@ FIRE = {'Fire_Roundhouse_Kick': (6, 13, 15, 17, 20, 25), 'Fire_Spinning_Heel_Kic
         'Fire_Tornado_Kick': (5, 15, 21, 26, 29, 43), 'Fire_Low_Sweep_Kick': (6, 14, 17, 20, 24, 35), 'Fire_Wall': (7, 17, 23, 27, 33, 39),
         'Fire_Whip_Lash': (9, 13, 16, 19, 28, 34), 'Fire_Shield_Disperse': (7, 10, 17, 26, 32, 37), 'Fire_Combustion_Blast': (10, 17, 25, 29, 31, 36),
         'Fire_Lightning_Charged': (12, 23, 46, 58, 70, 86), 'Fire_Jet_Hover': (11, 16, 24, 38, 54, 82), 'Fire_Combo_Barrage': (9, 15, 22, 34, 51, 64)}
+
+# the twelve further moves of Air: four frames of each, from the wind-up to the landing
+AIR = {'Air_Crescent_Kick': (10, 20, 26, 38), 'Air_Butterfly_Kick': (11, 22, 28, 40), 'Air_Tornado_Sweep_Kick': (9, 17, 24, 35),
+       'Air_Flying_Double_Kick': (10, 21, 28, 41), 'Air_Back_Snap_Kick': (6, 14, 20, 32), 'Air_Blade_Volley': (7, 12, 22, 35),
+       'Air_Wind_Tunnel': (12, 24, 34, 58), 'Air_Cyclone_Shield': (8, 21, 34, 46), 'Air_Updraft_Launch': (8, 16, 24, 38),
+       'Air_Glider_Hover': (1, 19, 37, 55), 'Air_Spiral_Counter': (8, 17, 28, 40), 'Air_Hurricane_Finisher': (20, 48, 62, 88)}
 
 # fighter, view, line of writing, ((move, frames), ...): one row each
 ROWS = (('earth', 'side', 'Front flip', (('DoubleJump_FrontFlip', (1, 5, 8, 11, 14, 18, 22, 26, 29, 34)),)),
@@ -114,7 +121,7 @@ def row(fighter, view, title, moves, cell=(190, 230), quality=2, zoom=.8):
 
 
 def main():
-    only = sys.argv[1:] or ['fighters', 'moves', 'fire', 'acrobatics']
+    only = sys.argv[1:] or ['fighters', 'moves', 'fire', 'air', 'acrobatics']
     with ThreadPoolExecutor(2) as pool:
         if 'fighters' in only:
             idle = {'stone': 'Idle_Stone', 'earth': 'Idle_Earth', 'water': 'Idle_Water', 'fire': 'Idle_Fire', 'air': 'Idle_Air'}
@@ -129,6 +136,10 @@ def main():
         if 'acrobatics' in only:
             got = [g for r in pool.map(lambda r: row(*r), ROWS) for g in r]
             sheet('acrobatics.jpg', [g[0] for g in got], 10, [g[1] for g in got])
+        if 'air' in only:
+            jobs = [('air', clip, frame, 'quarter', (200, 236)) for clip, frames in AIR.items() for frame in frames]
+            got = list(pool.map(lambda j: shoot(*j, fit=('--fit',)), jobs))
+            sheet('air_moves.jpg', [g[0] for g in got], 8, [t if j[2] == AIR[j[1]][0] else f'frame {j[2]}' for (_, t), j in zip(got, jobs)], 84)
 
 
 if __name__ == '__main__':

@@ -206,7 +206,7 @@
         "wraps_shin": {"limb": "shin", "start": 0.42, "end": 0.96, "turns": 8, "width": 0.042},
         "trousers": {"fabric": "cotton", "hem": 0.15, "gap": [0.007, 0.026, 0.032, 0.005], "ease": [1.14, 1.03], "triangles": 3200},
         "wraps": {"start": 0.5, "turns": 7}, "mitts": {},
-        "tunic": {"fabric": "cotton", "sleeve_gap": [0.012, 0.026, 0.007], "sleeve_ease": [1.16, 1.12], "triangles": 2900},
+        "tunic": {"fabric": "cotton", "sleeve_gap": [0.012, 0.026, 0.007], "sleeve_ease": [1.16, 1.12], "triangles": 2900, "collar_turns": true},
         "coat": {"fabric": "cotton", "reach": 0.3, "sleeve_rows": 10, "cuff": 2, "stand": 0.002, "sleeve_gap": [0.018, 0.02, 0.022], "sleeve_ease": [1.08, 1.02], "loose": true, "triangles": 3400},
         "skirt": {"fabric": "cotton", "hem": 0.515, "seed": 12, "opening": [14, 38], "full": [1.35, 2.4], "triangles": 4400},
         "sash": {"material": "wrap", "ends": [[18, 0.46], [30, 0.38]]},

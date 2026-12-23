@@ -137,7 +137,7 @@ Bots use the same controller: build a `ControlInput` from your AI instead of `Pl
 ## The bending library: five fighters, 100 moves
 
 `bending/` holds five realistic fighters (Stone in the hooded robe, Earth, Water, Fire, Air) that share one skeleton, 100 moves
-that work on all of them, and the list a game needs to use them (`animation-manifest.json`).
+and 43 more beside them that work on all of them, and the list a game needs to use them (`animation-manifest.json`).
 
 - **Look at it:** double-click **Open Bending Library.command**.
 - **Put it into Elemental Bastions:** double-click **Copy Bending Library to the Game.command**.

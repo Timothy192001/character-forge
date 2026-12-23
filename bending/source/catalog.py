@@ -47,6 +47,8 @@ LIBRARY = {
 MORE = {
     'fire': ['Fire_Roundhouse_Kick', 'Fire_Spinning_Heel_Kick', 'Fire_Axe_Kick', 'Fire_Tornado_Kick', 'Fire_Low_Sweep_Kick', 'Fire_Wall', 'Fire_Whip_Lash',
              'Fire_Shield_Disperse', 'Fire_Combustion_Blast', 'Fire_Lightning_Charged', 'Fire_Jet_Hover', 'Fire_Combo_Barrage'],
+    'air': ['Air_Crescent_Kick', 'Air_Butterfly_Kick', 'Air_Tornado_Sweep_Kick', 'Air_Flying_Double_Kick', 'Air_Back_Snap_Kick',
+            'Air_Blade_Volley', 'Air_Wind_Tunnel', 'Air_Cyclone_Shield', 'Air_Updraft_Launch', 'Air_Glider_Hover', 'Air_Spiral_Counter', 'Air_Hurricane_Finisher'],
 }
 PACKS = {p: (title, [*roles, *MORE.get(p, [])]) for p, (title, roles) in LIBRARY.items()}
 PACK_OF = {n: p for p, (_, names) in PACKS.items() for n in names}
@@ -54,6 +56,7 @@ PACK_OF = {n: p for p, (_, names) in PACKS.items() for n in names}
 FILE_OF = {p: f"packs/{p}{'_bending' if p in ('fire', 'air') else ''}.glb" for p in (*PACKS, 'extras', 'acrobatics')}
 ROLE_OF = {n: r for _, roles in LIBRARY.values() for n, r in roles.items()}
 assert len(ROLE_OF) == 100 == len(set(ROLE_OF.values())), 'the library has exactly 100 clips, each with a role of its own'
+assert len(PACK_OF) == 100 + sum(map(len, MORE.values())), 'a clip is listed twice'
 
 # Thirteen more, in a pack of their own (packs/extras.glb): quick parries to go with the held guards, a rising water column, the whole Tidal Rush
 # in one clip, the pose before a match, the way out of the ice straight into a dash, a flying kick, a water spout, and three that only exist in
@@ -128,6 +131,19 @@ CUES = {
     'Air_Dive_Slam': [(41, 'big gust hands'), (41, 'big dust'), (41, 'crack ground'), (41, 'shake')],
     'Air_Wind_Blade': [(15, 'swish'), (16, 'gust left hand')], 'Air_Vacuum_Pull': [(20, 'gust hands'), (20, 'leaves')],
     'Air_Deflect_Vortex': [(8, 'gust hands'), (31, 'gust right hand')], 'Air_Duel_Emote': [(72, 'small gust hands'), (72, 'leaves')],
+    'Air_Crescent_Kick': [(21, 'swish'), (25, 'big gust right foot'), (37, 'small dust')],
+    'Air_Butterfly_Kick': [(17, 'dust'), (22, 'swish'), (24, 'gust right foot'), (28, 'big gust left foot'), (34, 'small dust')],
+    'Air_Tornado_Sweep_Kick': [(12, 'small dust'), (16, 'gust right foot'), (20, 'dust'), (34, 'big gust hands'), (40, 'leaves')],
+    'Air_Flying_Double_Kick': [(16, 'gust feet'), (16, 'dust'), (20, 'gust left foot'), (27, 'big gust right foot'), (37, 'small dust')],
+    'Air_Back_Snap_Kick': [(5, 'small gust left hand'), (17, 'swish'), (19, 'big gust right foot')],
+    'Air_Blade_Volley': [(10, 'swish'), (11, 'gust right hand'), (21, 'gust left hand'), (34, 'big gust hands')],
+    'Air_Wind_Tunnel': [(9, 'small gust hands'), (23, 'big gust hands'), (23, 'dust'), (32, 'gust hands'), (40, 'gust hands')],
+    'Air_Cyclone_Shield': [(12, 'gust hands'), (20, 'leaves'), (28, 'gust hands'), (42, 'big gust hands'), (42, 'small dust')],
+    'Air_Updraft_Launch': [(15, 'small dust'), (23, 'big gust hands'), (23, 'dust'), (23, 'leaves')],
+    'Air_Glider_Hover': [(1, 'gust hands'), (37, 'gust hands')],
+    'Air_Spiral_Counter': [(8, 'small gust left hand'), (16, 'gust hands'), (27, 'big gust right hand')],
+    'Air_Hurricane_Finisher': [(12, 'gust hands'), (32, 'big gust hands'), (32, 'leaves'), (45, 'gust hands'), (60, 'big gust feet'), (60, 'dust'),
+                               (87, 'big gust hands'), (87, 'big dust'), (87, 'big shake')],
 }
 assert not set(CUES) - set(PACK_OF) - set(BESIDE_OF)
 

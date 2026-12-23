@@ -35,7 +35,7 @@ export type Hitbox = {
 export type ClipInfo = {
   pack: string
   file: string
-  /** Which of the game's 100 roles it plays; the extras have none. */
+  /** Which of the game's 100 roles it plays; the moves beside them have none. */
   role?: string
   title: string
   frames: number

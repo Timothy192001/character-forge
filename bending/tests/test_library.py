@@ -20,7 +20,7 @@ from glb_pack import Glb                                          # noqa: E402
 HOME = os.environ.get('FORGE_BENDING', os.path.join(rig.ROOT, 'bending'))
 FIGHTERS = ('earth', 'stone', 'water', 'fire', 'air')
 # The counts that were asked for, with the moves an element has beyond the 100, and the clips in packs of their own: thirteen extras, six of the double jump.
-COUNT = dict(locomotion=22, defence=20, earth_stone=22, water_ice=18, fire=21, air=9, extras=13, acrobatics=6)
+COUNT = dict(locomotion=22, defence=20, earth_stone=22, water_ice=18, fire=21, air=21, extras=13, acrobatics=6)
 # What the game that is there today plays: old name -> frames, {frame: event}, stamina, cooldown (elemental-bastions, v68-moves.ts).
 GAME = {
     'Bend_E01_Splitstone_v01': (46, {20: 'wedge', 24: 'split'}, 18, 2), 'Bend_E02_StoneWall_v01': (49, {14: 'stomp', 22: 'wall', 38: 'release'}, 22, 4),

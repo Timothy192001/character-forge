@@ -147,7 +147,7 @@ def build(folder):
     here = os.path.join(rig.HERE, 'qa') if os.path.realpath(folder) == os.path.realpath(os.path.join(rig.ROOT, 'bending')) else folder
     with open(os.path.join(here, 'clips.json'), 'w') as f:
         json.dump([keep(r) for r in rows], f, indent=0, default=str)
-    print(f'animation-manifest.json  {len(manifest["clips"])} clips of 100, {len(manifest["extra_clips"])} extras')
+    print(f'animation-manifest.json  {len(manifest["clips"])} clips of 100, {len(manifest["extra_clips"])} beside them')
     return done, bad
 
 
