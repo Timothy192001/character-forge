@@ -1,0 +1,8 @@
+# The real character stays private: this repository is public, so only the test character's GLB may be committed.
+*.glb
+*.clips.json
+*.blend
+!V68-preview.glb
+!V68-preview.clips.json
+__pycache__/
+log.txt

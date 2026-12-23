@@ -5,3 +5,7 @@ _to_delete/
 characters/_preview/
 characters/_to_delete/
 .DS_Store
+__pycache__/
+# working files of the bending library: rebuilt by its scripts
+bending/source/fighters/cache/
+bending/source/preview/hdri/
