@@ -204,10 +204,10 @@ def held(name, frames, title, **stance):
 def guard_earth():
     """A wall: low over both feet, chin down behind crossed forearms, and a slow breath that only makes him heavier."""
     m = held('Guard_Earth', 91, 'Earth guard', feet=ROOTED, sink=.250, weight=.52, pelvis=(-12, 7, 0), chest=(-10, 17, 0), look=(0, 4, 1.42), nod=5, shrugL=7, shrugR=7,
-             handL=(-.05, .35, .12), handR=(.05, .29, .08), elbowL=30, elbowR=30, gripL='fist', gripR='fist',
+             handL=(-.05, .35, .12), handR=(.05, .29, .08), elbowL=27, elbowR=30, gripL='fist', gripR='fist',
              poseL=((-.66, .34, .67), (-.36, -.92, .11)), poseR=((-.66, .34, .67), (-.36, -.92, .11))).flow(drag=8, alive=.6)
     m.touch = True
-    breathe(m, 2, 1.1, .1, hands=.3)
+    breathe(m, 2, .85, .1, hands=.3)
     m.wave('sink', .012, 2, .55).wave('weight', .12, 1, .1).wave('pelvis', (2, 0, 1.2), 1, .05).wave('chest', (3, 0, -1.4), 1, .0)
     for s, sg in (('L', 1), ('R', -1)):                           # the forearms push against each other, and give again
         m.wave('hand' + s, (sg * .008, .012, .006), 2, .40).wave('elbow' + s, 3, 2, .35)

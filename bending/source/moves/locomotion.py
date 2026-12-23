@@ -293,7 +293,7 @@ def idle_stone():
 
 def idle_water():
     """Never still: the weight pours from foot to foot, and the two hands, one high and one low, follow it round in slow circles."""
-    m = idle('Idle_Water', 103, 'Water idle', 1, 1.4, feet=POISED, sink=.140, weight=.45, pelvis=(-22, 3, 0), chest=(-28, 6, 0), look=(0, 5, 1.55),
+    m = idle('Idle_Water', 103, 'Water idle', 1, 1.2, feet=POISED, sink=.140, weight=.45, pelvis=(-22, 3, 0), chest=(-28, 6, 0), look=(0, 5, 1.55),
              handL=(.36, .42, .10), handR=(-.21, .33, -.27), elbowL=44, elbowR=40, gripL='water', gripR='water',
              poseL=((-.18, .62, .76), (-.25, .72, -.64)), poseR=((-.42, .90, .05), (-.08, .10, .99)))
     m.flow(drag=26, alive=.7)

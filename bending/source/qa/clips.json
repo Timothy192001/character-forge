@@ -48,7 +48,7 @@
 "skim": 0.0,
 "body": 0.05,
 "limb": 0.09,
-"turn": 1.54
+"turn": 1.52
 },
 {
 "name": "Idle_Fire",
@@ -524,9 +524,9 @@
 "twist": 0.0,
 "legs": 0.0,
 "skim": 0.0,
-"body": 0.07,
-"limb": 0.12,
-"turn": 0.8
+"body": 0.05,
+"limb": 0.1,
+"turn": 0.76
 },
 {
 "name": "Guard_Water",
