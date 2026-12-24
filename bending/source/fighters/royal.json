@@ -19,7 +19,7 @@
       "look": {
         "coat": ["brocade", "#4b3a30"],
         "brocade": "#a08050",
-        "under": ["cotton", "#2a211b"],
+        "under": ["cotton", "#42342b"],
         "wrap": ["cotton", "#6b5236"],
         "leather": "#2c1c15",
         "guard": "#2a211b",
@@ -29,7 +29,7 @@
         "dust": "#8a7452",
         "dusty": 0.05,
         "sheen": 0.45,
-        "tints": {"Trousers": "#2a211b"}}}},
+        "tints": {"Trousers": "#42342b", "Tunic": "#2a211b"}}}},
   "earth_royal": {
     "of": "earth",
     "narrow": 0.85,
@@ -82,7 +82,7 @@
       "look": {
         "coat": ["brocade", "#12325a"],
         "brocade": "#7fa6c0",
-        "under": ["cotton", "#0c1f3a"],
+        "under": ["cotton", "#143560"],
         "wrap": ["cotton", "#c7d6dc"],
         "leather": "#17191d",
         "guard": "#0c1f3a",
@@ -92,7 +92,7 @@
         "dust": "#3f4a55",
         "dusty": 0.05,
         "sheen": 0.45,
-        "tints": {"Trousers": "#0c1f3a"}}}},
+        "tints": {"Trousers": "#143560", "Tunic": "#0c1f3a"}}}},
   "fire_royal": {
     "of": "fire",
     "title": "Fire, ceremonial robes",
@@ -113,7 +113,7 @@
       "look": {
         "coat": ["brocade", "#560d0d"],
         "brocade": "#c08a34",
-        "under": ["cotton", "#2a0a0a"],
+        "under": ["cotton", "#560e0d"],
         "wrap": ["cotton", "#1f1716"],
         "leather": "#1b1614",
         "guard": "#2a0a0a",
@@ -123,7 +123,7 @@
         "dust": "#43352e",
         "dusty": 0.05,
         "sheen": 0.45,
-        "tints": {"Trousers": "#2a0a0a"}}}},
+        "tints": {"Trousers": "#560e0d", "Tunic": "#2a0a0a"}}}},
   "air_royal": {
     "of": "air",
     "title": "Air, ceremonial robes",
@@ -144,7 +144,7 @@
       "look": {
         "coat": ["brocade", "#e4d8bc"],
         "brocade": "#c39a4c",
-        "under": ["cotton", "#8a6a34"],
+        "under": ["cotton", "#e2d6ba"],
         "wrap": ["cotton", "#b27a26"],
         "leather": "#3a2c20",
         "guard": "#8a6a34",
@@ -154,4 +154,4 @@
         "dust": "#7d6f55",
         "dusty": 0.05,
         "sheen": 0.45,
-        "tints": {"Trousers": "#d6c8a8"}}}}}
+        "tints": {"Trousers": "#e2d6ba", "Tunic": "#8a6a34"}}}}}

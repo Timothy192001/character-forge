@@ -471,7 +471,7 @@ def measure(job):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('--fighters', help='the fifteen in their outfits if none are named')
+    p.add_argument('--fighters', help='all forty, five fighters in eight outfits, if none are named')
     p.add_argument('--gear', action='store_true', help='every outfit with every set of gauntlets and accessories instead')
     p.add_argument('--packs')
     p.add_argument('--clips')

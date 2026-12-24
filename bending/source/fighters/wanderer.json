@@ -9,7 +9,7 @@
         "trousers": {"hem": 0.28, "gap": [0.006, 0.013, 0.024, 0.005], "ease": [1.1, 1.05], "triangles": 3400},
         "wraps": {"start": 0.3, "end": 0.985, "turns": 9},
         "mitts": {"material": "leather"},
-        "tunic": {"fabric": "linen", "fitted": true, "reach": 1.93, "sleeve_gap": [0.007, 0.013, 0.006], "sleeve_ease": [1.05, 1.08], "triangles": 4000},
+        "tunic": {"fabric": "linen", "fitted": true, "reach": 1.93, "armhole": 0.003, "sleeve_gap": [0.003, 0.009, 0.005], "sleeve_ease": [0.99, 1.02], "triangles": 4000},
         "skirt": {"fabric": "linen", "hem": 0.6, "seed": 5, "opening": [12, 34], "full": [1.35, 2.2], "folds": [8, 13], "triangles": 4200},
         "sash": {"material": "wrap", "thick": 0.006, "deep": 0.0085, "ends": [[-18, 0.36], [-33, 0.28]], "clear": true},
         "belt": {"width": 0.038, "end": false},
