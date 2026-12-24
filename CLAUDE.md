@@ -199,6 +199,7 @@ design choices. Read `README.md` for the user-facing picture.
   `settle.py` (monk, wanderer, royal: the ones with a skirt), `build_gear.py --gear_more`, `manifest.list_fighters`. Gear for them is a second file (`gear_more`), so that the first stays under 5 MB.
   `hair_styles.py` + `build_hair.py` -> `hair/<who>_hair.glb` (`Hair` on the head bone with shapes `hood` and `band`; `HairLoose` hidden in a hood). `looks.py` -> `skins/` (masks for one shader in
   `game/looks.ts`): run it after a change to `skin.py`. `qa/check_looks.py` measures hair. `Bender.look({skin, hair, hairColour})`; the viewer keeps them in the address.
+  Royal trousers have the coat's colour on purpose (deep crouches show them). A single hidden eye fails the checks: Stone's wanderer passes by a few millimetres (`armhole`, height of the cape over a lowered hood).
 - **Realistic look (2026-12-23):** `runtime/src/realism.ts` (materials by name through `surfaceOf`, own shader parts in `onBeforeCompile`) and `runtime/src/studio.ts`
   (`CharacterLights`: key, fill, two rims, soft-box surroundings) work while drawing; no GLB changes. `loadCharacter` applies the materials itself (`{ plain: true }` leaves them
   out); the bending viewer uses `RealisticLook` (`refresh()` after `wear()` and `look()`, `update(dt)` for the ripple). The viewer therefore needs `runtime/`. A new material name must fit

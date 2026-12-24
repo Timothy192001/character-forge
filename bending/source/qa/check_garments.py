@@ -498,6 +498,8 @@ def main():
         print(f"{n}: {len(mine)} clips, worst {w['through']:.1f} mm ({w['clip']}, frame {w['at']}, {w['where']}); "
               f"{over} clips over {GOAL:.0f} mm, face hidden in {face} frames; "
               f"plain {max(r['plain'] for r in mine):.1f} mm")
+    for r in bad:                                                 # once more at the end: run_all.py shows the last lines only
+        print(f"OVER THE LIMIT {r['fighter']} {r['clip']}: {r['through']:.1f} mm on frame {r['at']}, {r['where']}; {r['hides'] or 'face free'}")
     return 1 if bad else 0
 
 

@@ -3,7 +3,7 @@
   --quick   leaves out the slow ones that measure every clip on every fighter
   name ...  only these, for example: run_all.py library game
 
-Takes about 35 minutes on four cores. Exit code 0 only if everything that could be run is fine; what could not be run is named at the end.
+Takes about an hour on four cores. Exit code 0 only if everything that could be run is fine; what could not be run is named at the end.
 """
 import os
 import shutil

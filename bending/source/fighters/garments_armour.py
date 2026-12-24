@@ -721,7 +721,7 @@ def cape(f):
     for i in range(columns):
         ok = ~np.isnan(r[:, i])
         r[:, i] = np.interp(np.arange(tops), np.flatnonzero(ok), r[ok, i])
-    g[:tops] = at[None] + d * (r + (.010 if 'Hood' not in f.meshes else .018 if f.hooded else .024))[..., None]
+    g[:tops] = at[None] + d * (r + (.010 if 'Hood' not in f.meshes else .018 if f.hooded else .020))[..., None]
     y = np.linspace(0, 1, rows - tops + 1)[1:]
     start = g[tops - 1]
     down = mix(start[None, :, 1], hem, y[:, None])
