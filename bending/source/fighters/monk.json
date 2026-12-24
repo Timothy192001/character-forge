@@ -37,6 +37,7 @@
         "tints": {"Trousers:under": "#5b4630", "Wraps:wrap": "#c4b28c", "HandWraps:wrap": "#c4b28c", "ShinWraps:wrap": "#c4b28c"}}}},
   "earth_monk": {
     "of": "earth",
+    "narrow": 0.85,
     "title": "Earth, sleeveless gi",
     "light": true,
     "bare": true,

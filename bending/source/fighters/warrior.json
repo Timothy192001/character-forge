@@ -35,6 +35,7 @@
         "tints": {"Trousers:under": "#7d6a4e", "Sash:under": "#4a2c1c", "SashEnds:under": "#4a2c1c"}}}},
   "earth_warrior": {
     "of": "earth",
+    "narrow": 0.85,
     "title": "Earth, bare-chested warrior",
     "light": true,
     "bare": true,

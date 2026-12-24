@@ -29,6 +29,7 @@
         "tints": {"Trousers:under": "#7c6a4d", "Wraps:wrap": "#b5a07a", "Coat:coat": "#7c6a4d", "Hood:coat": "#6a3a22"}}}},
   "earth_wanderer": {
     "of": "earth",
+    "narrow": 0.85,
     "title": "Earth, temple wanderer",
     "light": true,
     "outfit": {

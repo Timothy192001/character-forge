@@ -4,12 +4,15 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js'
 import { hairMaterial, maskTexture, pressHair, skinMaterial } from '/root/bending/game/looks.ts'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { RealisticLook } from '/root/runtime/src/realism.ts'
+import { CharacterLights } from '/root/runtime/src/studio.ts'
 
 const FPS = 30
 const VIEWS = { // direction from the target to the camera (x left of the character, y up, z in front), height of the target, distance
   front: [[0, .08, 1], 1, 4.3], quarter: [[.62, .12, .8], 1, 4.3], quarter2: [[-.62, .12, .8], 1, 4.3], side: [[1, .06, 0], 1, 4.3], side2: [[-1, .06, 0], 1, 4.3],
   back: [[0, .1, -1], 1, 4.3], back34: [[.6, .12, -.8], 1, 4.3], top: [[0, 1, .02], 1, 4.6], low: [[.5, -.12, .85], .9, 4], wide: [[.62, .16, .8], 1, 7],
   bust: [[.25, .05, 1], 'chest', 1.9], face: [[0, 0, 1], 'Head', 1.05], face34: [[.7, .02, .75], 'Head', 1.05], profile: [[1, 0, .02], 'Head', 1.05], nape: [[.45, .08, -1], 'Head', 1.05],
+  portrait: [[.28, .03, 1], 'Head', .66, .035], eyes: [[0, 0, 1], 'Head', .38, .072], mouth: [[0, 0, 1], 'Head', .44, .005], mouth34: [[.75, -.05, .75], 'Head', .44, .005],
   hands: [[.4, .3, 1], 'hands', 1.6], feet: [[.5, .35, .9], 'feet', 1.6],
   hand_l: [[.35, .25, 1], 'middle_01_l', .62], hand_r: [[.35, .25, 1], 'middle_01_r', .62], palm_l: [[-1, .15, .2], 'middle_01_l', .62], palm_r: [[1, .15, .2], 'middle_01_r', .62],
 }
@@ -26,7 +29,7 @@ window.shoot = async (c) => {
     for (const o of mine) o.bind(old[0].skeleton, o.bindMatrix), model.add(o)
     for (const o of old) if (c.gear.hides.some((h) => o.name.startsWith(h))) o.removeFromParent()
   }
-  if (c.look) await dress(model, c.look, loader, !!c.gear?.items.includes('headband'))
+  if (c.style) await dress(model, c.style, loader, !!c.gear?.items.includes('headband'))
   const [w, h] = c.cell, q = c.quality
   const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
   renderer.setPixelRatio(1)
@@ -52,7 +55,8 @@ window.shoot = async (c) => {
   Object.assign(sun.shadow.camera, { left: -2.2, right: 2.2, top: 2.6, bottom: -2.2, near: .5, far: 12 })
   sun.shadow.bias = -.0004
   sun.shadow.normalBias = .012
-  scene.add(sun, sun.target)
+  const lights = c.look ? new CharacterLights(renderer, scene) : null
+  if (!lights) scene.add(sun, sun.target)
   const floor = new T.Mesh(new T.PlaneGeometry(60, 60), new T.MeshStandardMaterial({ color: 0x7d7f82, roughness: .95 }))
   floor.rotation.x = -Math.PI / 2
   floor.receiveShadow = true
@@ -71,8 +75,9 @@ window.shoot = async (c) => {
     if (c.hide.includes(o.name) || (c.only.length && !c.only.includes(o.name))) o.visible = false
     if (c.clay) o.material = clay
     if (c.wire) o.material = Object.assign(o.material.clone(), { wireframe: true })
-    for (const m of [o.material].flat()) for (const k of ['map', 'normalMap', 'roughnessMap']) if (m[k]) m[k].anisotropy = 8
+    if (!c.look) for (const m of [o.material].flat()) for (const k of ['map', 'normalMap', 'roughnessMap']) if (m[k]) m[k].anisotropy = 8
   })
+  const look = c.look && !c.clay && !c.wire ? new RealisticLook(model) : null
   const bone = (n) => model.getObjectByName(n), at = (n) => bone(n).getWorldPosition(new T.Vector3())
   let clip = null, frames = [1], action = null, mixer = null, events = {}
   if (c.pack || c.clip) {
@@ -89,10 +94,15 @@ window.shoot = async (c) => {
     action.clampWhenFinished = true
     action.play()
   }
+  const face = (text) => { // 'effort=1,blink=.3' -> on every mesh that has these shapes
+    const want = Object.fromEntries((text ?? '').split(',').filter(Boolean).map((x) => x.split('=')).map(([k, v]) => [k, +(v ?? 1)]))
+    model.traverse((o) => { for (const [k, i] of Object.entries(o.morphTargetDictionary ?? {})) o.morphTargetInfluences[i] = want[k] ?? want[k.replace('_mouth', '')] ?? 0 })
+  }
   const pose = (f) => {
     if (action) { action.time = Math.min((f - 1) / FPS, clip.duration); mixer.update(0) }
     model.updateMatrixWorld(true)
   }
+  if (c.face) frames = c.face.map((_, i) => frames[Math.min(i, frames.length - 1)]) // a picture for every face
   if (c.trail.length && clip) {
     const n = Math.round(clip.duration * FPS) + 1
     for (const [k, b] of c.trail.entries()) {
@@ -126,14 +136,16 @@ window.shoot = async (c) => {
   const cam = new T.PerspectiveCamera(30, w / h, .05, 60)
   const turn = new T.Matrix4().makeRotationY(T.MathUtils.degToRad(c.turn))
   c.views.forEach((name, v) => {
-    const [dir, what, dist] = VIEWS[name] ?? VIEWS.quarter
+    const [dir, what, dist, up = .075] = VIEWS[name] ?? VIEWS.quarter
     frames.forEach((f, i) => {
+      if (look && action && f > 1) for (const t of [.5, .4, .3, .2, .1, 0]) pose(Math.max(1, f - t * FPS)), look.update(.1) // the cloth remembers the last half second
       pose(f)
+      if (c.face) face(c.face[i])
       const p = c.fixed ? mid.clone() : path.get(f).clone()
       const target = new T.Vector3(p.x, typeof what === 'number' ? (c.fixed ? Math.max(mid.y, what * .9) : Math.max(what, p.y)) : 1, p.z)
       let d = new T.Vector3(...dir).applyMatrix4(turn).normalize(), far = dist / c.zoom
       if (typeof what === 'number' && c.fixed) far = (dist + Math.max(0, span - 1) * 1.9 + Math.max(0, hi.y - 2) * 1.5) / c.zoom
-      if (what === 'Head') { target.copy(at('Head')); target.y += .075; const fwd = new T.Vector3(0, 0, 1).applyQuaternion(headTurn(bone('Head'))); const yaw = Math.atan2(fwd.x, fwd.z); d.applyAxisAngle(new T.Vector3(0, 1, 0), yaw) }
+      if (what === 'Head') { target.copy(at('Head')); target.y += up; const fwd = new T.Vector3(0, 0, 1).applyQuaternion(headTurn(bone('Head'))); const yaw = Math.atan2(fwd.x, fwd.z); d.applyAxisAngle(new T.Vector3(0, 1, 0), yaw) }
       if (what === 'chest') { target.copy(at('spine_03')); target.y += .16 }
       if (what === 'hands') target.copy(at('hand_l').add(at('hand_r')).multiplyScalar(.5))
       if (/^middle/.test(what)) target.copy(at(what))
@@ -148,6 +160,8 @@ window.shoot = async (c) => {
       cam.lookAt(target)
       sun.position.set(p.x + 2.2, 5, p.z + 3.2)
       sun.target.position.set(p.x, .9, p.z)
+      cam.updateMatrixWorld()
+      lights?.follow(new T.Vector3(p.x, 1, p.z), cam)
       renderer.render(scene, cam)
       const x = (i % cols) * w * q, y = (v * rowsPer + Math.floor(i / cols)) * (h * q + bar)
       g.drawImage(renderer.domElement, x, y + bar)

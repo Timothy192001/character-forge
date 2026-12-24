@@ -242,6 +242,10 @@ def save(name, who, d, same, count):
                 view, old = g.j['bufferViews'][acc['bufferView']], g.array(a[key]).astype(float)
                 assert acc['componentType'] == 5126 and 'byteStride' not in view
                 new_ = np.where(np.abs(turn).max(1, keepdims=True) + np.abs(mine).max(1, keepdims=True) > 1e-6, new(old), old).astype('<f4')
+                if key == 'NORMAL':                               # a face's shapes turn these normals: where that would no longer fit, the old one stays
+                    for t in q.get('targets', ()):
+                        off = np.abs(np.linalg.norm(new_ + g.array(t['NORMAL']), axis=1) - 1) > .049
+                        new_[off] = old[off]
                 start = view.get('byteOffset', 0) + acc.get('byteOffset', 0)
                 data[start:start + new_.nbytes] = new_.tobytes()
                 if 'min' in acc:

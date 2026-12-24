@@ -29,6 +29,12 @@
       #looks button.swatch { width: 26px; height: 22px; padding: 0; background: var(--c); }
       #looks button.swatch.own { background: linear-gradient(135deg, var(--c) 49%, #2c2f35 51%); }
       #search { margin: 10px 16px 4px; flex: none; background: #15161a; border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; }
+      #face { margin-top: 8px; }
+      #faces { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+      #faces button { padding: 4px 0; font-size: 11px; font-weight: 500; }
+      #face label { display: flex; gap: 8px; align-items: center; margin-top: 5px; color: var(--dim); font-size: 11px; }
+      #strength { flex: 1; min-width: 0; accent-color: var(--accent); }
+      #strength:disabled { opacity: .4; }
       #list { overflow-y: auto; padding: 4px 8px 20px; flex: 1; }
       #list h2 { position: sticky; top: -4px; background: var(--panel); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); margin: 0; padding: 12px 8px 6px; }
       #list button { display: flex; width: 100%; justify-content: space-between; gap: 8px; background: none; border: 0; border-radius: 5px; padding: 5px 8px; text-align: left; font-weight: 400; }
@@ -71,6 +77,10 @@
         <div id="outfits" role="group" aria-label="Outfit"></div>
         <div id="looks" role="group" aria-label="Skin and hair"></div>
         <div id="gear" role="group" aria-label="Gear over the outfit"></div>
+        <div id="face" role="group" aria-label="Expression">
+          <div id="faces"></div>
+          <label>Strength <input id="strength" type="range" min="0" max="100" value="100" /></label>
+        </div>
       </div>
       <input id="search" type="search" placeholder="Find a move" aria-label="Find a move" />
       <div id="list"></div>

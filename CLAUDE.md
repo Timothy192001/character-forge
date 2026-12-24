@@ -161,13 +161,16 @@ design choices. Read `README.md` for the user-facing picture.
 - **Weight and impact (2026-12-23):** `source/motion/impact.py` (`Grounded`: `impact`, `heave`) is used by `earth()`, `water()`, `Parry_Earth` and `Parry_Water` only, so that Fire, Air
   and the shared clips do not change when it is edited. `source/qa/blows.py --old <folder>` measures order, load, hold and slip of every blow. Builds are deterministic:
   after a change to one element, `cmp` the other packs with the old ones. `extras.glb` holds clips of all elements: on a merge conflict rebuild it, do not pick a side.
+- **Carriage (2026-12-23):** idles and held guards breathe through `source/motion/breathing.py` (`breathe`, `settle`); walk, jog and sprint keep the head on its target with `steady()`
+  in `moves/locomotion.py`. `source/qa/bodywork.py --old <folder>` measures lean, counter-swing, gaze, breath, take-off and landing; `test_motion.py` (`Carriage`) holds the limits.
+  Do not change `Jump_Apex` or the height of `Jump_Start` in passing: the flips start from there (`cmp` `acrobatics.glb`).
 - **Fighters:** `source/fighters/recipes.json` + `build_fighters.py [names]`: MakeHuman body carried onto the rig, own skin / hair / eyes,
   garments cut and draped by a small cloth solver (`garments_cloth.c`, compiled on first use). Limits: 45,000 triangles, 10 materials, 8 MB.
   It sews anew only when the recipe or the body changed: after editing `garments*.py` run `garments_sew.py [names]` first.
   Air alone has `collar_turns` (recipe: the undershirt's collar turns with the raised hood) and an entry in `settle.MORE` (room at thighs and armholes).
 - **Double jump (2026-12-23):** `source/moves/acrobatics.py` -> `packs/acrobatics.glb` (`catalog.ACROBATICS`; packs beside the 100 are in `catalog.BESIDE`). Flips start from
   `Jump_Apex@1`; `whirling()` solves a flip several times and spreads the turn so that angular momentum stays the same (key only the body's shape and
-  the first `tumble` and the one 5 frames after `land`; Tim wants the flips wide and fluid, no tight ball: `test_motion.py` checks both). `GroundPound_Drop` starts at `DoubleJump_FrontFlip@14`, `GroundPound_Impact` at the end of the drop (`LOW` = its root height there).
+  the first `tumble` and the one 5 frames after `land`; Tim wants the flips wide and fluid, no tight ball, with leaning backs and slightly bent knees that never lock: `test_motion.py` checks all of it; `soft_knees` / `billows` are set in `aloft()` only, so other clips stay byte-identical). `GroundPound_Drop` starts at `DoubleJump_FrontFlip@14`, `GroundPound_Impact` at the end of the drop (`LOW` = its root height there).
 - **After changing bodies or clothes, in this order:** `source/envelope.py bending/fighters/*.glb` (outer shape the arms keep clear of),
   `source/clips.py build`, `source/fighters/settle.py` (gives covered trousers a `...Lining` of the
   coat's cloth, plays all clips, sets inner cloth back where it comes out; start it from freshly built fighters), `source/game_file.py`,
@@ -196,6 +199,18 @@ design choices. Read `README.md` for the user-facing picture.
   `settle.py` (monk, wanderer, royal: the ones with a skirt), `build_gear.py --gear_more`, `manifest.list_fighters`. Gear for them is a second file (`gear_more`), so that the first stays under 5 MB.
   `hair_styles.py` + `build_hair.py` -> `hair/<who>_hair.glb` (`Hair` on the head bone with shapes `hood` and `band`; `HairLoose` hidden in a hood). `looks.py` -> `skins/` (masks for one shader in
   `game/looks.ts`): run it after a change to `skin.py`. `qa/check_looks.py` measures hair. `Bender.look({skin, hair, hairColour})`; the viewer keeps them in the address.
+- **Realistic look (2026-12-23):** `runtime/src/realism.ts` (materials by name through `surfaceOf`, own shader parts in `onBeforeCompile`) and `runtime/src/studio.ts`
+  (`CharacterLights`: key, fill, two rims, soft-box surroundings) work while drawing; no GLB changes. `loadCharacter` applies the materials itself (`{ plain: true }` leaves them
+  out); the bending viewer uses `RealisticLook` (`refresh()` after `wear()` and `look()`, `update(dt)` for the ripple). The viewer therefore needs `runtime/`. A new material name must fit
+  `surfaceOf` or it stays plain. `Material.clone()` drops the shader parts: clone first, then `realisticMaterial` (it keeps the shader parts of the material it copies: skin tones). The ripple only moves cloth outward (at most 14 mm, cloth
+  bones only), so nothing below can come through. Compare with `shoot.mjs --look`; tests: `runtime/test/realism.test.ts`.
+- **Faces (2026-12-23):** `source/fighters/faces.py` (`SHAPES`: MakeHuman's expression units, each face in two halves, `effort` / `effort_mouth`; lids fitted to the ball, `hand()` for
+  knuckles) gives the morph targets of Skin, Eyes, Brows, Lashes and the new `Mouth` (`mouth.py`: teeth, tongue, cheeks; shares the picture and material of the eyes, because the
+  outfits already have 10 materials). Targets are sparse and always have POSITION and NORMAL (three.js adds the normals twice otherwise). The strip that closed the lips hangs on
+  the lower lip (`faces.lips`). `rims()` is the hidden edge on the ball, `lids()` the visible one.
+  `NARROW` keeps narrow eyes from shutting on focus / effort; `still` in `skin.build` holds the neck where a collar touches it. Runtime: `game/expressions.ts` (stands alone, no `runtime/`), `Bender.setExpression`,
+  `FACES` / `faceOf` in the loader choose by move. Tests: `test_faces.py`, `test_expressions.ts`; pictures: `shoot.mjs --face "effort/blink=.5"`. Robes stay just below 8 MB: the trim sheet is
+  1536 px there and 1024 px in outfits with armour. **If a GLB conflicts in a merge, merge the sources and rebuild (all of `build_fighters.py`, `settle.py`, `game_file.py`); do not pick a side.**
 - **Never commit** V68's own file (private, both repositories are public). Fighters here are made only from CC0 parts (`bending/CREDITS.md`).
 
 ## Roadmap

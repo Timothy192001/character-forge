@@ -10,6 +10,7 @@
 //   fighter.on.fx = (fx) => spawnEffect(fx.name, fighter.place(fx))
 //   fighter.on.hit = (box, first) => first && strike(fighter.place(box), box.radius, box.damage)
 //   if (await fighter.cast('Earth_Splitstone')) sound.play()     // false: no stamina, still cooling down, or busy
+//   fighter.setExpression('effort', 0.8)                        // a face by name; 'auto' (from the start) lets the moves choose it
 //   fighter.update(dt)                                           // every frame: pose, travel, effects, blows, stamina
 //
 // Everything is timed by the manifest: frame 1 is time 0, 30 frames a second.
@@ -19,6 +20,9 @@ import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { hairMaterial, maskTexture, pressHair, skinMaterial, type HairColour, type HairTable, type Look, type Masks, type Rgb, type SkinTable } from './looks.ts'
 
 export type { HairColour, HairStyle, Look, Rgb, SkinColours, SkinTone } from './looks.ts'
+import { type Change, type Expression, type ExpressionName, Expressions } from './expressions.ts'
+
+export { EXPRESSIONS, type Expression, type ExpressionName, Expressions } from './expressions.ts'
 
 export type FighterName = 'earth' | 'stone' | 'water' | 'fire' | 'air'
 /** What a fighter wears: the robe, close-fitting battlegear, laced samurai armour, bare chest and sash (the women wear a chest wrap), a
@@ -141,6 +145,28 @@ function takeTravel(clip: T.AnimationClip, info: ClipInfo, rest: T.Quaternion): 
   clip.tracks = clip.tracks.filter((t) => t !== place && t !== turn)
   clip.tracks.push(new T.VectorKeyframeTrack('root.position', times, height), new T.QuaternionKeyframeTrack('root.quaternion', times, tilt))
   return out
+}
+
+/** Moves that show on the face without a blow of their own. */
+const FACES: [RegExp, Expression, number][] = [
+  [/^(Hit_|Knock)/, 'pain', 1],
+  [/^(Break_Free|Kip_Up)/, 'effort', 0.6],
+  [/^(Guard_|Parry_|Duck|Match_Intro)/, 'focus', 0.85],
+  [/Duel_Emote/, 'smirk', 0.9],
+  [/^(Water_Healing_Stance|Stamina_|Idle_|Walk_|Land_Soft)/, 'neutral', 1],
+  [/^(Jog_|Pivot_|Jump_|Land_|DoubleJump_)/, 'focus', 0.3],
+  [/^(Sprint_|Evade_|Dodge_|Backflip)/, 'focus', 0.5],
+]
+
+/** The face that belongs to a moment of a move: set before the blow, a shout while it lands (the harder the blow, the louder), and pain
+    that fades after a hit. */
+export function faceOf(name: string, info: ClipInfo, time: number): [Expression, number] {
+  const blow = info.hitboxes.find((h) => time >= h.time[0] - 0.14 && time <= h.time[1] + 0.1)
+  if (blow) return ['effort', Math.min(1, 0.45 + (blow.damage ?? 10) / 55)]
+  const [, face, strength] = FACES.find(([word]) => word.test(name)) ?? [0, 'focus' as Expression, 0.75]
+  if (face !== 'pain') return [face, strength]
+  const left = 1 - time / Math.min(info.duration, 1.1)
+  return left > 0.35 ? ['pain', strength * Math.min(1, 0.4 + left)] : ['focus', 0.7]
 }
 
 export class BendingLibrary {
@@ -284,6 +310,9 @@ export class Bender {
   worn: Gear[] = []
   readonly name: FighterName
   readonly outfit: Outfit
+  /** Blinking, breath and expressions: see expressions.ts. */
+  readonly face: Expressions
+  private auto = true
   private clothes: T.SkinnedMesh[] = []
   private extra: T.SkinnedMesh[] = []
   private dressing = 0
@@ -311,6 +340,33 @@ export class Bender {
     })
     this.root.add(model)
     this.mixer = new T.AnimationMixer(model)
+    this.face = new Expressions(model)
+  }
+
+  /** Show a face by name: neutral, focus, effort, pain or smirk, strength 0 to 1. It stays until another one is set. 'auto': the moves
+      choose it again, as they do from the start. hold: only for so many seconds, over what the moves show. */
+  setExpression(name: ExpressionName | 'auto', strength = 1, change: Change = {}) {
+    if (name === 'auto') {
+      this.auto = true
+      this.held = 0
+      return
+    }
+    this.face.setExpression(name, strength, this.auto ? { fade: change.fade } : change)
+    if (this.auto && change.hold !== undefined) this.held = change.hold
+    else if (change.hold === undefined) this.auto = false
+  }
+  /** Seconds that a face set by hand still stays while the moves choose. */
+  private held = 0
+
+  /** Move the face on by dt seconds. `update` does it; call it yourself only while the fighter stands still in a pause. */
+  express(dt: number) {
+    const c = this.current
+    this.held = Math.max(0, this.held - dt)
+    if (this.auto && !this.held) {
+      const [name, strength] = c ? faceOf(c.name, c.info, c.time) : (['neutral', 1] as const)
+      if (name !== this.face.expression || strength !== this.face.strength) this.face.setExpression(name, strength)
+    }
+    this.face.update(dt)
   }
 
   /** Put on exactly this gear, and take off whatever else was on. Of two items for the same place the later one stays. It moves with the
@@ -326,6 +382,7 @@ export class Bender {
     this.extra = all.filter((o) => o.userData.outfit === this.outfit && on.includes(o.userData.item)).map((o) => this.join(o))
     this.gearHides = on.flatMap((g) => items![g].hides)
     this.worn = on
+    this.face.masked = on.includes('menpo') // no shouting through a closed mask
     this.arrange()
     return true
   }
@@ -475,6 +532,11 @@ export class Bender {
   }
 
   update(dt: number) {
+    this.advance(dt)
+    this.express(dt)
+  }
+
+  private advance(dt: number) {
     for (const [move, left] of this.cooling) this.cooling.set(move, Math.max(0, left - dt))
     const c = this.current
     if (!c || c.info.loop || c.time >= c.info.duration) this.stamina = Math.min(100, this.stamina + dt * this.recovery)

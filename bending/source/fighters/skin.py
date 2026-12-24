@@ -8,6 +8,7 @@ is a pit, a freckle is not.
 
 Pictures: colour (occlusion tinted red, as light bleeds through skin), normal map, and occlusion / roughness.
 """
+import copy
 import hashlib
 import json
 import os
@@ -515,7 +516,8 @@ def brow_zone(Q, width=1., arch=.4, wobble=0.):
 
 def hand_marks(c):
     """What the painter needs for the left hand, from its joints and nails in the neutral mesh: relief (m) of knuckle folds,
-    tendons and creases; blood; how far a pixel faces the back of the hand (0 palm .. 1 back); nail plates; their free edges."""
+    tendons and creases; blood; how far a pixel faces the back of the hand (0 palm .. 1 back); nail plates; their free edges; the groove
+    round each nail."""
     m = np.flatnonzero(c.piece == HAND)
     q, n = c.Q[m], c.N[m]
     v, f = base_mesh()[0], human.skin_faces()[0]
@@ -545,8 +547,8 @@ def hand_marks(c):
             near = (own == k - 1) * np.exp(-(np.linalg.norm(np.cross(q - joint, along), axis=1) / .11) ** 4)
             if a > 1:
                 window = np.exp(-(t / (.036 if a == 2 else .026)) ** 2) * near
-                relief += window * top * (.00010 - (.5 - .5 * np.cos(t / .0165 * 2 * np.pi)) ** 1.5 * .00020)
-                relief -= near * (1 - top) * np.exp(-(t / .007) ** 2) * .00028
+                relief += window * top * (.00014 - (.5 - .5 * np.cos(t / .0165 * 2 * np.pi)) ** 1.5 * .00030)
+                relief -= near * (1 - top) * (np.exp(-(t / .007) ** 2) * .00046 + .5 * np.exp(-((t - .022) / .005) ** 2) * .00020)
             blood += near * top * np.exp(-(t / .05) ** 2) * (.45 if a == 1 else .28)
         blood += (1 - top) * np.exp(-(np.linalg.norm(q - at(k, 4), axis=1) / .1) ** 2) * .4
         if k > 1:                                                 # the tendon from the wrist to the knuckle
@@ -554,11 +556,24 @@ def hand_marks(c):
             t = np.clip((q - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)
             relief += (top * np.exp(-(np.linalg.norm(np.cross(q - a, unit(b - a)), axis=1) / .032) ** 2) * step((t - .25) / .4)
                        * step((1 - t) / .12) * .0009)
+    # the lines of the palm: above the fingers' roots, across the middle, and round the ball of the thumb
+    flat = np.stack([(q - wrist) @ across, (q - wrist) @ unit(at(3, 1) - wrist)], 1) + noise(c.P[m], .007, 43)[:, None] * .008
+    on = lambda k, share, aside=0.: [(at(k, 1) + share * (wrist - at(k, 1)) - wrist) @ across + aside, (at(k, 1) + share * (wrist - at(k, 1)) - wrist)
+                                     @ unit(at(3, 1) - wrist)]
+    for path, deep in (([on(5, .24, -.09), on(4, .22), on(3, .15), on(2, .02, -.09)], 1.), ([on(2, .24, .10), on(3, .36), on(4, .50), on(5, .60)], .8),
+                       ([on(2, .22, .10), on(2, .42, -.05), on(3, .66, .03), on(3, .92, .08)], 1.1)):
+        path = np.array(path)
+        for _ in range(3):                                        # cut the corners: a soft curve
+            p, n_ = path[:-1], path[1:]
+            path = np.concatenate([path[:1], np.stack([.75 * p + .25 * n_, .25 * p + .75 * n_], 1).reshape(-1, 2), path[-1:]])
+        far, t = lines(flat, [path])
+        relief -= (1 - top) * deep * np.exp(-(far / .0068) ** 2) * step(t / .1) * step((1 - t) / .2) * .00026
     out = [np.zeros(len(c.Q), np.float32) for _ in range(3)]
     for o, x in zip(out, (relief, blood, top)):
         o[m] = x
     plate, edge = (c.flat(blur(c.image(np.isin(c.quad, g).astype(np.float32)), 1)) for g in (sum(NAILS.values(), ()), NAIL_EDGE))
-    return *out, plate, edge
+    wide = c.flat(blur(c.image((np.isin(c.quad, (*sum(NAILS.values(), ()), *NAIL_EDGE))).astype(np.float32)), 4))
+    return *out, plate, edge, 4 * wide * (1 - wide) * (1 - np.clip(plate + edge, 0, 1))
 
 
 def paint(person, look, hidden, hair=(30, 24, 21)):
@@ -573,7 +588,7 @@ def paint(person, look, hidden, hair=(30, 24, 21)):
     face, ear, hand, x = c.piece == HEAD, c.piece == EAR, c.piece == HAND, np.abs(c.Q[:, 0])
     front = face & (Q[:, 2] > .9)
     soft, mid, small = noise(P, .013, seed), noise(P, .0045, seed + 1), noise(P, .0016, seed + 2)
-    knuckle, hand_blood, top, nail, nail_edge = hand_marks(c)
+    knuckle, hand_blood, top, nail, nail_edge, fold_ = hand_marks(c)
     a, marks = photo_tone(c, look['photo'], look['tone'])
     palm = np.log(linear(np.array(look['palm'], np.float32) / 255)) - np.log(linear(np.array(look['tone'], np.float32) / 255))
     a[hand] += (1 - top[hand, None]) * palm
@@ -632,7 +647,9 @@ def paint(person, look, hidden, hair=(30, 24, 21)):
         a -= (np.exp(-(far / (1.3 * w)) ** 2) * fold * 650)[:, None] * np.float32([.6, .85, .85])
     ridge = np.cos((Q[:, 0] + .006 * noise(P, .006, seed + 23)) / .0135 * 2 * np.pi + 1.5 * mid)
     height += mouth * (.00004 * ridge * (.5 + .5 * soft) - .00004)
-    height += knuckle
+    height += knuckle - .00016 * fold_
+    # skin folds are darker and redder than they are deep, or they vanish in soft light
+    a -= (np.clip(-knuckle / .00030, 0, 1.2) + .7 * fold_)[:, None] * np.float32([.16, .30, .30])
 
     # scars: a pale, smooth, slightly raised line without pores or hairs
     scar = np.zeros(len(Q), np.float32)
@@ -774,9 +791,10 @@ def painted(person, look, occluders):
     return _painted[mark][1]
 
 
-def build(person, look, covered=None, occluders=(), triangles=8600):
+def build(person, look, covered=None, occluders=(), triangles=8600, hood=False):
     """-> ([Part], {name: Material}). look: the recipe's `skin` settings; covered: (13380,) bool, points that no pose ever shows;
     occluders: clothes in the design pose as (points, tris, joints, weights)."""
+    import faces                                                  # it needs this module itself
     look = dict(look)
     use, piece, place = layout()
     f = human.skin_faces()[0][use]
@@ -791,22 +809,49 @@ def build(person, look, covered=None, occluders=(), triangles=8600):
         os.replace(file[:-4] + '.new.npz', file)
     done = np.load(file)
     corner = np.arange(len(use) * 4).reshape(-1, 4)
-    bare = np.ones(len(use), bool) if covered is None else ~covered[f].all(1)
+    bare = (np.ones(len(use), bool) if covered is None else ~covered[f].all(1))
+    # in the wide collar of a hood the skin would end in steps that show: it runs on a little there, deeper and deeper under the cloth
+    sunk, front = np.zeros(SKIN), person.design[f].mean(1)[:, 2] > person.design_world[N['neck_01'], 2, 3]
+    if covered is not None and hood:
+        for deep in (.003, .008):
+            have = np.isin(np.arange(SKIN), f[bare])
+            more = ~bare & (piece == NECK) & front & have[f].any(1)
+            sunk[np.setdiff1d(f[more], f[bare])] = deep
+            bare = bare | more
+    person = copy.copy(person)
+    person.points = person.points - sunk[:, None] * person.normals
     tris = np.concatenate([corner[bare][:, [0, 1, 2]], corner[bare][:, [0, 2, 3]]])
     ids, uv = f.ravel(), place.reshape(-1, 2) / SIZE
     tris = tris[[len(set(t)) == 3 for t in ids[tris]]]
+    # the lips can part: the strip between them hangs on the lower one alone
+    strip = np.isin(ids, faces.lips()[0]) & np.repeat(use >= SLIT, 4)
     # one point per place in the picture
-    _, first, same = np.unique(np.c_[ids, np.round(uv * 1e5)], axis=0, return_index=True, return_inverse=True)
-    ids, uv, tris = ids[first], uv[first], same.reshape(-1)[tris]
+    _, first, same = np.unique(np.c_[ids, strip, np.round(uv * 1e5)], axis=0, return_index=True, return_inverse=True)
+    ids, uv, strip, tris = ids[first], uv[first], strip[first], same.reshape(-1)[tris]
     kind = np.full(SKIN, -1)
     kind[f.ravel()] = np.repeat(piece, 4)
     Q = base_mesh()[0][:SKIN]
     hairy = hair_zone(Q) * (kind == HEAD)
-    matters = np.choose(kind.clip(0), [1, 1.5, .8, 1, .8]) * np.where((kind == HEAD) & (Q[:, 2] > .6), 4, 1) * (1 - .9 * hairy)
-    tris = thin([person.design[ids], human.pose(person.points[ids], person.joints[ids], person.weights[ids], bent())], tris,
-                np.unique(ids, return_inverse=True)[1], uv, person.design_normals[ids], triangles, matters[ids])
+    matters = np.choose(kind.clip(0), [1, 1.5, 1.6, .7, .7]) * np.where((kind == HEAD) & (Q[:, 2] > .6), 4, 1) * (1 - .9 * hairy)
+    # the lids and lips bend most of all, and a fist lies near the eye of the camera
+    matters = matters * np.where((kind == HEAD) & (np.linalg.norm((Q - [0, 7.28, 0]) * [0, 1, 0] + (np.abs(Q) - [.31, 0, 0]) * [1, 0, 0], axis=1) < .22)
+                                 & (Q[:, 2] > .9), 1.6, 1)
+    # cords of the neck and the skin under a dropping jaw must not come through a collar: what lies near cloth below the chin keeps still
+    still, low = np.zeros(SKIN), np.flatnonzero(person.design[:, 1] < person.landmarks['chin'][1] + .012)
+    cloth = np.concatenate([o[0] for o in occluders]) if len(occluders) else np.zeros((0, 3))
+    neck = person.design_world[N['neck_01'], :3, 3]
+    low, cloth = (x[np.linalg.norm(q - neck, axis=1) < .20] for x, q in ((low, person.design[low]), (cloth, cloth)))
+    for k in np.array_split(low, max(len(low) // 200, 1)) if len(cloth) else ():
+        still[k] = 1 - step((np.linalg.norm(person.design[k][:, None] - cloth[None], axis=2).min(1) - .006) / .016)
+    still = human.smooth(still[:, None], 3)[:, 0]
+    after = faces.of_skin(person, ids, strip, still)
+    tris = thin([person.design[ids], sum(after[k][0] for k in ('blink', 'effort', 'effort_mouth')) - 2 * person.design[ids],
+                 human.pose(person.points[ids], person.joints[ids], person.weights[ids], bent())], tris,
+                np.unique(ids + SKIN * strip, return_inverse=True)[1], uv, person.design_normals[ids], triangles, matters[ids])
     soft = {'KHR_materials_sheen': {'sheenColorFactor': look.get('sheen', [.05, .03, .025]), 'sheenRoughnessFactor': .45},
             'KHR_materials_specular': {'specularFactor': .6}}
     return [Part('Skin', person.points[ids], tris, person.joints[ids], person.weights[ids], 'skin', uv=uv,
-                 normals=person.normals[ids], kind='skin')], {
+                 normals=person.normals[ids], kind='skin', more={'closed': faces.shapes(person)[2]},
+                 shapes={k: faces.rest(person, person.joints[ids], person.weights[ids], person.design[ids], p, person.design_normals[ids], n)
+                         for k, (p, n) in after.items()})], {
         'skin': Material(color=done['arr_0'], normal=done['arr_1'], orm=done['arr_2'], occlusion=True, extensions=soft)}

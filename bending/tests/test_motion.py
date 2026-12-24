@@ -16,6 +16,9 @@ from motion import drape                                          # noqa: E402
 from motion.clip import Clip                                      # noqa: E402
 from motion.gait import gait                                      # noqa: E402
 from motion.solve import match, ready, solve                      # noqa: E402
+sys.path.insert(0, os.path.join(rig.HERE, 'qa'))
+import bodywork                                                   # noqa: E402
+from strikes import bend                                          # noqa: E402
 from moves import _tests                                          # noqa: E402
 
 
@@ -111,6 +114,46 @@ class Life(unittest.TestCase):
         self.assertLess(np.abs(still['chest'] - n.guard(40).fine()[0]['chest'])[:20].max(), 1e-9)
 
 
+class Carriage(unittest.TestCase):
+    """How a body carries itself: gaits, stances, the take-off and the landing (numbers of qa/bodywork.py)."""
+    def numbers(self, name):
+        s = clips.get(name)
+        return bodywork.measure(name, s.P, s.D)
+
+    def test_runners_lean_swing_against_the_hips_and_hold_the_head_still(self):
+        for name, lean in (('Walk_Forward', (5, 11)), ('Jog_Forward', (13, 24)), ('Sprint_Loop', (24, 36))):
+            with self.subTest(clip=name):
+                r = self.numbers(name)
+                self.assertTrue(lean[0] < r['lean'] < lean[1], r['lean'])
+                self.assertGreater(r['hips'], 10)
+                self.assertLess(r['against'], -.9, 'the shoulders do not turn against the hips')
+                self.assertLess(r['cross'], -.8, 'an arm swings with the leg of its own side')
+                self.assertLess(r['head'], 1.5, 'the head turns with the shoulders')
+                self.assertGreater(r['gaze'], .7, 'the face tips up while the head rises')
+
+    def test_whoever_stands_breathes_and_shifts_his_weight(self):
+        for name in bodywork.STANCES:
+            with self.subTest(clip=name):
+                r = self.numbers(name)
+                self.assertTrue(1. < r['breath'] < 3.5, r['breath'])            # cm
+                self.assertTrue(3.5 < r['shift'] < 20, r['shift'])
+
+    def test_the_legs_are_open_before_they_leave_the_ground(self):
+        s = clips.get('Jump_Start')
+        off = next(e['frame'] for e in s.clip.events if e['name'] == 'leap') - 1
+        for k in 'lr':
+            self.assertLess(bend(s.P, f'thigh_{k}', f'calf_{k}', f'foot_{k}')[off], 25)
+        self.assertGreater(self.numbers('Jump_Start')['dip'], 20)
+
+    def test_a_landing_runs_up_through_the_body(self):
+        s, r = clips.get('Land_Soft'), self.numbers('Land_Soft')
+        trunk = s.P['neck_01'] - s.P['pelvis']
+        folded = int(np.arctan2(-trunk[:, 1], trunk[:, 2]).argmax()) + 1
+        self.assertGreaterEqual(folded, r['at'] + 2, 'hips and back give at the same moment')
+        self.assertGreater(r['dip'], 45)
+        self.assertLess(r['soft'], 3.5)
+
+
 class Solver(unittest.TestCase):
     def test_every_trial_clip_keeps_the_limits(self):
         for name in [*_tests.CLIPS, 'Example_Jab']:
@@ -178,6 +221,25 @@ class Solver(unittest.TestCase):
                 self.assertGreater(reach[aloft].min(), .70, 'a cramped ball')                                       # hands and feet, metres from the middle
                 fall = np.diff(s.com[3:27, 2], 2) * rig.FPS ** 2
                 self.assertLess(np.abs(fall + 9.81).max(), 2.5)                # m/s2 between single frames: 3 mm
+
+    def test_flips_are_bodies_and_not_boards(self):
+        """Soft knees that never lock or snap, one leg ahead of the other, a back that bends both ways, hips before chest, and knees that take the landing."""
+        from motion.vec import back
+        from qa.strikes import bend
+        for name, side, land in (('DoubleJump_FrontFlip', False, 29), ('DoubleJump_BackFlip', False, 29), ('DoubleJump_SideFlip_Left', True, 28), ('DoubleJump_SideFlip_Right', True, 29)):
+            with self.subTest(clip=name):
+                s = clips.get(name)
+                knee = np.array([bend(s.P, f'thigh_{k}', f'calf_{k}', f'foot_{k}') for k in 'lr'])
+                air = knee[:, :land - 1]
+                self.assertGreater(air.min(), 20, 'a locked knee')                      # degrees
+                self.assertLess(air[:, 5:].max(), 102, 'a cramped ball')
+                self.assertLess(np.abs(np.diff(air[:, 5:], axis=1)).max(), 21, 'a knee snaps')     # from one frame to the next, up to the floor
+                self.assertGreater(np.abs(air[0] - air[1])[7:22].max(), 15, 'both legs do the same')
+                self.assertGreater(knee[:, land:land + 7].max(), 105, 'a stiff landing')
+                R = back(s.D['pelvis']) @ s.D['spine_03']
+                spine = np.degrees(np.arcsin(np.clip(R[:, 0, 2] if side else -R[:, 1, 2], -1, 1)))[2:land]
+                self.assertGreater(np.ptp(spine), 45, 'a stiff back')
+                self.assertGreater(min(spine.max(), -spine.min()), 12, 'the back only bends one way')
 
     def test_hands_stay_out_of_the_robe(self):
         """Hands that are asked to go into the belly, or into the small of the back, come to rest on the robe without a jump."""

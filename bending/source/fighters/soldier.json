@@ -37,6 +37,7 @@
         "tints": {"Pockets:under": "#5a5442"}}}},
   "earth_soldier": {
     "of": "earth",
+    "narrow": 0.85,
     "title": "Earth, field soldier",
     "light": true,
     "bare": true,

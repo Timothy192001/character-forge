@@ -49,6 +49,10 @@ the first and last frame. The big wind-up is still yours to key: go the other wa
 chest and hand one after the other (2 frames apart).
 Robe, sleeves and hood follow on their own (`motion/drape.py`, 13 cloth bones, worked out from the finished motion): nothing to key.
 
+Stances that are held (loops) get their breath from `breathe(m, breaths, deep)` and a slow change of legs from `settle(m)` (`motion/breathing.py`). A gait keeps its head
+on the target with `steady(m, turn, phase, nod, bob)` (`moves/locomotion.py`): give it the turn and the phase of the chest. Numbers for both, for the take-off and for the
+landing: `python3 bending/source/qa/bodywork.py --old <folder>`.
+
 ## Weight and impact (Earth, Stone, Water, Ice)
 
 `earth()` and `water()` return a `Grounded` clip (`motion/impact.py`). It has all of the above and two more:
@@ -81,6 +85,9 @@ retime and add keys. Platform clips (a slab, a column): set `m.platform = True` 
 to the platform and `root` = (lat, fwd, up, yaw, pitch, roll) moves the platform.
 
 Flips with a natural spin: key only the shape of the body, and let `whirling` in `moves/acrobatics.py` work out how fast it turns.
+`aloft` begins such a clip. In it a leg off the ground never locks (`m.soft_knees`, degrees that stay in the knee) and the skirt swings free of the legs
+also upside down (`m.billows`). Write the legs with `bent(knee, out, fwd, up)`: 40-50 degrees in the leading leg, 55-70 in the trailing one. Key the
+hips first and the chest and arms about a frame later, and let the back bend both ways: into the turn, and out of it before the landing.
 The flips are meant to be wide: long legs, open arms. The turn is wound up over the first frames and runs out through the landing.
 Kicks, punches and jumps in numbers (knee at the blow, hip lead, speed, landing), against an older build: `python3 bending/source/qa/strikes.py --old <folder>`.
 

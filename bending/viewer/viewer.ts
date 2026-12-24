@@ -2,8 +2,9 @@
 // ../game/bending-library.ts.
 import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import { type Bender, BendingLibrary, type ClipInfo, type FighterName, type Fx, type Gear, type HairColour, type HairStyle, type Hitbox, type Look, type Outfit, type Rgb, type SkinTone } from '../game/bending-library.ts'
+import { type Bender, BendingLibrary, EXPRESSIONS, type Expression, type ClipInfo, type FighterName, type Fx, type Gear, type HairColour, type HairStyle, type Hitbox, type Look, type Outfit, type Rgb, type SkinTone } from '../game/bending-library.ts'
+import { RealisticLook } from '../../runtime/src/realism.ts'
+import { CharacterLights } from '../../runtime/src/studio.ts'
 
 const $ = <E extends HTMLElement>(id: string) => document.getElementById(id) as E
 const FIGHTERS: [FighterName, string, number][] = [['stone', 'Stone', 0x9a8f80], ['earth', 'Earth', 0x7d9a4e], ['water', 'Water', 0x3f8fd0], ['fire', 'Fire', 0xe0592a], ['air', 'Air', 0xe8c777]]
@@ -26,16 +27,7 @@ view.prepend(renderer.domElement)
 const scene = new T.Scene()
 scene.background = new T.Color(0x6f757c)
 scene.fog = new T.Fog(0x6f757c, 12, 34)
-scene.environment = new T.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture
-scene.environmentIntensity = 0.5
-const sun = new T.DirectionalLight(0xfff0dc, 2.4)
-sun.castShadow = true
-sun.shadow.mapSize.set(2048, 2048)
-Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3.4, bottom: -3, near: 0.5, far: 14 })
-sun.shadow.bias = -0.0004
-sun.shadow.normalBias = 0.012
-const rim = new T.DirectionalLight(0xbcd4ff, 0.9)
-scene.add(sun, sun.target, rim, rim.target)
+const lights = new CharacterLights(renderer, scene, { reach: 3.4 })
 const floor = new T.Mesh(new T.CircleGeometry(40, 64).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: 0x6b6862, roughness: 0.95 }))
 floor.receiveShadow = true
 const grid = new T.GridHelper(80, 80, 0x3d3f42, 0x55575a)
@@ -49,7 +41,7 @@ orbit.enableDamping = true
 orbit.maxPolarAngle = Math.PI * 0.55
 orbit.minDistance = 0.5
 orbit.maxDistance = 16
-const VIEWS: [string, [number, number, number], number, number][] = [['Game', [-0.35, 0.42, -1], 1.1, 6], ['Front', [0, 0.08, 1], 1, 4.6], ['Side', [1, 0.08, 0], 1, 4.6], ['Face', [0.25, 0.05, 1], 1.68, 1.5], ['Free', [0.55, 0.16, 0.8], 1, 4.8]]
+const VIEWS: [string, [number, number, number], number, number][] = [['Game', [-0.35, 0.42, -1], 1.1, 6], ['Front', [0, 0.08, 1], 1, 4.6], ['Side', [1, 0.08, 0], 1, 4.6], ['Face', [0.25, 0.05, 1], 1.68, 1.05], ['Free', [0.55, 0.16, 0.8], 1, 4.8]]
 for (const [name, dir, height, far] of VIEWS) {
   const b = document.createElement('button')
   b.textContent = name
@@ -78,10 +70,12 @@ blow.visible = false
 scene.add(blow)
 
 // ---- what is on
-let fighter: Bender | undefined, who: FighterName = 'stone', outfit: Outfit = 'robe', clip = '', info: ClipInfo | undefined
+let fighter: Bender | undefined, surface: RealisticLook | undefined, who: FighterName = 'stone', outfit: Outfit = 'robe', clip = '', info: ClipInfo | undefined
 const gear = new Set<Gear>()
 const look: Look = {}
 let running = true, rest = 0, ticket = 0, bones: T.SkeletonHelper | undefined
+let face: Expression | 'auto' = 'auto'
+const strength = () => +$<HTMLInputElement>('strength').value / 100
 const checked = (id: string) => $<HTMLInputElement>(id).checked
 
 async function pickFighter(name: FighterName, first = '') {
@@ -92,10 +86,13 @@ async function pickFighter(name: FighterName, first = '') {
   busy.textContent = 'Loading ' + name
   const next = await lib.spawn(name, outfit)
   await Promise.all([next.wear(...gear), next.look(look)])
+  next.setExpression(face, strength())
   if (mine !== ticket) return
   fighter?.root.removeFromParent()
+  surface?.dispose()
   bones?.removeFromParent()
   fighter = next
+  surface = new RealisticLook(next.root)
   fighter.on = {
     fx: (fx: Fx) => {
       if (!checked('marks')) return
@@ -138,6 +135,7 @@ async function restyle(what: keyof Look, value?: string) {
   const mine = ticket
   busy.textContent = 'Loading looks'
   await fighter?.look(look)
+  surface?.refresh()
   if (mine === ticket) busy.textContent = ''
 }
 function showLook() {
@@ -160,9 +158,18 @@ async function toggle(item: Gear) {
   const mine = ticket
   busy.textContent = 'Loading gear'
   await fighter?.wear(...gear)
+  surface?.refresh()
   if (mine === ticket) busy.textContent = ''
 }
 const showGear = () => $('gear').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(gear.has(b.dataset.gear as Gear))))
+
+/** Show a face; 'auto' lets the moves choose. */
+function pickFace(name: Expression | 'auto') {
+  face = name
+  fighter?.setExpression(face, strength())
+  $('faces').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.face === face)))
+  $<HTMLInputElement>('strength').disabled = face === 'auto' || face === 'neutral'
+}
 
 function restart() {
   if (!fighter) return
@@ -291,6 +298,16 @@ for (const [title, slots] of [['Gauntlets', ['arms']], ['Accessories', ['face', 
   }
   $('gear').append(label, row)
 }
+for (const name of ['auto', ...EXPRESSIONS] as const) {
+  const b = document.createElement('button')
+  b.textContent = { auto: 'Auto', neutral: 'Neutral', focus: 'Focus', effort: 'Shout', pain: 'Pain', smirk: 'Smirk' }[name]
+  b.title = name === 'auto' ? 'The move chooses the face' : `fighter.setExpression('${name}', ${name === 'neutral' ? 1 : 'strength'})`
+  b.dataset.face = name
+  b.onclick = () => pickFace(name)
+  $('faces').append(b)
+}
+$('strength').oninput = () => pickFace(face)
+pickFace(face)
 for (const [, pack] of Object.entries(lib.manifest.packs)) {
   const box = document.createElement('section'), h = document.createElement('h2')
   h.textContent = `${pack.title} (${pack.clips.length})`
@@ -349,8 +366,10 @@ function frame() {
         fighter.root.position.z += info.speed.forward * k
       }
     }
+    if (!running || (!info.loop && fighter.current.time >= info.duration)) fighter.express(dt) // the face lives on in a pause
     if (checked('stay')) fighter.root.position.set(0, 0, 0)
     if (fighter.root.position.length() > 25) restart()
+    if (running) surface?.update(dt)
     // the camera goes along
     fighter.root.updateMatrixWorld(true)
     fighter.root.getObjectByName('pelvis')!.getWorldPosition(now)
@@ -373,10 +392,8 @@ function frame() {
     if (u >= 1) s.mesh.removeFromParent(), s.mesh.material.dispose(), sparks.splice(i, 1)
   }
   orbit.update()
-  sun.position.copy(orbit.target).add(new T.Vector3(2.4, 5, 3))
-  sun.target.position.copy(orbit.target)
-  rim.position.copy(orbit.target).add(new T.Vector3(-3, 3, -4))
-  rim.target.position.copy(orbit.target)
+  camera.updateMatrixWorld()
+  lights.follow(orbit.target, camera)
   renderer.render(scene, camera)
 }
 const [start, first, worn, extra, own] = location.hash.slice(1).split('/')
@@ -390,4 +407,4 @@ for (const g of (extra ?? '').split('+')) if (lib.manifest.gear && g in lib.mani
 showGear()
 await pickFighter(FIGHTERS.some(([n]) => n === start) ? (start as FighterName) : 'stone', first)
 frame()
-;(window as any).viewer = { lib, go, pickClip, pickFighter, restyle, get fighter() { return fighter } }
+;(window as any).viewer = { lib, go, pickClip, pickFighter, pickFace, restyle, get fighter() { return fighter } }

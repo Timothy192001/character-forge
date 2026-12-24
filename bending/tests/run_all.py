@@ -26,6 +26,8 @@ TESTS = {
     'checks': ('the checks find what they should find', [sys.executable, 'bending/tests/test_checks.py'], False),
     'library': ('the files are what the manifest says', [sys.executable, 'bending/tests/test_library.py'], False),
     'game': ('it plays in three.js as a game uses it', [*NODE, 'bending/tests/test_game.ts'], False),
+    'faces': ('lids shut, lips part, nothing comes through a cheek', [sys.executable, 'bending/tests/test_faces.py'], False),
+    'expressions': ('faces by name, blinking and breath in three.js', [*NODE, 'bending/tests/test_expressions.ts'], False),
     'gltf': ('the official glTF validator and the three.js loader', ['node', QA + 'validate.mjs'], False),
     'blender': ('every file opens in Blender', ['blender', '-b', '--factory-startup', '-P', QA + 'in_blender.py', '--'], True),
     'types': ('TypeScript', ['node', 'node_modules/typescript/bin/tsc', '--noEmit'], False),

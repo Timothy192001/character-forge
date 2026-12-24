@@ -10,6 +10,7 @@ Five realistic fighters and more than a hundred moves for them, ready for a thre
   shirtless warrior, monk gi, desert wanderer, soldier and royal robes. Every move plays on all of them.
 - **[Skin tones, hairstyles, hair colours](#skin-tones-and-hair):** six tones, eight styles, eight colours, on any fighter in any outfit.
 - **Gear to swap:** three kinds of gauntlets and four [accessories](#gauntlets-and-accessories), over any outfit.
+- **Living faces:** they blink, breathe and look about, and show [focus, a shout, pain or a smirk](#faces) by name.
 - **One skeleton:** all of them have the same 65 bones, and 13 more that only carry cloth (skirt, hem, sleeves, hood), so every fighter can play every move. A new fighter gets all the moves
   for free, a new move works on all fighters.
 - **100 moves** in six files, 30 frames a second, twelve more each for Fire and Air (21 moves each in all), six for the double jump and thirteen extras. The full list with lengths and frames: [CLIPS.md](CLIPS.md).
@@ -30,6 +31,10 @@ The twelve newer fire moves, five of them kicks:
 The twelve further moves of Air, four frames of each:
 
 ![Air: kicks, blades, wind tunnel, shield, updraft, glider, counter, hurricane](pictures/air_moves.jpg)
+
+Walking, running, jumping, landing, the two basic punches and the parries were reworked for weight on 23 December 2026:
+
+![Walk, sprint, take-off, landing, cross and air parry, before and after](pictures/locomotion.jpg)
 
 ## Battlegear: the outfits without robes
 
@@ -153,6 +158,65 @@ comes off. Each fighter has two files: `gear/fire_gear.glb` for robe, battlegear
 outfits. Only the one that is needed is loaded, once. Gear costs triangles on
 top of the outfit: up to 6,500 an item, so a fighter in full gear can come to about 60,000.
 
+## The realistic look
+
+![Before on top, with the realistic look below](pictures/realistic_look.jpg)
+
+The viewer, the editor and the playground draw every character with real surfaces and studio light:
+
+- **Skin:** fine pores, uneven shine, and a soft, warm edge between light and shade. The skin tone stays as it is in the file.
+- **Eyes:** wet and clear, with the lamps mirrored in them.
+- **Cloth, leather, metal:** threads with a soft glow along the edges, waxed grain, brushed and hammered highlights.
+- **Light:** a key light, a fill and two rim lights, which go around with the camera so that the outline can be seen from every side.
+- **Loose cloth** (robes, sash ends, hoods, capes) ripples while the fighter moves, on top of the swing that is part of each move, and calms down when he stops.
+
+All of it happens while drawing: the `.glb` files and the moves are unchanged. **The game does not show it yet.** For that, copy `runtime/src/realism.ts` and
+`runtime/src/studio.ts` to it as well:
+
+```ts
+const look = new RealisticLook(fighter.root)                          // once, after spawn
+await fighter.wear('cape'); look.refresh()                            // after a change of gear, skin or hair
+fighter.update(dt); look.update(dt)                                   // every frame
+
+const lights = new CharacterLights(renderer, scene, { place: 'outdoor' })   // or 'studio'; optional
+lights.follow(fighter.root.position, camera)                          // every frame
+```
+
+## Faces
+
+![Neutral, focus, shout, pain and smirk on all five fighters](pictures/faces.jpg)
+
+Every fighter in every outfit can show five faces: **neutral**, **focus** (knitted brows, narrowed eyes, set jaw), **effort** (a shout with the jaw wide open),
+**pain** (eyes pressed shut, teeth bared) and **smirk** (one corner of the mouth and one brow up). They are made for each person's own skull, so nobody turns
+into someone else. Beside them the fighters blink at uneven times, breathe through nose and lips (faster after hard work) and move their eyes a little. Knuckles
+stand out in a fist, tendons in a spread hand.
+
+**To see them:** open the page above, press **Face** at the top right, then the buttons **Auto, Neutral, Focus, Shout, Pain, Smirk** on the left. The slider sets how
+strong. On **Auto** the move chooses: set before a blow, a shout while it lands (a heavy one louder), pain after a hit.
+
+**In a game** with `game/bending-library.ts`:
+
+```ts
+fighter.setExpression('effort', 0.8)                // a name and a strength from 0 to 1; it stays until the next one
+fighter.setExpression('pain', 1, { hold: 0.4 })     // for 0.4 seconds, then what was there before
+fighter.setExpression('auto')                       // the moves choose again, as they do from the start
+fighter.face.blinking = false                       // also: breathing, gazing, hands; face.look(side, up), face.blink()
+```
+
+A game with a loader of its own (Elemental Bastions) copies the one file `game/expressions.ts`, which needs nothing else:
+
+```ts
+const face = new Expressions(model)                 // the loaded fighter
+face.setExpression('effort', 0.8)
+face.update(dt)                                     // every frame, after the animation
+```
+
+With the closed war mask (menpo) on, lips and jaw stay shut so that nothing comes through it: the library does that by itself, alone it is `face.masked = true`.
+
+**In other engines** (Unity, Unreal, Godot, Blender) the faces are ordinary morph targets (blend shapes), on the meshes `Skin`, `Eyes`, `Mouth`, `Brows` and `Lashes`. Set
+the same weight wherever a name appears. Each face has two halves: `effort` moves brows and lids, `effort_mouth` lips and jaw; the same for `focus`, `pain` and
+`smirk`. Then there are `blink`, `breath`, `look_side`, `look_up` (these two from −1 to 1), `fist_l`, `fist_r`, `open_l` and `open_r`.
+
 ## Put it into Elemental Bastions
 
 Double-click **Copy Bending Library to the Game.command** in the main folder. It finds the game's folder next to this one or
@@ -172,7 +236,7 @@ folder as well, or the game would load every move twice.
 
 ## Use it in another three.js game
 
-Copy `fighters/`, `gear/`, `hair/`, `skins/`, `packs/`, `animation-manifest.json`, `game/bending-library.ts` and `game/looks.ts`:
+Copy `fighters/`, `gear/`, `hair/`, `skins/`, `packs/`, `animation-manifest.json`, and from `game/` the files `bending-library.ts`, `looks.ts` and `expressions.ts`:
 
 ```ts
 import { BendingLibrary } from './bending-library.ts'
@@ -202,7 +266,7 @@ in use.
 | `packs/` | the moves without a body: `locomotion`, `defence`, `earth_stone`, `water_ice`, `fire_bending`, `air_bending`, `extras`, `acrobatics` |
 | `animation-manifest.json` | the list for the game |
 | `CLIPS.md` | the same list, to read |
-| `game/` | `bending-library.ts` (the loader above), `looks.ts` (skin tones and hair) and `V68.glb` (all in one file) |
+| `game/` | `bending-library.ts` (the loader above), `looks.ts` (skin tones and hair), `expressions.ts` (the faces) and `V68.glb` (all in one file) |
 | `viewer/` | the page that shows it all |
 | `source/` | the programs that make everything |
 | `tests/` | the checks |
@@ -247,6 +311,11 @@ The six moves of the double jump below are in `extra_clips` too, in a pack of th
 
 ## Double jump and ground pound
 
+![The four flips without robes, moment by moment](pictures/flips.jpg)
+
+The hips lead, the back bends into the turn and out of it again, the knees stay soft (never locked, one leg ahead of the other), and the eyes find the
+floor before the feet do.
+
 ![Front flip, back flip, side flips to the left and right, and the ground pound](pictures/acrobatics.jpg)
 
 `packs/acrobatics.glb`, for every fighter. What the game does with them:
@@ -273,9 +342,10 @@ every move on every fighter in every outfit, and every piece of gear over every 
 | A foot goes under the floor | at most 5 mm |
 | The hem of a robe in the deepest stances | at most 60 mm into the floor (a cloth would lie on the ground there) |
 | An arm goes into the body | not at all (3 mm of measuring blur) |
-| Inner clothes or skin showing through the robe | goal 10 mm, never more than 25 mm (battlegear keeps the goal in all 715 runs, robes in 714, worst 10.7 mm; samurai armour in 685 of 715, worst 14.7 mm, where trousers show between the thigh plates in deep kicks; gauntlets and accessories: worst 17.8 mm). Cloth of nearly the same colour is not counted: Earth's, Stone's and Water's trousers can still cross their coats in wide steps and kicks (up to 73 mm). With every colour counted, battlegear stays under 14 mm and the armour under 42 mm |
+| Inner clothes or skin showing through the robe | goal 10 mm, never more than 25 mm (battlegear keeps the goal in all 715 runs, robes in 712, worst 12.5 mm; samurai armour in 683 of 715, worst 14.7 mm, where trousers show between the thigh plates in deep kicks; gauntlets and accessories: worst 17.8 mm). Cloth of nearly the same colour is not counted: Earth's, Stone's and Water's trousers can still cross their coats in wide steps and kicks (up to 73 mm). With every colour counted, battlegear stays at 14 mm or less and the armour under 42 mm |
 | The face | never covered by hood, collar, hair, headband or cape; shoulder guards count from the front only |
 | Hairstyles | eyes and brows always free, no hair in the face, at most 3 mm out of a hood or headband, long hair at most 15 mm into neck or shoulders (worst 13 mm, for a moment, when Water ducks) |
+| Faces | shut lids leave no gap, closed lips show no teeth, nothing comes through a cheek, in every file |
 | Loops | end where they begin, no snap |
 | Files | no error in the official glTF check, open in three.js and in Blender |
 
@@ -290,6 +360,7 @@ Ask Claude; these are the ways in:
 - **A fighter:** `source/fighters/recipes.json` (body, face, skin, hair, clothes, colours), then
   `python3 bending/source/fighters/build_fighters.py water` and `python3 bending/source/fighters/settle.py water`. The second one plays
   every move and sets trousers and sleeves back where they would come out through the coat; what lies deep under it gets the coat's cloth.
+- **A face:** the table `SHAPES` in `source/fighters/faces.py`, then `build_fighters.py` for everyone. When a move shows which face: `FACES` in `game/bending-library.ts`.
 - **Battlegear:** `source/fighters/battlegear.json`, then `python3 bending/source/fighters/build_fighters.py battlegear`. It needs no `settle.py`.
 - **Shirtless, monk, wanderer, soldier, royal:** `source/fighters/warrior.json` and so on, then `build_fighters.py warrior`. Monk, wanderer and royal have a skirt and need
   `settle.py fire_monk ...` after it.
@@ -313,6 +384,8 @@ Needs Python 3 with numpy and Pillow, a C compiler for the cloth, and Node (`npm
   moves have their new weight, but the cloth goes stiffly with the body as before.
 - **How lively a move is** can be measured: `python3 bending/source/qa/lifelike.py` prints wind-up, twist between hips and
   shoulders, travel of the weight and stillness; with `--old <folder>` it compares two versions.
+- **How the body carries itself** can be measured as well: `python3 bending/source/qa/bodywork.py` prints lean, turn of hips and shoulders, arm swing and
+  steadiness of the head for the walks and runs, breath and shift of weight for the stances, and dip, knees and trunk for the jump and the landing.
 - **How hard a move lands** can be measured too: `python3 bending/source/qa/blows.py` prints for every Earth, Stone, Water and Ice blow whether
   the power runs from the hips to the hand, how long the hand stands in the target, and how much the standing foot slips.
 - In Blender (File > Import > glTF) a fighter stands upright on Z and looks along −Y, like V68. Each move arrives as an action

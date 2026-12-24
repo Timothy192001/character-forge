@@ -14,7 +14,7 @@ from PIL import Image
 
 import body as human
 from body import N, base_mesh, step, unit, unpose
-from head import rims
+from head import balls, lids
 from parts import Material, Part, vertex_normals
 from skin import blur, brow_middle, flood, hairline, hidden_from_sky, layout, linear, srgb
 
@@ -101,27 +101,33 @@ def small_cards(h, seed):
                     alpha[jj, ii % SIZE] = max(alpha[jj, ii % SIZE], a)
                     if a > .3:
                         light[jj, ii % SIZE] = tone
-    for _ in range(120):                                          # brow: 512 x 96, from the nose (left) to the temple
-        u = rng.beta(1.25, 1.7)
-        half = np.interp(u, [0, .15, .4, .7, 1], [24, 30, 28, 18, 5])
-        v = rng.uniform(-1, 1)
-        up = np.interp(u, [0, .15, .4, .7, 1], [1.2, .75, .3, -.05, -.35]) - .45 * v * (u < .8)
-        d = rng.uniform(.75, 1.15) * np.interp(u, [0, .3, .7, 1], [44, 48, 38, 20])
-        stroke(14 + u * 410, 50 + v * half * .75, d / np.hypot(1, up), -d * up / np.hypot(1, up), rng.normal(0, .12),
-               rng.uniform(.65, 1.15), tone=rng.normal(.42, .15))
+    for _ in range(250):                                          # brow: 512 x 96, from the nose (left) to the temple
+        u = rng.beta(1.45, 1.6)
+        half = np.interp(u, [0, .15, .4, .7, 1], [24, 30, 27, 17, 4])
+        v = np.clip(rng.normal(0, .5), -1.1, 1.1)                 # dense in the middle, single hairs at the edges
+        up = np.interp(u, [0, .15, .4, .7, 1], [1.05, .75, .3, -.08, -.38]) - .5 * v * (u < .8)
+        d = rng.uniform(.6, 1.15) * np.interp(u, [0, .3, .7, 1], [36, 44, 36, 20])
+        stroke(14 + u * 414, 50 + v * half * .78, d / np.hypot(1, up), -d * up / np.hypot(1, up), rng.normal(0, .12),
+               rng.uniform(.5, .85), tone=rng.normal(.40, .16))
     y, x = np.mgrid[:h, 512:SIZE] + .5
-    # lashes: 512 wide; bunches that join to a dark line at the lid
-    for up, root, long, count in ((True, 92, 84, 44), (False, 100, 50, 26)):
+    # lashes: 512 wide; single hairs that lean together in small groups, out of a dark line along the lid
+    for up, root, long, count, group in ((True, 92, 84, 96, 4), (False, 102, 46, 54, 3)):
         t = (root - y if up else y - root) / long
+        lean, tall = rng.normal(0, 1, count), rng.uniform(.62, 1.05, count)
         for g in range(count):
-            u = (g + .5 + rng.uniform(-.25, .25)) / count
-            size = np.interp(u, [0, .2, .7, 1], [.45, .8, 1., .75]) * rng.uniform(.55, 1.05)
+            u = (g + .5 + rng.uniform(-.3, .3)) / count
+            meet = ((g // group + .5) * group - g - .5) * 490 / count
+            size = np.interp(u, [0, .2, .7, 1], [.45, .8, 1., .75]) * tall[g]
             q = np.clip(t / size, 0, 1)
-            middle = 522 + u * 490 + (u - .42) * 70 * size * q ** 1.4 + rng.normal(0, 7) * q ** 2
-            wide = (490 / count * (.55 if up else .22)) * (1 - q) ** 1.5 + (1.1 if up else .9)
+            middle = 522 + u * 490 + (u - .42) * 70 * size * q ** 1.4 + (.62 * meet + 2.2 * lean[g]) * q ** 1.5
+            wide = (1.75 if up else 1.25) * (1 - q) ** .8 + .45
             on = np.clip(wide + .5 - np.abs(x - middle), 0, 1) * (t >= -.02) * (t < size)
             alpha[:, 512:] = np.maximum(alpha[:, 512:], on)
-            light[:, 512:] = np.where(on > .1, -.15 if up else .35, light[:, 512:])
+            light[:, 512:] = np.where(on > .1, -.25 if up else .25, light[:, 512:])
+        k = np.interp(x, [522, 560, 960, 1012], [.3, 1, 1, .5]) * (6.5 if up else 2.2)
+        line = np.clip(k - np.where(t >= 0, t * long, np.abs(t * long) * 1.6) + .5, 0, 1) * ((x > 518) & (x < 1016))
+        alpha[:, 512:] = np.maximum(alpha[:, 512:], line)
+        light[:, 512:] = np.where(line > .3, -.3 if up else .1, light[:, 512:])
     return light, alpha
 
 
@@ -216,12 +222,14 @@ class Pile:
 
     def __init__(self):
         self.points, self.normals, self.uv, self.tris, self.count = [], [], [], [], 0
+        self.after = {}                                           # {expression: [points and normals of every sheet]}
 
-    def sheet(self, p, uv, out, lean=1.2, both=False):
+    def sheet(self, p, uv, out, lean=1.2, both=False, after=None):
         """A grid of points (rows, columns, 3); rows run from the roots to the tips. out: which way is outside at every point; the
         triangles are turned to face there and the shading leans to it, so that a pile of cards is lit like one soft body.
         both: a loose card that shows its back as well. It gets a second set of triangles with the same normals, because a
-        double-sided material would turn them round there: lit from inside the head, card tips draw a black outline."""
+        double-sided material would turn them round there: lit from inside the head, card tips draw a black outline.
+        after: {expression: the same grid with that face}."""
         r, c = p.shape[:2]
         k = np.arange(r * c).reshape(r, c)
         a, b, d, e = k[:-1, :-1].ravel(), k[:-1, 1:].ravel(), k[1:, :-1].ravel(), k[1:, 1:].ravel()
@@ -233,6 +241,9 @@ class Pile:
             t = t[:, ::-1]
         self.points.append(q)
         self.normals.append(unit(vertex_normals(q, t) + lean * out))
+        for name, there in (after or {}).items():
+            there = there.reshape(-1, 3)
+            self.after.setdefault(name, []).append((there, unit(vertex_normals(there, t) + lean * out)))
         self.uv.append(uv.reshape(-1, 2))
         self.tris.append((np.concatenate([t, t[:, ::-1]]) if both else t) + self.count)
         self.count += len(q)
@@ -248,8 +259,14 @@ class Pile:
         for _ in range(4):
             light = (light + np.bincount(pairs[:, 0], light[pairs[:, 1]], len(light))
                      / np.bincount(pairs[:, 0], minlength=len(light)).clip(1)) / 2
+        shapes = {}
+        for k, there in self.after.items():
+            p, n = (np.concatenate(a) for a in zip(*there))
+            if np.abs(p - points).max() > 1e-4:
+                a, b = unpose(p, joints, weights, person.design_world, n)
+                shapes[k] = a - rest, b - turned
         return Part(name, rest, tris, joints, weights, 'hair', uv=uv, normals=turned,
-                    uv1=np.c_[light * .98 + .01, np.full(len(light), .5)], kind='hair')
+                    uv1=np.c_[light * .98 + .01, np.full(len(light), .5)], kind='hair', shapes=shapes or None)
 
 
 def rows(part, share):
@@ -357,13 +374,13 @@ def bun(pile, skull, pole, wide=.030, high=.026, seed=0, around=18, along=9):
     pile.sheet(p, uv, way)
 
 
-def on_face(person, places):
-    """Points and normals of this person's skin at places (x, y) of the neutral face seen from the front (dm)."""
+def on_face(places):
+    """Where places (x, y) of the neutral face seen from the front (dm) lie on the skin: the corners of their triangles and the shares."""
     f = human.skin_faces()[0][layout()[0]]
     v = base_mesh()[0]
     f = f[(v[f][:, :, 2].min(1) > .6) & (v[f][:, :, 1].min(1) > 5.9) & (np.abs(v[f][:, :, 0]).max(1) < .8)]
     tri = np.concatenate([f[:, [0, 1, 2]], f[:, [0, 2, 3]]])
-    p, n = [], []
+    corners, shares = [], []
     for x, y in places:
         a = v[tri] - [x, y, 0]
         d = lambda i, j: a[:, i, 0] * a[:, j, 1] - a[:, i, 1] * a[:, j, 0]
@@ -372,9 +389,15 @@ def on_face(person, places):
         ok = np.flatnonzero((s >= -1e-9).all(1) & (total > 1e-12))
         s = s[ok] / total[ok, None]
         k = np.argmax((s * v[tri[ok]][:, :, 2]).sum(1))
-        p.append(s[k] @ person.design[tri[ok[k]]])
-        n.append(s[k] @ person.design_normals[tri[ok[k]]])
-    return np.array(p), unit(np.array(n))
+        corners.append(tri[ok[k]])
+        shares.append(s[k])
+    return np.array(corners), np.array(shares)
+
+
+def expressions(person):
+    """{name: the same person with that face}, for whatever grows on the face."""
+    import faces
+    return {k: faces.moved(person, d) for k, d in faces.shapes(person)[0].items() if k not in faces.HANDS}
 
 
 def brows(pile, person, width=1., arch=.4):
@@ -382,44 +405,52 @@ def brows(pile, person, width=1., arch=.4):
     place = np.linspace(4, 480, 10)
     x = .105 + (place - 14) / 440 * .415
     top = ROWS['small'][0]
+    others = expressions(person)
     for sg in (1, -1):
-        grid, uv, soft = [], [], []
-        for row, lift in ((94, .0004), (50, .0009), (6, .0016)):
-            p, n = on_face(person, np.stack([sg * x, brow_middle(x, arch) + (50 - row) * .00092 * width], 1))
-            grid.append(p + n * lift)
-            soft.append(n)
-            uv.append(np.stack([place / SIZE, np.full(len(x), (top + row) / SIZE)], 1))
-        pile.sheet(np.array(grid), np.array(uv), np.array(soft))
+        rows_ = [(lift, *on_face(np.stack([sg * x, brow_middle(x, arch) + (50 - row) * .00092 * width], 1)))
+                 for row, lift in ((94, .0004), (50, .0009), (6, .0016))]
+        skin = lambda who, tri, s: unit(np.einsum('nk,nkc->nc', s, who.design_normals[tri]))
+        card = lambda who: np.array([np.einsum('nk,nkc->nc', s, who.design[tri]) + skin(who, tri, s) * lift for lift, tri, s in rows_])
+        uv = [np.stack([place / SIZE, np.full(len(x), (top + row) / SIZE)], 1) for row in (94, 50, 6)]
+        pile.sheet(card(person), np.array(uv), np.array([skin(person, tri, s) for _, tri, s in rows_]),
+                   after={k: card(who) for k, who in others.items()})
 
 
 def lashes(pile, person, upper=.0085, lower=.0042):
-    """Curved strips of lashes that grow from the front edge of each lid."""
-    e = human.edges()
+    """Curved strips of lashes that grow from the front edge of each lid, and turn with it round the eyeball."""
     top = ROWS['small'][0]
+    others = expressions(person)
     for s, sg in (('l', 1), ('r', -1)):
-        ring = rims()[s]
-        near = [np.setdiff1d(np.r_[e[e[:, 0] == i, 1], e[e[:, 1] == i, 0]], ring) for i in ring]
-        root = np.array([person.design[k[np.argmax(person.design[k, 2])]] for k in near])
-        root = .35 * person.design[ring] + .65 * root + [0, 0, .0003]
+        ring, middle = lids()[s], balls(person)[s][0]
+        roots = lambda who: who.design[ring] + [0, 0, .0002]
+        root = roots(person)
         x = root[:, 0] * sg
         inner, outer = x.argmin(), x.argmax()
         level = np.interp(x, (x[inner], x[outer]), (root[inner, 1], root[outer, 1]))
-        for above, long, base, tip in ((True, upper, 91, 4), (False, lower, 101, 148)):
+        for above, long, base, tip in ((True, upper, 94, 4), (False, lower, 101, 148)):
             pick = np.flatnonzero((root[:, 1] > level) == above)
             pick = np.unique(np.r_[pick, inner, outer])
-            line = root[pick[np.argsort(x[pick])]]
+            pick = pick[np.argsort(x[pick])]
+            line = root[pick]
             d = (np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]
                  / np.linalg.norm(np.diff(line, axis=0), axis=1).sum())
             q = np.linspace(.03, .99, 13)
-            line = np.stack([np.interp(q, d, line[:, k]) for k in range(3)], 1)
+            along = lambda who: np.stack([np.interp(q, d, roots(who)[pick, k]) for k in range(3)], 1)
             fan = np.stack([sg * (q - .42) * .55, np.zeros(len(q)), np.zeros(len(q))], 1)
             sign = 1 if above else -1
-            grid = [line, line + long * (.55 * fan + [0, sign * .02 - .03, .52]),
-                    line + long * (fan + [0, sign * (.42 if above else .30), .82])]
+            tilt = lambda at: np.arctan2(at[:, 1] - middle[1], at[:, 2] - middle[2])
+
+            def card(who):
+                at = along(who)
+                a = tilt(at) - tilt(along(person))                # the lid turns round the ball and takes its lashes along
+                c, z = np.cos(a), np.sin(a)
+                roll = lambda w: np.stack([w[:, 0], c * w[:, 1] + z * w[:, 2], c * w[:, 2] - z * w[:, 1]], 1)
+                return np.array([at, at + long * roll(.55 * fan + [0, sign * .02 - .03, .52]),
+                                 at + long * roll(fan + [0, sign * (.42 if above else .30), .82])])
             u = (522 + q * 490) / SIZE
             uv = [np.stack([u, np.full(len(q), (top + base + (tip - base) * k) / SIZE)], 1) for k in (0, .5, 1)]
             soft = np.tile(unit(np.array([0, .35, 1.])), (3, len(q), 1))
-            pile.sheet(np.array(grid), np.array(uv), soft, both=True)
+            pile.sheet(card(person), np.array(uv), soft, both=True, after={k: card(who) for k, who in others.items()})
 
 
 # ------------------------------------------------------------------------------------------------ a whole head of hair

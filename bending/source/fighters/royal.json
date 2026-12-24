@@ -32,6 +32,7 @@
         "tints": {"Trousers": "#2a211b"}}}},
   "earth_royal": {
     "of": "earth",
+    "narrow": 0.85,
     "title": "Earth, ceremonial robes",
     "light": true,
     "outfit": {

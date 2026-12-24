@@ -56,13 +56,14 @@ def limit(q, low, high):
     return np.where(q > 0, high * np.tanh(q / max(high, 1e-6)), low * np.tanh(q / min(low, -1e-6)))
 
 
-def room(b, D):
+def room(b, D, billows=False):
     """How much of its range a skirt has, (frames, 1): all of it on a hanging leg, next to nothing where the thigh is raised or drawn up to the body
-    and the cloth lies on it."""
+    and the cloth lies on it. billows: the whole body turns over in the air, so that only a leg drawn up to the body holds the cloth."""
     if not b.startswith(('skirt', 'hem')):
         return np.ones((len(D['pelvis']), 1))
     thigh = D['thigh_' + b[-1]][:, :, 2]
-    down = np.minimum(thigh[:, 2], (thigh * D['pelvis'][:, :, 2]).sum(1))[:, None]    # 1 = straight down and in line with the hips, 0 = level
+    line = (thigh * D['pelvis'][:, :, 2]).sum(1)
+    down = (line if billows else np.minimum(thigh[:, 2], line))[:, None]    # 1 = straight down and in line with the hips, 0 = level
     return .05 + .95 * ease((down - .58) / .4)
 
 
@@ -158,7 +159,7 @@ def hang(s, first=None, last=None, settle=9):
         i, a = rig.INDEX[b], swings[b]
         if b.startswith('hem'):                                   # one piece of cloth: the hem goes part of the way with the skirt above it
             a = .7 * a + .3 * swings[b.replace('hem', 'skirt')]
-        a = a * room(b, s.D)
+        a = a * room(b, s.D, s.clip.billows)
         a = a * on_the_floor(b, a, s.P[b], s.D[rig.PARENT[b]])
         if not s.clip.loop:
             t = np.arange(n)

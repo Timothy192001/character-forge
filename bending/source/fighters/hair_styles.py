@@ -295,7 +295,8 @@ def shaped(part, person, skull):
     part.shapes = {}
     for name, goal in (('hood', flat), ('band', band)):
         q = skull.middle + way * (skull.radius(way) + goal)[:, None]
-        part.shapes[name] = unpose(q, part.joints, part.weights, person.design_world) - part.points
+        move = unpose(q, part.joints, part.weights, person.design_world) - part.points
+        part.shapes[name] = move, np.zeros_like(move)              # it lies flatter; the light on it stays
     return part
 
 
